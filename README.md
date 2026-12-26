@@ -14,7 +14,7 @@
 
 <br />
 
-<a href="https://ais-pre-bx4uu4qokh57xwfs6gagd2-841898305963.europe-west2.run.app">
+<a href="itayschool.github.io/atlas">
   <img src="https://img.shields.io/badge/OPEN%20ATLAS%20%E2%86%92-3B82F6?style=for-the-badge&logoColor=white&labelColor=0F172A" alt="Open Atlas" height="44" />
 </a>
 
