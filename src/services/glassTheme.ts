@@ -253,6 +253,8 @@ export interface ComputedGlassVars {
   glassSaturate: string;
   btnDimBg: string;
   btnDimStrength: string;
+  barTintBg: string;
+  barBlur: string;
   surfaceAlpha: string;
   surfaceStrongAlpha: string;
   tileAlpha: string;
@@ -275,7 +277,7 @@ export function computeGlassVars(
   prefs: Pick<
     WorkspacePreferences,
     'glassIntensity' | 'surfaceOpacity' | 'cornerStyle' | 'tileStyle' | 'accentOverride' | 'fontScale'
-  > & { buttonBlur?: number; buttonDim?: number }
+  > & { buttonBlur?: number; buttonDim?: number; tintGlassWithTheme?: boolean }
 ): ComputedGlassVars {
   const t = theme.tokens;
   const hasValidOverride = Boolean(prefs.accentOverride && isValidHexColor(prefs.accentOverride));
@@ -299,10 +301,27 @@ export function computeGlassVars(
       ? clampNumber(prefs.buttonBlur, 0, 40, fallbackBlur)
       : fallbackBlur;
   const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 22 : 42);
-  const dimAlpha = (dim / 100).toFixed(2);
-  const btnDimBg = t.isDark
-    ? `rgba(8, 12, 24, ${dimAlpha})`
-    : `rgba(255, 255, 255, ${Math.min(0.92, Math.max(0.12, dim / 100)).toFixed(2)})`;
+  const dimAlpha = Math.max(0, Math.min(0.92, dim / 100));
+  const tintOn = Boolean(prefs.tintGlassWithTheme);
+
+  const baseGlassBg = t.isDark
+    ? `rgba(8, 12, 24, ${dimAlpha.toFixed(2)})`
+    : `rgba(255, 255, 255, ${Math.min(0.92, Math.max(0.12, dimAlpha)).toFixed(2)})`;
+
+  const btnDimBg = tintOn
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '14%' : '9%'}, ${baseGlassBg})`
+    : baseGlassBg;
+
+  // Taskbars and toolbars always keep a minimum readable tint & blur to stay distinct from the background
+  const barAlpha = t.isDark ? Math.max(0.46, Math.min(0.88, dimAlpha + 0.22)) : Math.max(0.68, Math.min(0.92, dimAlpha + 0.18));
+  const barBaseBg = t.isDark
+    ? `rgba(8, 12, 24, ${barAlpha.toFixed(2)})`
+    : `rgba(248, 251, 255, ${barAlpha.toFixed(2)})`;
+  const barTintBg = tintOn
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '16%' : '10%'}, ${barBaseBg})`
+    : barBaseBg;
+  const barBlur = `${Math.max(16, blur)}px`;
+
   const saturate = GLASS_SATURATE_PCT[prefs.glassIntensity] ?? GLASS_SATURATE_PCT.balanced;
 
   const borderAlpha = t.isDark
@@ -324,6 +343,8 @@ export function computeGlassVars(
     glassSaturate: `${saturate}%`,
     btnDimBg,
     btnDimStrength: `${Math.round(dim)}%`,
+    barTintBg,
+    barBlur,
     surfaceAlpha: `${Math.round(opacity)}%`,
     surfaceStrongAlpha: `${Math.round(strongOpacity)}%`,
     tileAlpha: `${Math.round(tileOpacity)}%`,

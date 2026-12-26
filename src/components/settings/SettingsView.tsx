@@ -29,11 +29,11 @@ import {
   UI_FONTS,
   matchesThemeCategory,
 } from '../../services/glassTheme';
+import { READER_PAPER_THEMES, getPaperTheme } from '../../services/paperThemes';
 import type {
   CornerStyle,
   FontScale,
   GlassIntensity,
-  ReaderPaperFilter,
   SettingsTab,
   ThemePreset,
   TileStyle,
@@ -264,6 +264,10 @@ export const SettingsView: React.FC<{
       wallpaperDim: 0,
       buttonBlur: 18,
       buttonDim: 26,
+      liquidGlassEnabled: true,
+      tintGlassWithTheme: true,
+      showWallpaperInReader: true,
+      paperFilter: 'original',
       uiFont: 'default',
       calculatorColor: DEFAULT_CALCULATOR_COLOR,
       splashEnabled: true,
@@ -347,7 +351,7 @@ export const SettingsView: React.FC<{
         </div>
 
         {/* Animated Liquid Glass Capsule Tab Bar */}
-        <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 max-w-full">
+        <div className="glass-segmented lg-bar-tint rounded-[22px] sm:rounded-full grid grid-cols-2 sm:inline-flex gap-1 sm:gap-0.5 w-full sm:w-auto max-w-full p-1.5 sm:p-1">
           {(
             [
               { id: 'appearance', label: copy.appearanceTab, Icon: Palette },
@@ -362,7 +366,7 @@ export const SettingsView: React.FC<{
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-full px-4 sm:px-5 h-9.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-full px-3 sm:px-5 h-9.5 text-[12.5px] sm:text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                   active
                     ? 'text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -376,7 +380,7 @@ export const SettingsView: React.FC<{
                   />
                 )}
                 <Icon className="relative z-10 w-3.5 h-3.5 shrink-0" />
-                <span className="relative z-10">{label}</span>
+                <span className="relative z-10 truncate">{label}</span>
               </button>
             );
           })}
@@ -397,8 +401,8 @@ export const SettingsView: React.FC<{
                 <button
                   type="button"
                   onClick={handleResetAppearance}
-                  className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer hover:opacity-80"
-                  style={{ color: 'var(--accent-primary)' }}
+                  className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold cursor-pointer hover:opacity-90"
+                  style={{ color: 'var(--text-primary)' }}
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>{copy.resetAppearance}</span>
@@ -421,26 +425,122 @@ export const SettingsView: React.FC<{
                   </select>
                 </div>
 
-                {/* Reader Paper Filter */}
+                {/* Liquid Glass UI Master Toggle */}
                 <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">{copy.paperFilter}</span>
-                  <select
-                    value={preferences.paperFilter}
-                    onChange={(e) =>
-                      updatePreferences({ paperFilter: e.target.value as ReaderPaperFilter })
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'זכוכית נוזלית (Liquid Glass)' : 'Liquid Glass UI'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'כיבוי מחליף את כל כפתורי הזכוכית בכפתורים מלאים בצבעי הערכה'
+                        : 'Turn off to switch all glass controls to solid theme-colored surfaces'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.liquidGlassEnabled}
+                    label={isHe ? 'זכוכית נוזלית' : 'Liquid Glass UI'}
+                    onToggle={() =>
+                      updatePreferences({ liquidGlassEnabled: !preferences.liquidGlassEnabled })
                     }
-                    className="glass-input px-3 py-1.5 text-[13.5px] min-h-[34px] min-w-[152px] cursor-pointer"
-                  >
-                    <option value="original">{copy.paperOriginal}</option>
-                    <option value="warm">{copy.paperWarm}</option>
-                    <option value="dark-invert">{copy.paperDark}</option>
-                  </select>
+                  />
+                </div>
+
+                {/* Tint Glass with Theme Color Toggle */}
+                {preferences.liquidGlassEnabled && (
+                  <div className="lg-grouped-row">
+                    <div className="min-w-0">
+                      <span className="text-[14.5px] font-medium block">
+                        {isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
+                      </span>
+                      <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                        {isHe
+                          ? 'מוסיף נגיעת צבע עדינה לזכוכית בהתאם לערכת הנושא הפעילה'
+                          : 'Subtly tints glass buttons and bars using your active theme accent'}
+                      </span>
+                    </div>
+                    <NativeSwitch
+                      checked={preferences.tintGlassWithTheme}
+                      label={isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
+                      onToggle={() =>
+                        updatePreferences({ tintGlassWithTheme: !preferences.tintGlassWithTheme })
+                      }
+                    />
+                  </div>
+                )}
+
+                {/* Show Wallpaper in PDF Reader Toggle */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'מציג את רקע האתר מאחורי דפי הספר בקורא'
+                        : 'Display your website wallpaper behind pages inside the reader'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.showWallpaperInReader}
+                    label={isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
+                    onToggle={() =>
+                      updatePreferences({
+                        showWallpaperInReader: !preferences.showWallpaperInReader,
+                      })
+                    }
+                  />
+                </div>
+
+                {/* Reader Paper Mode (8 Page Themes) */}
+                <div className="p-3.5 sm:p-4 border-t border-[var(--separator)] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[14.5px] font-medium">{copy.paperFilter}</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      {isHe
+                        ? getPaperTheme(preferences.paperFilter).labelHe
+                        : getPaperTheme(preferences.paperFilter).labelEn}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {READER_PAPER_THEMES.map((mode) => {
+                      const active = preferences.paperFilter === mode.id;
+                      const label = isHe ? mode.labelHe : mode.labelEn;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => updatePreferences({ paperFilter: mode.id })}
+                          aria-pressed={active}
+                          className={`flex items-center gap-2.5 rounded-[14px] border px-3 py-2 text-start cursor-pointer transition-all min-h-[44px] ${
+                            active
+                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                              : 'border-[var(--separator)] bg-[var(--fill-quaternary)] hover:bg-[var(--fill-hover)]'
+                          }`}
+                        >
+                          <span
+                            className="w-7 h-5 rounded-md border flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: mode.swatchHex,
+                              borderColor: 'rgba(128,128,128,0.35)',
+                            }}
+                          >
+                            <span
+                              className="block w-3.5 h-[2px] rounded-full"
+                              style={{ backgroundColor: mode.swatchFg }}
+                            />
+                          </span>
+                          <span className="text-xs font-semibold truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Interface Scale */}
                 <div className="lg-grouped-row flex-wrap">
                   <span className="text-[14.5px] font-medium">{copy.fontScaleLabel}</span>
-                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                  <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 text-xs">
                     {(
                       [
                         { id: 'compact', label: copy.fontCompact },
@@ -530,7 +630,7 @@ export const SettingsView: React.FC<{
                 {/* Glass Blur Intensity */}
                 <div className="lg-grouped-row flex-wrap">
                   <span className="text-[14.5px] font-medium">{copy.glassIntensityLabel}</span>
-                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                  <div className="glass-segmented rounded-[18px] sm:rounded-full inline-flex flex-wrap gap-0.5 text-xs">
                     {(
                       [
                         { id: 'clear', label: copy.glassClear },

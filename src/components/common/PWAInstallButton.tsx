@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { copy } = useWorkspace();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  useBodyScrollLock(showIOSGuide);
 
   if (isInstalled) return null;
 
@@ -36,11 +38,12 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
 
       {showIOSGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 daf-anim-fade"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xl p-4 daf-anim-fade overscroll-contain pointer-events-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="ios-install-title"
           onClick={() => setShowIOSGuide(false)}
+          onWheel={(e) => e.stopPropagation()}
         >
           <div
             className="lg-popover rounded-[28px] w-full max-w-sm p-5 daf-anim-pop"

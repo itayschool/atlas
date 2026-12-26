@@ -32,6 +32,7 @@ import {
   getUiFontStacks,
 } from '../services/glassTheme';
 import { inspectPdfMetadata } from '../services/pdfService';
+import { isValidPaperFilter } from '../services/paperThemes';
 import { computeNextAssociatedIds, isSafeHttpUrl } from '../services/referenceIsolation';
 import {
   getWallpaperUrlForResolution,
@@ -70,6 +71,9 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   wallpaperDim: 0,
   buttonBlur: 18,
   buttonDim: 26,
+  liquidGlassEnabled: true,
+  tintGlassWithTheme: true,
+  showWallpaperInReader: true,
   uiFont: 'default',
   calculatorColor: DEFAULT_CALCULATOR_COLOR,
   splashEnabled: true,
@@ -161,6 +165,13 @@ function loadPreferences(): WorkspacePreferences {
         85,
         26
       ),
+      liquidGlassEnabled:
+        typeof parsed.liquidGlassEnabled === 'boolean' ? parsed.liquidGlassEnabled : true,
+      tintGlassWithTheme:
+        typeof parsed.tintGlassWithTheme === 'boolean' ? parsed.tintGlassWithTheme : true,
+      showWallpaperInReader:
+        typeof parsed.showWallpaperInReader === 'boolean' ? parsed.showWallpaperInReader : true,
+      paperFilter: isValidPaperFilter(parsed.paperFilter) ? parsed.paperFilter : 'original',
       uiFont:
         parsed.uiFont === 'default' ||
         parsed.uiFont === 'inter' ||
@@ -502,6 +513,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.classList.toggle('reduce-motion', preferences.reduceMotion);
     html.classList.toggle('tile-style-soft', preferences.tileStyle === 'soft');
     html.classList.toggle('tile-style-outlined', preferences.tileStyle === 'outlined');
+    html.classList.toggle('no-liquid-glass', !preferences.liquidGlassEnabled);
+    html.classList.toggle('glass-theme-tint', preferences.tintGlassWithTheme);
     html.style.colorScheme = activeTheme.tokens.isDark ? 'dark' : 'light';
 
     const t = activeTheme.tokens;
@@ -523,6 +536,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--glass-blur', g.glassBlur);
     html.style.setProperty('--glass-saturate', g.glassSaturate);
     html.style.setProperty('--btn-dim-bg', g.btnDimBg);
+    html.style.setProperty('--bar-tint-bg', g.barTintBg);
+    html.style.setProperty('--bar-blur', g.barBlur);
     html.style.setProperty('--surface-alpha', g.surfaceAlpha);
     html.style.setProperty('--surface-strong-alpha', g.surfaceStrongAlpha);
     html.style.setProperty('--tile-alpha', g.tileAlpha);
@@ -555,6 +570,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.surfaceOpacity,
     preferences.buttonBlur,
     preferences.buttonDim,
+    preferences.liquidGlassEnabled,
+    preferences.tintGlassWithTheme,
     preferences.uiFont,
     preferences.cornerStyle,
     preferences.tileStyle,

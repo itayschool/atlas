@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calculator, GripHorizontal, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { CINEMA_EASE } from '../glass/LiquidGlass';
 import { CasioCalculator } from './CasioCalculator';
 
@@ -56,6 +57,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
   }, []);
 
   const isMobileSheet = viewport.width < 680;
+  useBodyScrollLock(calculatorWindow.open && !calculatorWindow.minimized && isMobileSheet);
 
   useEffect(() => {
     if (calculatorWindow.open && !calculatorWindow.minimized && !isMobileSheet) {
@@ -191,14 +193,20 @@ export const FloatingCalculatorWindow: React.FC = () => {
   // Responsive slide-over bottom sheet on mobile viewports (< 680px)
   if (isMobileSheet) {
     return (
-      <div className="fixed inset-x-0 bottom-0 z-[46] pointer-events-none flex justify-center px-2 pb-2 safe-pb">
+      <div
+        className="fixed inset-0 z-[46] bg-black/55 backdrop-blur-xl flex items-end justify-center px-2 pb-2 safe-pb overscroll-contain pointer-events-auto"
+        onClick={() => updateCalculatorWindow({ minimized: true })}
+        onWheel={(e) => e.stopPropagation()}
+      >
         <motion.section
           initial={{ opacity: 0, y: 28, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.28, ease: CINEMA_EASE }}
           role="dialog"
+          aria-modal="true"
           aria-label={copy.calculatorModel}
-          className="lg-optical-panel rounded-[32px] pointer-events-auto w-full max-w-md max-h-[84dvh] flex flex-col overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+          className="lg-popover rounded-[32px] pointer-events-auto w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden"
           style={{ color: 'var(--text-primary)' }}
         >
           <div

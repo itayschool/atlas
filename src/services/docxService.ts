@@ -41,6 +41,27 @@ export async function parseDocxBuffer(buffer: ArrayBuffer): Promise<ParsedDocxRe
     headings.push({ id, title, level });
   });
 
+  // Strip hard inline widths/min-widths that push elements past the page frame
+  doc.querySelectorAll('table, thead, tbody, tr, td, th, col, colgroup, img, div, p, figure').forEach((el) => {
+    const htmlEl = el as HTMLElement;
+    el.removeAttribute('width');
+    el.removeAttribute('height');
+    if (htmlEl.style) {
+      htmlEl.style.width = '';
+      htmlEl.style.minWidth = '';
+      htmlEl.style.maxWidth = '100%';
+    }
+  });
+
+  // Wrap every table in a responsive container so wide multi-column tables stay inside the page
+  Array.from(doc.querySelectorAll('table')).forEach((table) => {
+    if (table.parentElement?.classList.contains('docx-table-wrap')) return;
+    const wrap = doc.createElement('div');
+    wrap.className = 'docx-table-wrap';
+    table.parentNode?.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
   // Auto-detect RTL blocks cleanly per paragraph/heading
   doc.querySelectorAll('p, h1, h2, h3, h4, li, td, th').forEach((el) => {
     const text = (el.textContent || '').trim();

@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowUpDown,
   BookOpen,
   Calculator,
-  ChevronLeft,
-  ChevronRight,
   Compass,
   Contrast,
   ExternalLink,
@@ -19,7 +19,6 @@ import {
   List,
   Moon,
   Palette,
-  Play,
   Plus,
   Search,
   Sparkles,
@@ -27,18 +26,22 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import {
-  getCustomButtonsForZone,
-} from '../../data/buttonCatalog';
+import { getCustomButtonsForZone } from '../../data/buttonCatalog';
 import { BUNDLED_WALLPAPERS } from '../../data/themes';
 import { BUILTIN_REFERENCES } from '../../db/libraryDb';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import {
+  filterAndSortBooks,
+  getDefaultSortDirection,
+  getNextSortDirection,
+  resolveSortDirection,
+  type BookTypeFilter,
+} from '../../services/bookSort';
 import { TIKTEK_BASE_URL } from '../../services/referenceIsolation';
 import { computeReadingPercent, estimateReadingMinutes } from '../../services/readerUtils';
 import { getWallpaperThumbPath, stripWallpaperExtension } from '../../services/wallpaperUtils';
 import type { BookMeta, SortBy } from '../../types/library';
 import {
-  CINEMA_EASE,
   CinemaReveal,
   LIQUID_SPRING,
   LiquidFocusPill,
@@ -55,22 +58,13 @@ interface LibraryViewProps {
   onOpenBuiltinReference: (catalogId: string, url: string, title: string) => void;
 }
 
-interface HeroSlide {
-  id: string;
-  chipLabel: string;
-  kicker: string;
-  title: string;
-  subtitle: string;
-  ctaLabel: string;
-  secondaryLabel: string;
-  onPrimary: () => void;
-  onSecondary: () => void;
-}
-
 const REF_ICONS: Array<React.ComponentType<{ className?: string; strokeWidth?: number }>> = [
   FunctionSquare,
   Compass,
 ];
+
+const FLUID_BOOK_GRID_CLASS =
+  'grid grid-cols-[repeat(auto-fill,minmax(clamp(148px,14.5vw,212px),1fr))] gap-3.5 sm:gap-4 lg:gap-5';
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference }) => {
   const {
@@ -102,10 +96,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
   } = useWorkspace();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const catalogRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [heroIndex, setHeroIndex] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
 
   // Modals state
   const [renameTarget, setRenameTarget] = useState<BookMeta | null>(null);
@@ -113,10 +104,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
   const [tagsTarget, setTagsTarget] = useState<BookMeta | null>(null);
   const [tagsDraft, setTagsDraft] = useState('');
   const [confirmEmptyTrashOpen, setConfirmEmptyTrashOpen] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<'all' | 'reading' | 'pdf' | 'docx'>('all');
+  const [typeFilter, setTypeFilter] = useState<BookTypeFilter>('all');
 
   const isHe = preferences.language === 'he';
   const ForwardArrow = isHe ? ArrowLeft : ArrowRight;
+  const currentSortDir = resolveSortDirection(preferences.sortBy, preferences.sortDir);
 
   const activeBooks = useMemo(() => books.filter((b) => b.deletedAt === null), [books]);
   const trashedBooks = useMemo(() => books.filter((b) => b.deletedAt !== null), [books]);
@@ -127,148 +119,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
   );
 
   const continueBook = useMemo(() => {
-    return [...activeBooks].sort((a, b) => (b.lastOpenedAtMs || b.addedAtMs) - (a.lastOpenedAtMs || a.addedAtMs))[0] ?? null;
+    return (
+      [...activeBooks].sort(
+        (a, b) => (b.lastOpenedAtMs || b.addedAtMs) - (a.lastOpenedAtMs || a.addedAtMs)
+      )[0] ?? null
+    );
   }, [activeBooks]);
 
-  const heroSlides = useMemo<HeroSlide[]>(() => {
-    const slides: HeroSlide[] = [];
-
-    if (continueBook && typeof continueBook.id === 'number') {
-      const pct = computeReadingPercent(continueBook.progressPage, continueBook.pageCount);
-      slides.push({
-        id: `book-${continueBook.id}`,
-        chipLabel: isHe ? 'המשך קריאה' : 'Resume',
-        kicker: isHe ? `ספר אחרון · ${pct}%` : `LAST READ · ${pct}%`,
-        title: continueBook.displayName || continueBook.title,
-        subtitle: copy.resumePage(continueBook.progressPage, continueBook.pageCount),
-        ctaLabel: copy.openBook,
-        secondaryLabel: isHe ? 'לכל הספרייה' : 'Browse Library',
-        onPrimary: () => openBookReader(continueBook.id!),
-        onSecondary: () => catalogRef.current?.scrollIntoView({ behavior: 'smooth' }),
-      });
-    }
-
-    slides.push({
-      id: 'atlas-cinema',
-      chipLabel: 'Atlas',
-      kicker: isHe ? 'ספריית לימוד · מהדורת זכוכית' : 'STUDY LIBRARY · OPTICAL EDITION',
-      title: isHe ? 'לקרוא, לחשב, להבין.' : 'Read. Solve. Command.',
-      subtitle: isHe
-        ? 'מרחב לימוד קולנועי ל-PDF ו-Word עם מחשבון מדעי Casio fx-991ES PLUS, נוסחאות מובנות וממשק Liquid Glass שקוף.'
-        : 'A cinematic workspace for PDF and Word with a built-in Casio fx-991ES PLUS scientific calculator, live references, and refractive Liquid Glass.',
-      ctaLabel: copy.addDocument,
-      secondaryLabel: copy.calculator,
-      onPrimary: () => fileInputRef.current?.click(),
-      onSecondary: () => openCalculator(),
-    });
-
-    const firstRef = BUILTIN_REFERENCES[0];
-    if (firstRef) {
-      const label = isHe ? firstRef.titleHe : firstRef.titleEn;
-      slides.push({
-        id: 'formulas',
-        chipLabel: isHe ? 'נוסחאות' : 'Formulas',
-        kicker: isHe ? 'עזר מובנה · PDF' : 'BUILTIN REFERENCE · PDF',
-        title: label,
-        subtitle: isHe
-          ? 'פתח את דף הנוסחאות הרשמי ישירות לצד התרגול או במסך מלא עם חיפוש מהיר.'
-          : 'Open the official formula sheet side-by-side in split view or fullscreen with instant search.',
-        ctaLabel: isHe ? 'פתיחת נוסחאות' : 'Open Formulas',
-        secondaryLabel: copy.calculator,
-        onPrimary: () => onOpenBuiltinReference(firstRef.catalogId, firstRef.url, label),
-        onSecondary: () => openCalculator(),
-      });
-    }
-
-    slides.push({
-      id: 'casio',
-      chipLabel: 'fx-991ES',
-      kicker: isHe ? 'מחשבון מדעי מלא' : 'SCIENTIFIC ENGINE',
-      title: 'Casio fx-991ES PLUS',
-      subtitle: isHe
-        ? 'חלון צף עצמאי שניתן לגרור, לשנות גודל, לחשב משוואות, מטריצות, סטטיסטיקה ווקטורים.'
-        : 'Independent floating window with dragging, 8-edge resizing, equations, matrices, vectors, and statistics.',
-      ctaLabel: isHe ? 'פתח מחשבון' : 'Launch Calculator',
-      secondaryLabel: isHe ? 'פתיחת תיקתק' : 'Open Tiktek',
-      onPrimary: () => openCalculator(),
-      onSecondary: () =>
-        setBuiltinRefModal({
-          url: TIKTEK_BASE_URL,
-          title: copy.tiktek,
-          isExternalWeb: true,
-        }),
-    });
-
-    return slides;
-  }, [
-    continueBook,
-    copy,
-    isHe,
-    onOpenBuiltinReference,
-    openBookReader,
-    openCalculator,
-    setBuiltinRefModal,
-  ]);
-
-  const safeHeroIndex = heroIndex % heroSlides.length;
-  const activeSlide = heroSlides[safeHeroIndex];
-
-  useEffect(() => {
-    if (preferences.reduceMotion || heroPaused) return;
-    const timer = window.setInterval(() => {
-      setHeroIndex((i) => (i + 1) % heroSlides.length);
-    }, 8500);
-    return () => window.clearInterval(timer);
-  }, [heroSlides.length, preferences.reduceMotion, heroPaused]);
-
   const filteredBooks = useMemo(() => {
-    let list = filter.kind === 'trash' ? [...trashedBooks] : [...activeBooks];
+    let baseList = filter.kind === 'trash' ? [...trashedBooks] : [...activeBooks];
 
     if (filter.kind === 'continue') {
-      list = list.filter((b) => b.progressPage > 1);
+      baseList = baseList.filter((b) => b.progressPage > 1);
     } else if (filter.kind === 'tag') {
-      list = list.filter((b) => b.tags.includes(filter.tag));
+      baseList = baseList.filter((b) => b.tags.includes(filter.tag));
     }
 
-    if (typeFilter === 'reading') {
-      list = list.filter(
-        (b) => b.progressPage > 1 && (b.pageCount === 0 || b.progressPage < b.pageCount)
-      );
-    } else if (typeFilter === 'pdf') {
-      list = list.filter((b) => b.contentType === 'pdf');
-    } else if (typeFilter === 'docx') {
-      list = list.filter((b) => b.contentType === 'docx');
-    }
-
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter((b) => {
-        const title = (b.displayName || b.title).toLowerCase();
-        const shelf = (b.shelf || '').toLowerCase();
-        const tags = b.tags.join(' ').toLowerCase();
-        return title.includes(q) || shelf.includes(q) || tags.includes(q);
-      });
-    }
-
-    list.sort((a, b) => {
-      switch (preferences.sortBy) {
-        case 'title':
-          return (a.displayName || a.title).localeCompare(b.displayName || b.title);
-        case 'added':
-          return b.addedAtMs - a.addedAtMs;
-        case 'progress': {
-          const pa = a.pageCount > 0 ? a.progressPage / a.pageCount : 0;
-          const pb = b.pageCount > 0 ? b.progressPage / b.pageCount : 0;
-          return pb - pa;
-        }
-        case 'recent':
-        default:
-          return b.lastOpenedAtMs - a.lastOpenedAtMs;
-      }
+    return filterAndSortBooks(baseList, {
+      query: searchQuery,
+      typeFilter: filter.kind === 'trash' ? 'all' : typeFilter,
+      sortBy: preferences.sortBy,
+      sortDir: currentSortDir,
     });
-
-    return list;
-  }, [activeBooks, trashedBooks, filter, typeFilter, searchQuery, preferences.sortBy]);
+  }, [activeBooks, trashedBooks, filter, typeFilter, searchQuery, preferences.sortBy, currentSortDir]);
 
   const sectionHeading = useMemo(() => {
     switch (filter.kind) {
@@ -287,6 +160,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
         return isHe ? 'הספרייה שלך' : 'Your Library';
     }
   }, [filter, copy, isHe]);
+
+  const handleSortByChange = (nextSort: SortBy) => {
+    updatePreferences({
+      sortBy: nextSort,
+      sortDir: getDefaultSortDirection(nextSort),
+    });
+  };
+
+  const handleToggleSortDir = () => {
+    updatePreferences({
+      sortDir: getNextSortDirection(currentSortDir),
+    });
+  };
 
   const cycleTheme = () => {
     const idx = allThemes.findIndex((t) => t.id === activeTheme.id);
@@ -322,9 +208,55 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
   const calcActive = calculatorWindow.open && !calculatorWindow.minimized;
   const isFilteredView = filter.kind !== 'all' || Boolean(searchQuery.trim());
 
+  const quickTools = [
+    ...BUILTIN_REFERENCES.map((refItem, idx) => {
+      const fullLabel = isHe ? refItem.titleHe : refItem.titleEn;
+      const shortLabel =
+        refItem.catalogId === 'BUILTIN_FORMULAS'
+          ? isHe
+            ? 'נוסחאות'
+            : 'Formulas'
+          : refItem.catalogId === 'BUILTIN_GEOMETRY'
+            ? isHe
+              ? 'גיאומטריה'
+              : 'Geometry'
+            : fullLabel;
+      const Icon = REF_ICONS[idx % REF_ICONS.length];
+      return {
+        id: refItem.catalogId,
+        label: shortLabel,
+        fullLabel,
+        meta: copy.pdfBadge,
+        Icon,
+        onClick: () => onOpenBuiltinReference(refItem.catalogId, refItem.url, fullLabel),
+      };
+    }),
+    {
+      id: 'tiktek',
+      label: copy.tiktek,
+      fullLabel: copy.tiktek,
+      meta: 'tiktek.com',
+      Icon: ExternalLink,
+      onClick: () =>
+        setBuiltinRefModal({
+          url: TIKTEK_BASE_URL,
+          title: copy.tiktek,
+          isExternalWeb: true,
+        }),
+    },
+    {
+      id: 'calculator',
+      label: isHe ? 'מחשבון' : 'Calculator',
+      fullLabel: copy.calculator,
+      meta: 'fx-991ES',
+      Icon: Calculator,
+      onClick: () => openCalculator(),
+    },
+  ];
+
   return (
     <div
-      className="relative flex-1"
+      className="relative flex-1 flex flex-col"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -357,7 +289,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-md p-6 pointer-events-none"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xl p-6 pointer-events-none"
             aria-live="polite"
           >
             <div className="lg-optical-panel rounded-[36px] max-w-md w-full border-2 border-dashed border-white/75 p-12 text-center">
@@ -370,537 +302,174 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
         )}
       </AnimatePresence>
 
-      {/* ══════════════════════════════════════════════════════════════
-          1. FULL-BLEED ROCKSTAR HERO STAGE + LIVE APPLE LIQUID GLASS DECK
-         ══════════════════════════════════════════════════════════════ */}
-      {!isFilteredView && (
-        <section
-          className="relative min-h-[78svh] flex items-center pt-28 sm:pt-32 pb-10 sm:pb-14"
-          onMouseEnter={() => setHeroPaused(true)}
-          onMouseLeave={() => setHeroPaused(false)}
-          onFocus={() => setHeroPaused(true)}
-          onBlur={() => setHeroPaused(false)}
-        >
-          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-              {/* Start Side: Cinematic Carousel Stage */}
-              <div className="lg:col-span-7 flex flex-col justify-between space-y-8">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={activeSlide.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.18, ease: CINEMA_EASE }}
-                    className="space-y-5"
-                  >
-                    <p className="rs-section-kicker hero-copy-halo text-[var(--text-secondary)]">
-                      {activeSlide.kicker}
-                    </p>
-                    <h1 className="rs-hero-title hero-copy-halo text-[clamp(2.85rem,6.6vw,5.6rem)] text-[var(--text-primary)]">
-                      {activeSlide.title}
-                    </h1>
-                    <p className="hero-copy-halo text-[16px] sm:text-[18px] leading-relaxed max-w-xl text-[var(--text-secondary)]">
-                      {activeSlide.subtitle}
-                    </p>
+      {/* Main Fluid Workspace Container (Adapts cleanly across mobile, 4:3, 16:9, and ultrawide) */}
+      <div className="mx-auto w-full max-w-[2160px] flex-1 flex flex-col px-3 sm:px-6 lg:px-8 xl:px-10 pt-20 sm:pt-24 pb-28 lg:pb-14 space-y-4 sm:space-y-8">
+        {/* ══════════════════════════════════════════════════════════════
+            1. COMPACT LAUNCH STRIP (Resume / Add Document + Quick Study Tools)
+               Keeps books front-and-center right above the fold on every aspect ratio.
+           ══════════════════════════════════════════════════════════════ */}
+        {!isFilteredView && (
+          <section
+            aria-label={isHe ? 'גישה מהירה' : 'Quick launch'}
+            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(310px,1fr)] gap-2.5 sm:gap-4 items-stretch"
+          >
+            {continueBook ? (() => {
+              const pct = computeReadingPercent(continueBook.progressPage, continueBook.pageCount);
+              const minsLeft = estimateReadingMinutes(continueBook.progressPage, continueBook.pageCount);
+              const bookTitle = continueBook.displayName || continueBook.title;
+              const metaLine = [
+                continueBook.contentType === 'docx' ? copy.docxBadge : copy.pdfBadge,
+                copy.resumePage(continueBook.progressPage, continueBook.pageCount),
+                continueBook.pageCount > 0 ? copy.minutesLeft(minsLeft) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ');
 
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <motion.button
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.96 }}
-                        transition={LIQUID_SPRING}
-                        type="button"
-                        disabled={isImporting}
-                        onClick={activeSlide.onPrimary}
-                        className="glass-tile-primary h-12 rounded-full px-7 inline-flex items-center gap-2.5 text-[14.5px] cursor-pointer"
-                      >
-                        <span>{activeSlide.ctaLabel}</span>
-                        <ForwardArrow className="w-4 h-4" strokeWidth={2.4} />
-                      </motion.button>
-
-                      <motion.button
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.96 }}
-                        transition={LIQUID_SPRING}
-                        type="button"
-                        onClick={activeSlide.onSecondary}
-                        className="lg-optical-pill h-12 rounded-full px-6 inline-flex items-center gap-2 text-[14.5px] font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 transition-colors"
-                      >
-                        <span>{activeSlide.secondaryLabel}</span>
-                      </motion.button>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Hero Carousel Selector Chips + Prev/Next Orbs */}
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <LiquidOrb
-                    size="sm"
-                    label={isHe ? 'שקופית קודמת' : 'Previous slide'}
-                    onClick={() =>
-                      setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)
-                    }
-                    className="h-9 w-9"
-                  >
-                    {isHe ? (
-                      <ChevronRight className="w-4 h-4" />
-                    ) : (
-                      <ChevronLeft className="w-4 h-4" />
-                    )}
-                  </LiquidOrb>
-                  {heroSlides.map((slide, idx) => {
-                    const active = idx === safeHeroIndex;
-                    return (
-                      <button
-                        key={slide.id}
-                        type="button"
-                        onClick={() => setHeroIndex(idx)}
-                        className={`relative h-9 px-4 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors ${
-                          active
-                            ? ''
-                            : 'lg-optical-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                        style={active ? { color: 'var(--accent-primary)' } : undefined}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="heroSlideChipActive"
-                            transition={LIQUID_SPRING}
-                            className="absolute inset-0 rounded-full bg-white shadow-[0_0_24px_rgba(255,255,255,0.42)]"
-                          />
-                        )}
-                        <span className="relative z-10">{slide.chipLabel}</span>
-                      </button>
-                    );
-                  })}
-                  <LiquidOrb
-                    size="sm"
-                    label={isHe ? 'שקופית הבאה' : 'Next slide'}
-                    onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
-                    className="h-9 w-9"
-                  >
-                    {isHe ? (
-                      <ChevronLeft className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </LiquidOrb>
-                </div>
-              </div>
-
-              {/* End Side: Live Apple Liquid Glass Control Center Deck (Ref: attached image!) */}
-              <motion.div
-                initial={{ opacity: 0, y: 26, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.65, delay: 0.12, ease: CINEMA_EASE }}
-                className="lg:col-span-5 flex justify-center lg:justify-end"
-              >
-                <div className="w-full max-w-[392px] space-y-3">
-                  {/* Row 1: Focus Pill + 2 Pure-White Active Orbs  |  Now Reading Glass Tile */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-3">
-                      <LiquidFocusPill
-                        active
-                        icon={<Palette className="w-[17px] h-[17px]" strokeWidth={2.2} />}
-                        title={isHe ? activeTheme.nameHe : activeTheme.nameEn}
-                        subtitle={isHe ? 'ערכת זכוכית' : 'Glass Theme'}
-                        onClick={cycleTheme}
-                      />
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <LiquidOrb
-                          active={!activeTheme.tokens.isDark}
-                          label={isHe ? 'בהיר / כהה' : 'Light / Dark'}
-                          onClick={toggleLightDark}
-                          className="w-full h-[54px] rounded-full"
-                        >
-                          {activeTheme.tokens.isDark ? (
-                            <Moon className="w-5 h-5" strokeWidth={2} />
-                          ) : (
-                            <Sun className="w-5 h-5" strokeWidth={2} />
-                          )}
-                        </LiquidOrb>
-                        <LiquidOrb
-                          active={calcActive}
-                          label={copy.calculator}
-                          onClick={toggleCalculator}
-                          className="w-full h-[54px] rounded-full"
-                        >
-                          <Calculator className="w-5 h-5" strokeWidth={2} />
-                        </LiquidOrb>
-                      </div>
-                    </div>
-
-                    {/* Glass Media / Now Reading Tile */}
-                    <LiquidSurface
-                      variant="panel"
-                      className="rounded-[28px] p-3.5 flex flex-col justify-between min-h-[126px]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="w-12 h-12 rounded-[14px] overflow-hidden border border-white/35 bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6] shrink-0 shadow-md">
-                          {preferences.wallpaperId &&
-                          preferences.wallpaperId.startsWith('./wallpapers/') ? (
-                            <img
-                              src={encodeURI(getWallpaperThumbPath(preferences.wallpaperId))}
-                              alt=""
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <BookOpen className="w-5 h-5 m-3.5 text-white" />
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (continueBook && typeof continueBook.id === 'number') {
-                              openBookReader(continueBook.id);
-                            } else {
-                              fileInputRef.current?.click();
-                            }
-                          }}
-                          aria-label={continueBook ? copy.openBook : copy.addDocument}
-                          className="w-9 h-9 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center cursor-pointer shadow-[0_0_20px_rgba(255,255,255,0.42)] hover:scale-105 active:scale-95 transition-transform"
-                        >
-                          {continueBook ? (
-                            <Play className="w-4 h-4 fill-current" />
-                          ) : (
-                            <Plus className="w-4 h-4" strokeWidth={2.5} />
-                          )}
-                        </button>
-                      </div>
-                      <div className="min-w-0 pt-2">
-                        <div className="font-display text-[13px] font-bold truncate text-[var(--text-primary)]">
-                          {continueBook
-                            ? continueBook.displayName || continueBook.title
-                            : isHe
-                              ? 'ספרייה מוכנה'
-                              : 'Atlas Ready'}
-                        </div>
-                        <div className="text-[11px] truncate text-[var(--text-muted)]">
-                          {continueBook
-                            ? copy.resumePage(continueBook.progressPage, continueBook.pageCount)
-                            : isHe
-                              ? `${activeBooks.length} מסמכים`
-                              : `${activeBooks.length} documents`}
-                        </div>
-                      </div>
-                    </LiquidSurface>
-                  </div>
-
-                  {/* Row 2: Wide Focus / Reader Mode Capsule + 2 Quick Reference Orbs */}
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <LiquidFocusPill
-                        active={preferences.reduceMotion === false}
-                        icon={<Sparkles className="w-4 h-4" strokeWidth={2.1} />}
-                        title={
-                          preferences.reduceMotion
-                            ? isHe
-                              ? 'תנועה מופחתת'
-                              : 'Calm Motion'
-                            : isHe
-                              ? 'אנימציות חיות'
-                              : 'Fluid Motion'
-                        }
-                        subtitle={
-                          preferences.glassIntensity === 'clear'
-                            ? isHe
-                              ? 'זכוכית שקופה'
-                              : 'Clear Glass'
-                            : isHe
-                              ? 'זכוכית חלבית'
-                              : 'Frosted Glass'
-                        }
-                        onClick={() =>
-                          updatePreferences({
-                            glassIntensity:
-                              preferences.glassIntensity === 'clear' ? 'frosted' : 'clear',
-                          })
-                        }
-                      />
-                    </div>
-                    <LiquidOrb
-                      label={isHe ? 'נוסחאות' : 'Formulas'}
-                      onClick={() => {
-                        const r = BUILTIN_REFERENCES[0];
-                        if (r) onOpenBuiltinReference(r.catalogId, r.url, isHe ? r.titleHe : r.titleEn);
-                      }}
-                      className="h-[54px] w-[54px]"
-                    >
-                      <FunctionSquare className="w-5 h-5" strokeWidth={1.85} />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      label={copy.tiktek}
-                      onClick={() =>
-                        setBuiltinRefModal({
-                          url: TIKTEK_BASE_URL,
-                          title: copy.tiktek,
-                          isExternalWeb: true,
-                        })
-                      }
-                      className="h-[54px] w-[54px]"
-                    >
-                      <ExternalLink className="w-[19px] h-[19px]" strokeWidth={1.85} />
-                    </LiquidOrb>
-                  </div>
-
-                  {/* Row 3 & 4: Button Blur & Button Dim Sliders (affect buttons, not wallpaper) */}
-                  <LiquidSlider
-                    label={isHe ? 'טשטוש כפתורים' : 'Button Blur'}
-                    valueLabel={`${preferences.buttonBlur}px`}
-                    value={preferences.buttonBlur}
-                    min={0}
-                    max={40}
-                    startIcon={<Sparkles className="w-3.5 h-3.5" />}
-                    endIcon={<Sun className="w-3.5 h-3.5" />}
-                    onChange={(v) => updatePreferences({ buttonBlur: v })}
-                  />
-
-                  <LiquidSlider
-                    label={isHe ? 'החשכת כפתורים' : 'Button Dim'}
-                    valueLabel={`${preferences.buttonDim}%`}
-                    value={preferences.buttonDim}
-                    min={0}
-                    max={85}
-                    startIcon={<Contrast className="w-3.5 h-3.5" />}
-                    endIcon={<Moon className="w-3.5 h-3.5" />}
-                    onChange={(v) => updatePreferences({ buttonDim: v })}
-                  />
-
-                  {/* Row 5: Bottom 4 Clear Glass Utility Orbs (Ref exact composition!) */}
-                  <div className="flex items-center justify-around pt-1">
-                    <LiquidOrb
-                      label={copy.languageLabel}
-                      onClick={toggleLanguage}
-                      className="h-[54px] w-[54px]"
-                    >
-                      <Languages className="w-5 h-5" strokeWidth={1.85} />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      label={copy.calculator}
-                      onClick={toggleCalculator}
-                      active={calcActive}
-                      className="h-[54px] w-[54px]"
-                    >
-                      <Calculator className="w-5 h-5" strokeWidth={1.85} />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      label={copy.shortcutsTitle}
-                      onClick={() => setShortcutsModalOpen(true)}
-                      className="h-[54px] w-[54px]"
-                    >
-                      <Keyboard className="w-5 h-5" strokeWidth={1.85} />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      label={copy.addDocument}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-[54px] w-[54px]"
-                    >
-                      <Plus className="w-5 h-5" strokeWidth={2.1} />
-                    </LiquidOrb>
-                  </div>
-
-                  {/* Row 6: Tiny Centered "Edit Controls" Glass Capsule */}
-                  <div className="flex justify-center pt-1">
+              return (
+                <LiquidSurface
+                  variant="panel"
+                  className="rounded-[24px] sm:rounded-[30px] p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0"
+                >
+                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => setRoute({ view: 'settings', tab: 'buttons' })}
-                      className="lg-optical-pill h-8.5 px-5 rounded-full text-[12px] font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 transition-colors"
+                      onClick={() => typeof continueBook.id === 'number' && openBookReader(continueBook.id)}
+                      aria-label={`${copy.openBook}: ${bookTitle}`}
+                      className="w-14 h-[74px] sm:w-16 sm:h-[86px] rounded-[14px] overflow-hidden border border-white/25 shrink-0 shadow-md cursor-pointer transition-transform hover:scale-[1.03]"
                     >
-                      {isHe ? 'עריכת כפתורים' : 'Edit Controls'}
+                      <BookThumb
+                        bookId={continueBook.id}
+                        contentType={continueBook.contentType}
+                        title={bookTitle}
+                        compact
+                      />
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                        {copy.continueReading}
+                      </p>
+                      <h1 className="font-display text-lg sm:text-xl xl:text-2xl font-bold leading-tight truncate text-[var(--text-primary)]">
+                        {bookTitle}
+                      </h1>
+                      <p className="text-xs tabular-nums truncate text-[var(--text-secondary)]">
+                        {metaLine}
+                      </p>
+                      <div className="flex items-center gap-2.5 max-w-sm pt-0.5">
+                        <div className="flex-1 lg-slider-track h-2">
+                          <div className="lg-slider-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="font-mono-num text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
+                          {pct}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <motion.button
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.96 }}
+                      transition={LIQUID_SPRING}
+                      type="button"
+                      onClick={() => typeof continueBook.id === 'number' && openBookReader(continueBook.id)}
+                      className="glass-tile-primary flex-1 sm:flex-initial h-10.5 rounded-full px-5 inline-flex items-center justify-center gap-2 text-sm cursor-pointer whitespace-nowrap"
+                    >
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      <span>{copy.openBook}</span>
+                    </motion.button>
+                    <button
+                      type="button"
+                      disabled={isImporting}
+                      onClick={() => fileInputRef.current?.click()}
+                      aria-label={copy.addDocument}
+                      title={copy.addDocument}
+                      className="lg-optical-pill h-10 sm:h-10.5 rounded-full px-3.5 sm:px-4 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 transition-colors whitespace-nowrap"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span className="hidden xl:inline">{copy.addDocument}</span>
                     </button>
                   </div>
+                </LiquidSurface>
+              );
+            })() : (
+              <LiquidSurface
+                variant="panel"
+                className="rounded-[26px] sm:rounded-[30px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0"
+              >
+                <div className="min-w-0 space-y-1.5 max-w-xl">
+                  <p className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                    {isHe ? 'ספריית לימוד · PDF ו-Word' : 'Personal PDF & Word Library'}
+                  </p>
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] text-balance">
+                    {isHe ? 'כל הספרים שלך, בלחיצה אחת.' : 'Your books, ready to open.'}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    {isHe
+                      ? 'הוסף מסמכים או גרור אותם לכאן כדי לקרוא, לשרטט ולחשב זה לצד זה.'
+                      : 'Add or drop documents here to read, annotate, and calculate side by side.'}
+                  </p>
                 </div>
-              </motion.div>
-            </div>
-          </div>
-        </section>
-      )}
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={LIQUID_SPRING}
+                  type="button"
+                  disabled={isImporting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="glass-tile-primary h-11 rounded-full px-6 inline-flex items-center justify-center gap-2 text-sm cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Upload className="w-4 h-4 shrink-0" />
+                  <span>{copy.addDocument}</span>
+                </motion.button>
+              </LiquidSurface>
+            )}
 
-      {/* ══════════════════════════════════════════════════════════════
-          2. MODULAR EDITORIAL SPOTLIGHT & REFERENCES BENTO
-         ══════════════════════════════════════════════════════════════ */}
-      <div className={`mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16 pb-28 lg:pb-16 ${isFilteredView ? 'pt-28 sm:pt-32' : ''}`}>
-
-        {!isFilteredView && (
-          <CinemaReveal className="space-y-5">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="rs-section-kicker text-[var(--text-muted)]">
-                  {isHe ? 'גישה מיידית' : 'FEATURED TOOLS'}
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
-                  {copy.builtinReferencesSection}
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-              {BUILTIN_REFERENCES.map((refItem, idx) => {
-                const label = isHe ? refItem.titleHe : refItem.titleEn;
-                const RefIcon = REF_ICONS[idx % REF_ICONS.length];
+            {/* Compact 2×2 Quick Study Tools Panel */}
+            <LiquidSurface
+              variant="panel"
+              className="rounded-[24px] sm:rounded-[30px] p-2.5 sm:p-3.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2"
+            >
+              {quickTools.map((tool) => {
+                const ToolIcon = tool.Icon;
                 return (
                   <button
-                    key={refItem.catalogId}
+                    key={tool.id}
                     type="button"
-                    onClick={() => onOpenBuiltinReference(refItem.catalogId, refItem.url, label)}
-                    className="group text-start cursor-pointer"
+                    title={tool.fullLabel}
+                    aria-label={tool.fullLabel}
+                    onClick={tool.onClick}
+                    className="group flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-[16px] sm:rounded-[18px] text-start cursor-pointer hover:bg-white/15 transition-colors min-h-[42px] sm:min-h-[48px] min-w-0"
                   >
-                    <LiquidSurface
-                      variant="card"
-                      interactive
-                      className="p-5 h-full flex flex-col justify-between min-h-[168px]"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="w-11 h-11 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-transform group-hover:scale-110">
-                          <RefIcon className="w-5 h-5" strokeWidth={2} />
-                        </span>
-                        <ForwardArrow className="w-4 h-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
+                    <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center shrink-0 shadow-sm transition-transform group-hover:scale-105">
+                      <ToolIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12.5px] font-semibold leading-tight line-clamp-1 text-[var(--text-primary)]">
+                        {tool.label}
                       </div>
-                      <div className="pt-6">
-                        <p className="text-[11px] font-mono-num uppercase tracking-wider text-[var(--text-muted)]">
-                          {copy.pdfBadge}
-                        </p>
-                        <h3 className="font-display text-[18px] font-bold mt-1 text-[var(--text-primary)]">
-                          {label}
-                        </h3>
+                      <div className="hidden sm:block text-[10.5px] font-mono-num truncate text-[var(--text-muted)]">
+                        {tool.meta}
                       </div>
-                    </LiquidSurface>
+                    </div>
                   </button>
                 );
               })}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setBuiltinRefModal({
-                    url: TIKTEK_BASE_URL,
-                    title: copy.tiktek,
-                    isExternalWeb: true,
-                  })
-                }
-                className="group text-start cursor-pointer"
-              >
-                <LiquidSurface
-                  variant="card"
-                  interactive
-                  className="p-5 h-full flex flex-col justify-between min-h-[168px]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="w-11 h-11 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-transform group-hover:scale-110">
-                      <ExternalLink className="w-5 h-5" strokeWidth={2} />
-                    </span>
-                    <ForwardArrow className="w-4 h-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                  <div className="pt-6">
-                    <p className="text-[11px] font-mono-num text-[var(--text-muted)]">tiktek.com</p>
-                    <h3 className="font-display text-[18px] font-bold mt-1 text-[var(--text-primary)]">
-                      {copy.tiktek}
-                    </h3>
-                  </div>
-                </LiquidSurface>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openCalculator()}
-                className="group text-start cursor-pointer"
-              >
-                <LiquidSurface
-                  variant="card"
-                  interactive
-                  className="p-5 h-full flex flex-col justify-between min-h-[168px]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="w-11 h-11 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-transform group-hover:scale-110">
-                      <Calculator className="w-5 h-5" strokeWidth={2} />
-                    </span>
-                    <ForwardArrow className="w-4 h-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                  <div className="pt-6">
-                    <p className="text-[11px] font-mono-num text-[var(--text-muted)]">fx-991ES PLUS</p>
-                    <h3 className="font-display text-[18px] font-bold mt-1 text-[var(--text-primary)]">
-                      {copy.calculator}
-                    </h3>
-                  </div>
-                </LiquidSurface>
-              </button>
-            </div>
-          </CinemaReveal>
+            </LiquidSurface>
+          </section>
         )}
 
-        {/* Continue Reading Spotlight Banner when user has books */}
-        {!isFilteredView && continueBook && (() => {
-          const pct = computeReadingPercent(continueBook.progressPage, continueBook.pageCount);
-          const minsLeft = estimateReadingMinutes(continueBook.progressPage, continueBook.pageCount);
-          return (
-            <CinemaReveal>
-              <LiquidSurface
-                variant="panel"
-                className="rounded-[32px] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6"
-              >
-                <div className="flex items-center gap-5 min-w-0 flex-1">
-                  <div className="w-16 h-22 sm:w-20 sm:h-28 rounded-[16px] overflow-hidden border border-white/30 shrink-0 shadow-lg">
-                    <BookThumb
-                      bookId={continueBook.id}
-                      contentType={continueBook.contentType}
-                      title={continueBook.displayName || continueBook.title}
-                      compact
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <p className="rs-section-kicker text-[var(--text-muted)]">
-                      {copy.continueReading}
-                    </p>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold truncate text-[var(--text-primary)]">
-                      {continueBook.displayName || continueBook.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm tabular-nums text-[var(--text-secondary)]">
-                      {[
-                        copy.resumePage(continueBook.progressPage, continueBook.pageCount),
-                        continueBook.pageCount > 0 ? copy.minutesLeft(minsLeft) : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                    <div className="flex items-center gap-3 max-w-sm pt-1">
-                      <div className="flex-1 lg-slider-track h-3">
-                        <div className="lg-slider-fill" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="font-mono-num text-xs font-semibold text-[var(--text-primary)]">
-                        {pct}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.95 }}
-                  transition={LIQUID_SPRING}
-                  type="button"
-                  onClick={() => typeof continueBook.id === 'number' && openBookReader(continueBook.id)}
-                  className="glass-tile-primary h-12 rounded-full px-7 inline-flex items-center justify-center gap-2 text-sm cursor-pointer shrink-0"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  <span>{copy.openBook}</span>
-                </motion.button>
-              </LiquidSurface>
-            </CinemaReveal>
-          );
-        })()}
-
         {/* ══════════════════════════════════════════════════════════════
-            3. YOUR LIBRARY CATALOG
+            2. PRIMARY LIBRARY CATALOG (Front & Center, Fluid Grid)
            ══════════════════════════════════════════════════════════════ */}
-        <section ref={catalogRef} className="space-y-6 scroll-mt-24">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="rs-section-kicker text-[var(--text-muted)]">
-                {copy.booksCount(filteredBooks.length)}
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
+        <section className="relative z-20 space-y-4 sm:space-y-5 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] truncate">
                 {sectionHeading}
               </h2>
+              <span className="text-xs sm:text-sm font-mono-num tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                {copy.booksCount(filteredBooks.length)}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -908,7 +477,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                 <button
                   type="button"
                   onClick={() => setConfirmEmptyTrashOpen(true)}
-                  className="glass-tile rounded-full inline-flex items-center gap-1.5 px-4 h-10 text-xs font-semibold text-red-400 cursor-pointer"
+                  className="glass-tile rounded-full inline-flex items-center gap-1.5 px-4 h-9.5 text-xs font-semibold text-red-400 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{copy.emptyTrashBtn}</span>
@@ -932,11 +501,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
             </div>
           </div>
 
-          {/* Filter & Search Bar */}
+          {/* Search, Type Filter, Sort Field + Direction & View Mode Toolbar */}
           {(activeBooks.length > 0 || searchQuery.trim() || filter.kind === 'trash') && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[200px]">
-                <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                <div className="relative flex-1 min-w-[160px] max-w-xs">
                   <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none text-[var(--text-muted)]" />
                   <input
                     type="search"
@@ -949,7 +518,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                 </div>
 
                 {activeBooks.length > 0 && filter.kind !== 'trash' && (
-                  <div className="glass-segmented rounded-full inline-flex items-center gap-0.5 text-xs">
+                  <div className="glass-segmented rounded-[20px] sm:rounded-full inline-flex flex-wrap items-center gap-0.5 text-xs max-w-full">
                     {(
                       [
                         { id: 'all', label: copy.filterAll },
@@ -986,21 +555,57 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="lg-optical-pill rounded-full inline-flex items-center gap-1.5 px-3.5 h-10">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="lg-optical-pill rounded-full inline-flex items-center gap-1.5 px-3 h-10">
                   <ArrowUpDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
                   <select
                     value={preferences.sortBy}
-                    onChange={(e) => updatePreferences({ sortBy: e.target.value as SortBy })}
-                    aria-label="Sort"
+                    onChange={(e) => handleSortByChange(e.target.value as SortBy)}
+                    aria-label={isHe ? 'מיון' : 'Sort'}
                     className="bg-transparent text-xs font-semibold py-1 focus:outline-none cursor-pointer text-[var(--text-primary)]"
                   >
                     <option value="recent" className="text-slate-900">{copy.sortByRecent}</option>
                     <option value="added" className="text-slate-900">{copy.sortByAdded}</option>
-                    <option value="title" className="text-slate-900">{copy.sortByTitle}</option>
+                    <option value="title" className="text-slate-900">
+                      {preferences.sortBy === 'title' && currentSortDir === 'desc'
+                        ? isHe
+                          ? 'כותרת (ת–א)'
+                          : 'Title (Z–A)'
+                        : copy.sortByTitle}
+                    </option>
                     <option value="progress" className="text-slate-900">{copy.sortByProgress}</option>
                   </select>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleToggleSortDir}
+                  aria-label={
+                    currentSortDir === 'asc'
+                      ? isHe
+                        ? 'סדר עולה — החלף ליורד'
+                        : 'Ascending order — switch to descending'
+                      : isHe
+                        ? 'סדר יורד — החלף לעולה'
+                        : 'Descending order — switch to ascending'
+                  }
+                  title={
+                    currentSortDir === 'asc'
+                      ? isHe
+                        ? 'סדר עולה'
+                        : 'Ascending'
+                      : isHe
+                        ? 'סדר יורד'
+                        : 'Descending'
+                  }
+                  className="lg-optical-pill w-10 h-10 rounded-full flex items-center justify-center cursor-pointer text-[var(--text-primary)] hover:bg-white/20 transition-colors"
+                >
+                  {currentSortDir === 'asc' ? (
+                    <ArrowUp className="w-4 h-4" />
+                  ) : (
+                    <ArrowDown className="w-4 h-4" />
+                  )}
+                </button>
 
                 <div className="glass-segmented rounded-full inline-flex items-center gap-0.5">
                   <button
@@ -1030,27 +635,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
             </div>
           )}
 
-          {/* Library Content */}
+          {/* Library Content Grid / List */}
           {isLoadingLibrary ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {[1, 2, 3, 4, 5].map((idx) => (
+            <div className={FLUID_BOOK_GRID_CLASS}>
+              {[1, 2, 3, 4, 5, 6].map((idx) => (
                 <div key={idx} className="glass-card aspect-[3/4] animate-pulse opacity-60" />
               ))}
             </div>
           ) : filteredBooks.length === 0 ? (
-            <div className="py-6">
+            <div className="py-4">
               <div className="lg-empty-state text-center flex flex-col items-center">
-                <div className="w-14 h-14 rounded-full mb-5 bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
+                <div className="w-13 h-13 rounded-full mb-4 bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
                   <FilePlus2 className="w-6 h-6" strokeWidth={2} />
                 </div>
-                <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
                   {filter.kind === 'trash'
                     ? copy.emptyTrashTitle
                     : activeBooks.length === 0
                       ? copy.emptyLibraryTitle
                       : copy.emptyFilterTitle}
                 </h3>
-                <p className="text-[14px] mt-2 max-w-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="text-[13.5px] mt-1.5 max-w-sm leading-relaxed text-[var(--text-secondary)]">
                   {filter.kind === 'trash'
                     ? copy.emptyTrashDesc
                     : activeBooks.length === 0
@@ -1058,12 +663,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                       : copy.emptyFilterDesc}
                 </p>
                 {filter.kind !== 'trash' && (
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                     <button
                       type="button"
                       disabled={isImporting}
                       onClick={() => fileInputRef.current?.click()}
-                      className="glass-tile-primary rounded-full inline-flex items-center gap-2 px-6 h-11 text-sm cursor-pointer"
+                      className="glass-tile-primary rounded-full inline-flex items-center gap-2 px-6 h-10.5 text-sm cursor-pointer"
                     >
                       <Upload className="w-4 h-4" />
                       <span>{copy.addDocument}</span>
@@ -1076,7 +681,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                           setTypeFilter('all');
                           setSearchQuery('');
                         }}
-                        className="lg-optical-pill rounded-full inline-flex items-center px-5 h-11 text-sm font-semibold cursor-pointer text-[var(--text-primary)]"
+                        className="lg-optical-pill rounded-full inline-flex items-center px-5 h-10.5 text-sm font-semibold cursor-pointer text-[var(--text-primary)]"
                       >
                         {copy.clearFilter}
                       </button>
@@ -1106,7 +711,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+            <div className={FLUID_BOOK_GRID_CLASS} data-testid="library-book-grid">
               {filteredBooks.map((book) => (
                 <BookCard
                   key={book.id ?? book.contentHash}
@@ -1129,73 +734,189 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
         </section>
 
         {/* ══════════════════════════════════════════════════════════════
-            4. INTERACTIVE BACKDROP SHOWCASE STRIP (Uses Fast 640px Thumbs!)
+            3. COMPACT ATMOSPHERE & QUICK DISPLAY CONTROLS (Below Books!)
            ══════════════════════════════════════════════════════════════ */}
         {!isFilteredView && (
-          <CinemaReveal className="space-y-4">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="rs-section-kicker text-[var(--text-muted)]">
-                  {isHe ? 'רקעים חיים · תצוגה מקדימה מהירה' : 'LIVE BACKDROPS'}
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
-                  {isHe ? 'שנה את האווירה בלחיצה אחת' : 'Switch Atmosphere Instantly'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRoute({ view: 'settings', tab: 'appearance' })}
-                className="lg-optical-pill h-9 px-4 rounded-full text-xs font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 shrink-0"
-              >
-                {copy.viewAll}
-              </button>
-            </div>
-
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
-              {BUNDLED_WALLPAPERS.slice(0, 10).map((fileName) => {
-                const path = `./wallpapers/${fileName}`;
-                const active = preferences.wallpaperId === path;
-                const isLightWp = fileName.includes('Light') || fileName.includes('Monochrome');
-                return (
+          <CinemaReveal className="pt-4 border-t border-[var(--separator)]">
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)] gap-5 items-stretch">
+              {/* Live Backdrops Strip */}
+              <div className="space-y-3 min-w-0 flex flex-col justify-between">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+                      {isHe ? 'אווירה ורקעים' : 'Atmosphere'}
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {isHe ? 'החלף רקע בלחיצה אחת' : 'Switch backdrop instantly'}
+                    </p>
+                  </div>
                   <button
-                    key={fileName}
                     type="button"
+                    onClick={() => setRoute({ view: 'settings', tab: 'appearance' })}
+                    className="lg-optical-pill h-8.5 px-4 rounded-full text-xs font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 shrink-0 whitespace-nowrap"
+                  >
+                    {copy.viewAll}
+                  </button>
+                </div>
+
+                <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+                  {BUNDLED_WALLPAPERS.slice(0, 10).map((fileName) => {
+                    const path = `./wallpapers/${fileName}`;
+                    const active = preferences.wallpaperId === path;
+                    const isLightWp = fileName.includes('Light') || fileName.includes('Monochrome');
+                    return (
+                      <button
+                        key={fileName}
+                        type="button"
+                        onClick={() =>
+                          updatePreferences({
+                            wallpaperId: path,
+                            wallpaperAssetId: undefined,
+                            themeId: isLightWp ? 'liquid-frost' : 'obsidian-glass',
+                            wallpaperDim: isLightWp ? 10 : 18,
+                          })
+                        }
+                        className={`group relative w-40 sm:w-44 h-24 sm:h-26 rounded-[20px] overflow-hidden shrink-0 cursor-pointer border-2 transition-all ${
+                          active
+                            ? 'border-white shadow-[0_0_20px_rgba(255,255,255,0.4)] scale-[1.02]'
+                            : 'border-white/25 hover:border-white/70'
+                        }`}
+                      >
+                        <img
+                          src={encodeURI(getWallpaperThumbPath(path))}
+                          alt={stripWallpaperExtension(fileName)}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                        <span className="absolute bottom-2 start-2.5 end-2.5 text-start text-[11px] font-semibold text-white truncate">
+                          {stripWallpaperExtension(fileName)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Compact Quick Display & Utility Deck */}
+              <LiquidSurface
+                variant="panel"
+                className="rounded-[26px] p-4 space-y-3 flex flex-col justify-between"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <LiquidFocusPill
+                    active
+                    icon={<Palette className="w-4 h-4" strokeWidth={2.2} />}
+                    title={isHe ? activeTheme.nameHe : activeTheme.nameEn}
+                    subtitle={isHe ? 'ערכת זכוכית' : 'Theme'}
+                    onClick={cycleTheme}
+                  />
+                  <LiquidFocusPill
+                    active={preferences.glassIntensity === 'clear'}
+                    icon={<Sparkles className="w-4 h-4" strokeWidth={2.1} />}
+                    title={
+                      preferences.glassIntensity === 'clear'
+                        ? isHe
+                          ? 'זכוכית שקופה'
+                          : 'Clear Glass'
+                        : isHe
+                          ? 'זכוכית חלבית'
+                          : 'Frosted Glass'
+                    }
+                    subtitle={isHe ? 'סגנון משטח' : 'Surface Style'}
                     onClick={() =>
                       updatePreferences({
-                        wallpaperId: path,
-                        wallpaperAssetId: undefined,
-                        themeId: isLightWp ? 'liquid-frost' : 'obsidian-glass',
-                        wallpaperDim: isLightWp ? 10 : 18,
+                        glassIntensity:
+                          preferences.glassIntensity === 'clear' ? 'frosted' : 'clear',
                       })
                     }
-                    className={`group relative w-44 sm:w-52 h-28 rounded-[22px] overflow-hidden shrink-0 cursor-pointer border-2 transition-all ${
-                      active
-                        ? 'border-white shadow-[0_0_24px_rgba(255,255,255,0.45)] scale-[1.02]'
-                        : 'border-white/25 hover:border-white/70'
-                    }`}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <LiquidSlider
+                    label={isHe ? 'טשטוש כפתורים' : 'Button Blur'}
+                    valueLabel={`${preferences.buttonBlur}px`}
+                    value={preferences.buttonBlur}
+                    min={0}
+                    max={40}
+                    startIcon={<Sparkles className="w-3.5 h-3.5" />}
+                    endIcon={<Sun className="w-3.5 h-3.5" />}
+                    onChange={(v) => updatePreferences({ buttonBlur: v })}
+                  />
+                  <LiquidSlider
+                    label={isHe ? 'החשכת כפתורים' : 'Button Dim'}
+                    valueLabel={`${preferences.buttonDim}%`}
+                    value={preferences.buttonDim}
+                    min={0}
+                    max={85}
+                    startIcon={<Contrast className="w-3.5 h-3.5" />}
+                    endIcon={<Moon className="w-3.5 h-3.5" />}
+                    onChange={(v) => updatePreferences({ buttonDim: v })}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <LiquidOrb
+                      size="sm"
+                      active={!activeTheme.tokens.isDark}
+                      label={isHe ? 'בהיר / כהה' : 'Light / Dark'}
+                      onClick={toggleLightDark}
+                      className="h-9.5 w-9.5"
+                    >
+                      {activeTheme.tokens.isDark ? (
+                        <Moon className="w-4 h-4" />
+                      ) : (
+                        <Sun className="w-4 h-4" />
+                      )}
+                    </LiquidOrb>
+                    <LiquidOrb
+                      size="sm"
+                      label={copy.languageLabel}
+                      onClick={toggleLanguage}
+                      className="h-9.5 w-9.5"
+                    >
+                      <Languages className="w-4 h-4" />
+                    </LiquidOrb>
+                    <LiquidOrb
+                      size="sm"
+                      active={calcActive}
+                      label={copy.calculator}
+                      onClick={toggleCalculator}
+                      className="h-9.5 w-9.5"
+                    >
+                      <Calculator className="w-4 h-4" />
+                    </LiquidOrb>
+                    <LiquidOrb
+                      size="sm"
+                      label={copy.shortcutsTitle}
+                      onClick={() => setShortcutsModalOpen(true)}
+                      className="h-9.5 w-9.5"
+                    >
+                      <Keyboard className="w-4 h-4" />
+                    </LiquidOrb>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setRoute({ view: 'settings', tab: 'buttons' })}
+                    className="lg-optical-pill h-9 px-4 rounded-full text-xs font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <img
-                      src={encodeURI(getWallpaperThumbPath(path))}
-                      alt={stripWallpaperExtension(fileName)}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
-                    <span className="absolute bottom-2.5 start-3 end-3 text-start text-[11.5px] font-semibold text-white truncate">
-                      {stripWallpaperExtension(fileName)}
-                    </span>
+                    <span>{isHe ? 'עריכת כפתורים' : 'Edit Controls'}</span>
+                    <ForwardArrow className="w-3.5 h-3.5" />
                   </button>
-                );
-              })}
+                </div>
+              </LiquidSurface>
             </div>
           </CinemaReveal>
         )}
 
         {/* ══════════════════════════════════════════════════════════════
-            5. MINIMAL ROCKSTAR-STYLE CLEAN FOOTER
+            4. CLEAN MINIMAL FOOTER
            ══════════════════════════════════════════════════════════════ */}
-        <footer className="border-t border-[var(--separator)] pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
+        <footer className="border-t border-[var(--separator)] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
           <div className="font-display font-bold tracking-[0.08em] uppercase text-[var(--text-primary)]">
             {copy.appName}
           </div>

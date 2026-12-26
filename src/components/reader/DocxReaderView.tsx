@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, Type } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { getPaperTheme } from '../../services/paperThemes';
 import { segmentBionicWord } from '../../services/readerUtils';
-import type { DocxHeading, DocxLineHeight, DocxWidth } from '../../types/library';
+import type { DocxHeading, DocxLineHeight, DocxWidth, ReaderPaperFilter } from '../../types/library';
 
 interface DocxReaderViewProps {
   html: string;
   headings: DocxHeading[];
   jumpToHeadingId?: { id: string; nonce: number } | null;
-  paperFilter: 'original' | 'warm' | 'dark-invert';
+  paperFilter: ReaderPaperFilter;
   zoomScale: number;
+  transparentBackdrop?: boolean;
 }
 
 const WIDTH_CLASS: Record<DocxWidth, string> = {
@@ -91,6 +93,7 @@ export const DocxReaderView: React.FC<DocxReaderViewProps> = ({
   jumpToHeadingId,
   paperFilter,
   zoomScale,
+  transparentBackdrop = false,
 }) => {
   const { preferences, updatePreferences, copy } = useWorkspace();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -106,16 +109,45 @@ export const DocxReaderView: React.FC<DocxReaderViewProps> = ({
   }, [jumpToHeadingId]);
 
   useEffect(() => {
-    if (!proseRef.current) return;
-    applyBionicEmphasis(proseRef.current, preferences.docxBionicReading);
+    const root = proseRef.current;
+    if (!root) return;
+
+    // Normalize already-saved DOCX documents so wide tables/elements never spill past the page frame
+    root.querySelectorAll('table, thead, tbody, tr, td, th, col, colgroup').forEach((el) => {
+      const htmlEl = el as HTMLElement;
+      el.removeAttribute('width');
+      el.removeAttribute('height');
+      if (htmlEl.style) {
+        htmlEl.style.width = '';
+        htmlEl.style.minWidth = '';
+        htmlEl.style.maxWidth = '';
+      }
+    });
+    root.querySelectorAll('img, figure').forEach((el) => {
+      const htmlEl = el as HTMLElement;
+      el.removeAttribute('width');
+      el.removeAttribute('height');
+      if (htmlEl.style) {
+        htmlEl.style.maxWidth = '100%';
+      }
+    });
+    Array.from(root.querySelectorAll('table')).forEach((table) => {
+      if (table.parentElement?.classList.contains('docx-table-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'docx-table-wrap';
+      table.parentNode?.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
+
+    applyBionicEmphasis(root, preferences.docxBionicReading);
   }, [html, preferences.docxBionicReading]);
 
-  const surfaceStyle: React.CSSProperties =
-    paperFilter === 'warm'
-      ? { backgroundColor: '#FBF6EA', color: '#3B2F23' }
-      : paperFilter === 'dark-invert'
-      ? { backgroundColor: '#10141C', color: '#E8EDF5' }
-      : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' };
+  const paperTheme = getPaperTheme(paperFilter);
+  const surfaceStyle: React.CSSProperties = {
+    backgroundColor: paperTheme.docxBg,
+    color: paperTheme.docxFg,
+    borderColor: paperTheme.docxBorder,
+  };
 
   const computedFontPx = Math.round(preferences.docxFontSize * Math.max(0.8, Math.min(1.5, zoomScale)));
   const fontFamily =
@@ -126,11 +158,11 @@ export const DocxReaderView: React.FC<DocxReaderViewProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 h-full overflow-y-auto px-3 sm:px-8 py-6"
-      style={{ backgroundColor: 'var(--bg-canvas)' }}
+      className="relative flex-1 h-full overflow-y-auto overflow-x-hidden px-2.5 sm:px-8 py-5 sm:py-6"
+      style={{ backgroundColor: transparentBackdrop ? 'transparent' : 'var(--bg-canvas)' }}
     >
       {/* Quiet Foliate / Apple Books Typography Bar Toggle */}
-      <div className="sticky top-0 z-20 flex justify-end mb-3 pointer-events-none">
+      <div className="sticky top-0 z-10 flex justify-end mb-3 pointer-events-none">
         <div className="pointer-events-auto relative">
           <button
             type="button"
@@ -281,10 +313,9 @@ export const DocxReaderView: React.FC<DocxReaderViewProps> = ({
       </div>
 
       <article
-        className={`${WIDTH_CLASS[preferences.docxWidth]} mx-auto rounded-lg border px-6 sm:px-12 py-9 transition-[max-width] duration-200`}
+        className={`${WIDTH_CLASS[preferences.docxWidth]} w-full mx-auto rounded-2xl border px-4 sm:px-10 py-6 sm:py-9 transition-[max-width] duration-200 overflow-hidden shadow-xl`}
         style={{
           ...surfaceStyle,
-          borderColor: 'var(--border-hairline)',
           fontSize: `${computedFontPx}px`,
           lineHeight: LEADING_VALUE[preferences.docxLineHeight],
           fontFamily,

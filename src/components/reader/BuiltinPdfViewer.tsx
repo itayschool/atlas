@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowLeft, ArrowRight, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { disposePdfDocument, loadPdfFromUrl } from '../../services/pdfService';
 import { isSafeHttpUrl } from '../../services/referenceIsolation';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
@@ -19,12 +20,14 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
   isExternalWeb = false,
   onClose,
 }) => {
-  const { preferences, copy } = useWorkspace();
+  const { preferences, copy, resolvedWallpaperUrl, activeTheme } = useWorkspace();
+  useBodyScrollLock(true);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
   const [customScale, setCustomScale] = useState(1);
+  const showReaderWallpaper = Boolean(preferences.showWallpaperInReader && resolvedWallpaperUrl);
 
   useEffect(() => {
     if (isExternalWeb) return;
@@ -65,7 +68,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       <header
-        className="glass-bar h-14 shrink-0 border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-3 safe-pt"
+        className="glass-bar lg-bar-tint h-14 shrink-0 border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-3 safe-pt"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -127,7 +130,30 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
         )}
       </header>
 
-      <div className="flex-1 min-h-0 flex flex-col">
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+        {!isExternalWeb && showReaderWallpaper && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+            <img
+              src={resolvedWallpaperUrl}
+              alt=""
+              decoding="async"
+              className="w-full h-full object-cover"
+              style={{
+                transform: 'scale(1.03)',
+                opacity: activeTheme.tokens.isDark ? 0.55 : 0.45,
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: activeTheme.tokens.isDark
+                  ? 'rgba(4, 8, 20, 0.34)'
+                  : 'rgba(241, 245, 249, 0.38)',
+              }}
+            />
+          </div>
+        )}
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col">
         {isExternalWeb && safeWebUrl ? (
           <iframe
             title={title}
@@ -147,6 +173,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
             annotationMode="select"
             activeAreaColor="amber"
             searchQuery=""
+            transparentBackdrop={showReaderWallpaper}
             onCurrentPageChange={setCurrentPage}
             onTextSelection={() => undefined}
             onAreaHighlightCreate={() => undefined}
@@ -161,6 +188,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
             {loadError || (preferences.language === 'he' ? 'טוען מסמך…' : 'Loading document…')}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

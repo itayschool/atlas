@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { TIKTEK_BASE_URL } from '../../services/referenceIsolation';
 import { CINEMA_EASE } from '../glass/LiquidGlass';
 
@@ -47,6 +48,7 @@ export const CommandPalette: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  useBodyScrollLock(commandPaletteOpen);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -204,11 +206,12 @@ export const CommandPalette: React.FC = () => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-md pt-[11vh] p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 backdrop-blur-xl pt-[9vh] sm:pt-[11vh] p-3 sm:p-4 overscroll-contain pointer-events-auto"
           role="dialog"
           aria-modal="true"
           aria-label={copy.commandPaletteTitle}
           onClick={() => setCommandPaletteOpen(false)}
+          onWheel={(e) => e.stopPropagation()}
         >
           <motion.div
             initial={{ opacity: 0, y: -12, scale: 0.96 }}

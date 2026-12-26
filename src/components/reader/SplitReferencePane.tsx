@@ -21,7 +21,7 @@ import {
   isSafeHttpUrl,
   resolveTiktekUrl,
 } from '../../services/referenceIsolation';
-import type { BookMeta } from '../../types/library';
+import type { BookMeta, ReaderPaperFilter } from '../../types/library';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 
 export type ReferenceSource =
@@ -33,7 +33,7 @@ export type ReferenceSource =
 interface SplitReferencePaneProps {
   currentBook?: BookMeta;
   source: ReferenceSource;
-  paperFilter: 'original' | 'warm' | 'dark-invert';
+  paperFilter: ReaderPaperFilter;
   onChangeSource: (next: ReferenceSource) => void;
   onClose: () => void;
 }

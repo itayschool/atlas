@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { highlightTextLayerMatches, schedulePdfPageRender } from '../../services/pdfService';
+import {
+  eraseFromAnnotationStrokes,
+  sampleEraserCenters,
+  type EraserBehavior,
+} from '../../services/inkEraser';
 import type {
   AnnotationRecord,
   HighlightColor,
@@ -9,7 +14,7 @@ import type {
   StrokePoint,
 } from '../../types/library';
 
-export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight';
+export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
 
 interface PdfPageViewProps {
   pdf: PDFDocumentProxy;
@@ -24,6 +29,8 @@ interface PdfPageViewProps {
   activeAreaColor: HighlightColor;
   drawColor?: string;
   drawWidth?: number;
+  eraserSize?: number;
+  eraserBehavior?: EraserBehavior;
   allowFingerDraw?: boolean;
   searchQuery: string;
   activeMatchIndexInPage?: number;
@@ -41,6 +48,12 @@ interface PdfPageViewProps {
     points: StrokePoint[];
     color: string;
     strokeWidth: number;
+  }) => void;
+  onCommitErase?: (payload: {
+    page: number;
+    updates: Array<{ id: number; strokes: StrokePoint[][] }>;
+    deletedIds: number[];
+    previousRecords: AnnotationRecord[];
   }) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
 }
@@ -85,12 +98,15 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   activeAreaColor,
   drawColor = '#2563EB',
   drawWidth = 3,
+  eraserSize = 24,
+  eraserBehavior = 'partial',
   allowFingerDraw = false,
   searchQuery,
   activeMatchIndexInPage,
   onTextSelection,
   onAreaHighlightCreate,
   onStrokeCreate,
+  onCommitErase,
   onSelectAnnotation,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -116,6 +132,23 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     color: string;
     width: number;
   } | null>(null);
+
+  // Active eraser drag session & live visual preview (batched commit to IndexedDB on lift)
+  const eraseSessionRef = useRef<{
+    pointerId: number;
+    lastPx: { x: number; y: number };
+    working: Map<
+      number,
+      {
+        original: AnnotationRecord;
+        currentStrokes: StrokePoint[][];
+        modified: boolean;
+        deleted: boolean;
+      }
+    >;
+  } | null>(null);
+  const [liveErasePreview, setLiveErasePreview] = useState<Map<number, StrokePoint[][] | null> | null>(null);
+  const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
 
   // Reset paint state & clear buffers only when document or page identity changes
   useEffect(() => {
@@ -274,9 +307,143 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     setLiveStroke({ kind, points: stroke.points, color: stroke.color, width: stroke.width });
   };
 
+  const toLocalPxPoint = (clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { x: 0, y: 0, width, height };
+    }
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+
+  /**
+   * Determines whether this pointer down event should erase strokes:
+   * - Hardware stylus eraser end (`button === 5` or `buttons & 32`) always erases.
+   * - When `annotationMode === 'eraser'`, pen & left-button mouse erase immediately,
+   *   while finger touch scrolls unless `allowFingerDraw` is enabled.
+   */
+  const shouldStartErase = (e: React.PointerEvent<HTMLElement>): boolean => {
+    if (!onCommitErase) return false;
+    const isStylusEraserButton =
+      e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0);
+    if (isStylusEraserButton) return true;
+    if (annotationMode !== 'eraser') return false;
+    if (e.pointerType === 'pen') return true;
+    if (e.pointerType === 'touch') return allowFingerDraw;
+    return e.pointerType === 'mouse' && e.button === 0;
+  };
+
+  const applyEraseSweep = (fromPx: { x: number; y: number }, toPx: { x: number; y: number }, pageW: number, pageH: number) => {
+    const session = eraseSessionRef.current;
+    if (!session) return;
+    const radiusPx = Math.max(4, eraserSize / 2);
+    const centersPx = sampleEraserCenters(fromPx, toPx, Math.max(4, radiusPx * 0.45));
+    let anyChanged = false;
+
+    for (const entry of session.working.values()) {
+      if (entry.deleted) continue;
+      const defaultW = entry.original.type === 'free-highlight' ? 14 : 3;
+      const res = eraseFromAnnotationStrokes(entry.currentStrokes, {
+        behavior: eraserBehavior,
+        pageWidth: pageW,
+        pageHeight: pageH,
+        eraserRadiusPx: radiusPx,
+        strokeWidthPx: entry.original.strokeWidth || defaultW,
+        centersPx,
+      });
+      if (res.changed) {
+        anyChanged = true;
+        entry.modified = true;
+        entry.deleted = res.deleted;
+        entry.currentStrokes = res.nextStrokes;
+      }
+    }
+
+    if (anyChanged) {
+      const nextPreview = new Map<number, StrokePoint[][] | null>();
+      for (const [id, entry] of session.working.entries()) {
+        if (entry.modified) {
+          nextPreview.set(id, entry.deleted ? null : entry.currentStrokes);
+        }
+      }
+      setLiveErasePreview(nextPreview);
+    }
+  };
+
+  const beginErase = (e: React.PointerEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without capture
+    }
+    const local = toLocalPxPoint(e.clientX, e.clientY);
+    const working = new Map<
+      number,
+      {
+        original: AnnotationRecord;
+        currentStrokes: StrokePoint[][];
+        modified: boolean;
+        deleted: boolean;
+      }
+    >();
+    for (const ann of annotations) {
+      if (
+        typeof ann.id === 'number' &&
+        ann.page === pageNumber &&
+        (ann.type === 'drawing' || ann.type === 'free-highlight') &&
+        Array.isArray(ann.strokes) &&
+        ann.strokes.length > 0
+      ) {
+        working.set(ann.id, {
+          original: ann,
+          currentStrokes: ann.strokes,
+          modified: false,
+          deleted: false,
+        });
+      }
+    }
+    const pt = { x: local.x, y: local.y };
+    eraseSessionRef.current = { pointerId: e.pointerId, lastPx: pt, working };
+    setEraserCursor(pt);
+    applyEraseSweep(pt, pt, local.width, local.height);
+  };
+
+  const finishErase = (e: React.PointerEvent<HTMLDivElement>) => {
+    const session = eraseSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+    eraseSessionRef.current = null;
+    setLiveErasePreview(null);
+
+    const updates: Array<{ id: number; strokes: StrokePoint[][] }> = [];
+    const deletedIds: number[] = [];
+    const previousRecords: AnnotationRecord[] = [];
+    for (const [id, entry] of session.working.entries()) {
+      if (!entry.modified) continue;
+      previousRecords.push(entry.original);
+      if (entry.deleted) {
+        deletedIds.push(id);
+      } else {
+        updates.push({ id, strokes: entry.currentStrokes });
+      }
+    }
+    if (previousRecords.length > 0 && onCommitErase) {
+      onCommitErase({ page: pageNumber, updates, deletedIds, previousRecords });
+    }
+  };
+
   const handleContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (shouldStartErase(e)) {
+      beginErase(e);
+      return;
+    }
     // Allow stylus (`pen`) to auto-draw even when toolbar is in select mode!
-    if (annotationMode === 'area') return;
+    if (annotationMode === 'area' || annotationMode === 'eraser') return;
     const kind = shouldStartStroke(e);
     if (kind) {
       beginStroke(e, kind);
@@ -284,6 +451,24 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   };
 
   const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (annotationMode === 'eraser' && e.pointerType !== 'touch') {
+      const local = toLocalPxPoint(e.clientX, e.clientY);
+      setEraserCursor({ x: local.x, y: local.y });
+    }
+
+    const eraseSession = eraseSessionRef.current;
+    if (eraseSession && eraseSession.pointerId === e.pointerId) {
+      e.preventDefault();
+      const local = toLocalPxPoint(e.clientX, e.clientY);
+      const curPt = { x: local.x, y: local.y };
+      setEraserCursor(curPt);
+      if (Math.hypot(curPt.x - eraseSession.lastPx.x, curPt.y - eraseSession.lastPx.y) >= 1) {
+        applyEraseSweep(eraseSession.lastPx, curPt, local.width, local.height);
+        eraseSession.lastPx = curPt;
+      }
+      return;
+    }
+
     const active = activeStrokeRef.current;
     if (!active || active.pointerId !== e.pointerId) return;
     e.preventDefault();
@@ -301,6 +486,10 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   };
 
   const finishStroke = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (eraseSessionRef.current && eraseSessionRef.current.pointerId === e.pointerId) {
+      finishErase(e);
+      return;
+    }
     const active = activeStrokeRef.current;
     if (!active || active.pointerId !== e.pointerId) return;
     activeStrokeRef.current = null;
@@ -319,13 +508,25 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   const pageHighlights = annotations.filter(
     (a) => a.page === pageNumber && (a.type === 'highlight' || a.type === 'area-highlight')
   );
-  const pageStrokes = annotations.filter(
-    (a) =>
-      a.page === pageNumber &&
-      (a.type === 'drawing' || a.type === 'free-highlight') &&
-      Array.isArray(a.strokes) &&
-      a.strokes.length > 0
-  );
+  const pageStrokes = annotations
+    .filter(
+      (a) =>
+        a.page === pageNumber &&
+        (a.type === 'drawing' || a.type === 'free-highlight') &&
+        Array.isArray(a.strokes) &&
+        a.strokes.length > 0
+    )
+    .map((ann) => {
+      if (liveErasePreview && typeof ann.id === 'number' && liveErasePreview.has(ann.id)) {
+        const preview = liveErasePreview.get(ann.id);
+        if (!preview || preview.length === 0) return null;
+        return { ...ann, strokes: preview };
+      }
+      return ann;
+    })
+    .filter((ann): ann is AnnotationRecord => ann !== null);
+
+  const totalPolylineCount = pageStrokes.reduce((sum, a) => sum + (a.strokes?.length ?? 0), 0);
 
   const previewAreaRect =
     dragStart && dragCurrent
@@ -338,11 +539,15 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
       : null;
 
   const isDrawToolActive = annotationMode === 'draw' || annotationMode === 'free-highlight';
+  const isEraserActive = annotationMode === 'eraser';
 
   return (
     <div
       ref={containerRef}
+      data-testid="pdf-page-view"
       data-page-number={pageNumber}
+      data-stroke-count={pageStrokes.length}
+      data-segment-count={totalPolylineCount}
       onMouseUp={captureTextSelection}
       onTouchEnd={() => {
         if (annotationMode === 'select') setTimeout(captureTextSelection, 60);
@@ -351,15 +556,24 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
       onPointerMove={handleContainerPointerMove}
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
+      onPointerLeave={() => {
+        if (!eraseSessionRef.current) setEraserCursor(null);
+      }}
       className={`relative mx-auto bg-white shadow-sm border select-none rounded-[4px] ${
-        isDrawToolActive ? 'cursor-crosshair' : ''
+        isEraserActive
+          ? eraserCursor
+            ? 'cursor-none'
+            : 'cursor-crosshair'
+          : isDrawToolActive
+            ? 'cursor-crosshair'
+            : ''
       }`}
       style={{
         width: `${width}px`,
         height: `${height}px`,
         borderColor: 'var(--border-hairline)',
-        // Only lock touch scrolling when explicitly drawing with finger; stylus auto-draws while finger scrolls!
-        touchAction: isDrawToolActive && allowFingerDraw ? 'none' : 'pan-x pan-y pinch-zoom',
+        // Only lock touch scrolling when explicitly drawing/erasing with finger; stylus auto-works while finger scrolls!
+        touchAction: (isDrawToolActive || isEraserActive) && allowFingerDraw ? 'none' : 'pan-x pan-y pinch-zoom',
       }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-[3px]" />
@@ -444,6 +658,24 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
             />
           )}
         </svg>
+      )}
+
+      {/* Live Circular Eraser Cursor Ring */}
+      {isEraserActive && eraserCursor && (
+        <div
+          aria-hidden="true"
+          className="absolute rounded-full pointer-events-none z-[5]"
+          style={{
+            left: `${eraserCursor.x}px`,
+            top: `${eraserCursor.y}px`,
+            width: `${eraserSize}px`,
+            height: `${eraserSize}px`,
+            transform: 'translate(-50%, -50%)',
+            backgroundColor: 'rgba(255, 255, 255, 0.18)',
+            border: '1.5px solid rgba(15, 23, 42, 0.78)',
+            boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.5)',
+          }}
+        />
       )}
 
       {/* Selectable PDF.js TextLayer */}

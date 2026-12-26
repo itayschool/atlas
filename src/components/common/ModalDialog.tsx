@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { CINEMA_EASE } from '../glass/LiquidGlass';
 
 interface ModalDialogProps {
@@ -20,6 +21,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
   maxWidthClass = 'max-w-md',
 }) => {
   const { copy } = useWorkspace();
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -38,11 +40,12 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, pointerEvents: 'none' }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xl p-3 sm:p-4 overscroll-contain pointer-events-auto"
           role="dialog"
           aria-modal="true"
           aria-label={title}
           onClick={onClose}
+          onWheel={(e) => e.stopPropagation()}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 14 }}

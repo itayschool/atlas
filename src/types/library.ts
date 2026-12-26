@@ -8,6 +8,8 @@ export type DensityMode = 'compact' | 'comfortable';
 
 export type SortBy = 'recent' | 'added' | 'title' | 'progress';
 
+export type SortDirection = 'asc' | 'desc';
+
 export type LibraryFilter =
   | { kind: 'all' }
   | { kind: 'favorites' }
@@ -120,7 +122,15 @@ export interface AssetRecord {
   createdAt: number;
 }
 
-export type ReaderPaperFilter = 'original' | 'warm' | 'dark-invert';
+export type ReaderPaperFilter =
+  | 'original'
+  | 'warm'
+  | 'sepia'
+  | 'sage'
+  | 'sky'
+  | 'charcoal'
+  | 'dark-invert'
+  | 'midnight';
 
 export type ThemeCategory = 'glass' | 'light' | 'dark';
 
@@ -199,6 +209,7 @@ export type ReaderCommandId =
   | 'toggle-area-highlight'
   | 'toggle-draw-mode'
   | 'toggle-free-highlight'
+  | 'toggle-eraser-mode'
   | 'toggle-references';
 
 export type AppCommandId =
@@ -302,6 +313,9 @@ export interface WorkspacePreferences {
   wallpaperDim: number;
   buttonBlur: number;
   buttonDim: number;
+  liquidGlassEnabled: boolean;
+  tintGlassWithTheme: boolean;
+  showWallpaperInReader: boolean;
   uiFont: UiFontId;
   calculatorColor: string;
   splashEnabled: boolean;
@@ -312,6 +326,7 @@ export interface WorkspacePreferences {
   viewMode: ViewMode;
   density: DensityMode;
   sortBy: SortBy;
+  sortDir?: SortDirection;
   reduceMotion: boolean;
   splitRatio: number;
   defaultZoom: number;

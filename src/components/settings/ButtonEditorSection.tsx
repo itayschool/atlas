@@ -54,6 +54,7 @@ const READER_COMMANDS: Array<{ id: ReaderCommandId; he: string; en: string }> = 
   { id: 'toggle-area-highlight', he: 'מצב הדגשת אזור', en: 'Toggle Area Highlight' },
   { id: 'toggle-draw-mode', he: 'ציור חופשי (עט)', en: 'Toggle Freehand Draw' },
   { id: 'toggle-free-highlight', he: 'מרקר חופשי', en: 'Toggle Freehand Highlight' },
+  { id: 'toggle-eraser-mode', he: 'מחק לציורים', en: 'Toggle Ink Eraser' },
   { id: 'toggle-references', he: 'פתיחת חלונית עזר', en: 'Toggle References Pane' },
 ];
 

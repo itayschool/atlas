@@ -8,12 +8,15 @@ import {
   findSpreadIndexForPage,
   resolveEffectiveLayoutMode,
 } from '../../services/readerUtils';
+import { getPaperTheme } from '../../services/paperThemes';
+import type { EraserBehavior } from '../../services/inkEraser';
 import type {
   AnnotationRecord,
   HighlightColor,
   NormalizedRect,
   PdfLayoutMode,
   PdfRotation,
+  ReaderPaperFilter,
   StrokePoint,
 } from '../../types/library';
 import { PdfPageView, type PdfAnnotationMode } from './PdfPageView';
@@ -25,7 +28,8 @@ interface PdfVirtualCanvasProps {
   initialPage: number;
   zoomMode: ZoomMode;
   customScale: number;
-  paperFilter: 'original' | 'warm' | 'dark-invert';
+  paperFilter: ReaderPaperFilter;
+  transparentBackdrop?: boolean;
   layoutMode?: PdfLayoutMode;
   spreadShowCover?: boolean;
   rotationOffset?: PdfRotation;
@@ -34,6 +38,8 @@ interface PdfVirtualCanvasProps {
   activeAreaColor: HighlightColor;
   drawColor?: string;
   drawWidth?: number;
+  eraserSize?: number;
+  eraserBehavior?: EraserBehavior;
   allowFingerDraw?: boolean;
   searchQuery: string;
   activeSearchTarget?: { page: number; matchIndexInPage: number } | null;
@@ -55,6 +61,12 @@ interface PdfVirtualCanvasProps {
     color: string;
     strokeWidth: number;
   }) => void;
+  onCommitErase?: (payload: {
+    page: number;
+    updates: Array<{ id: number; strokes: StrokePoint[][] }>;
+    deletedIds: number[];
+    previousRecords: AnnotationRecord[];
+  }) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
   onPinchZoom?: (nextScale: number) => void;
 }
@@ -70,6 +82,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   zoomMode,
   customScale,
   paperFilter,
+  transparentBackdrop = false,
   layoutMode = 'continuous',
   spreadShowCover = true,
   rotationOffset = 0,
@@ -78,6 +91,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   activeAreaColor,
   drawColor,
   drawWidth,
+  eraserSize,
+  eraserBehavior,
   allowFingerDraw,
   searchQuery,
   activeSearchTarget,
@@ -87,6 +102,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   onTextSelection,
   onAreaHighlightCreate,
   onStrokeCreate,
+  onCommitErase,
   onSelectAnnotation,
   onPinchZoom,
 }) => {
@@ -405,12 +421,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     [spreads, activeSpreadIdx, onCurrentPageChange]
   );
 
-  const filterClass =
-    paperFilter === 'warm'
-      ? 'paper-filter-warm'
-      : paperFilter === 'dark-invert'
-      ? 'paper-filter-dark-invert'
-      : '';
+  const filterClass = getPaperTheme(paperFilter).pdfClass;
 
   const centerPage =
     virtualItems.length > 0
@@ -453,8 +464,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
       onTouchEnd={() => {
         pinchStartDistRef.current = null;
       }}
-      className={`relative flex-1 h-full overflow-y-auto overflow-x-auto px-2 sm:px-6 py-5 ${filterClass}`}
-      style={{ backgroundColor: 'var(--bg-canvas)' }}
+      className={`relative flex-1 h-full overflow-y-auto overflow-x-auto px-2 sm:px-6 py-4 sm:py-5 ${filterClass}`}
+      style={{ backgroundColor: transparentBackdrop ? 'transparent' : 'var(--bg-canvas)' }}
     >
       {showZoomBadge && (
         <div
@@ -498,12 +509,15 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                     activeAreaColor={activeAreaColor}
                     drawColor={drawColor}
                     drawWidth={drawWidth}
+                    eraserSize={eraserSize}
+                    eraserBehavior={eraserBehavior}
                     allowFingerDraw={allowFingerDraw}
                     searchQuery={searchQuery}
                     activeMatchIndexInPage={activeMatchIndexInPage}
                     onTextSelection={onTextSelection}
                     onAreaHighlightCreate={onAreaHighlightCreate}
                     onStrokeCreate={onStrokeCreate}
+                    onCommitErase={onCommitErase}
                     onSelectAnnotation={onSelectAnnotation}
                   />
                 </div>
@@ -594,12 +608,15 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                   activeAreaColor={activeAreaColor}
                   drawColor={drawColor}
                   drawWidth={drawWidth}
+                  eraserSize={eraserSize}
+                  eraserBehavior={eraserBehavior}
                   allowFingerDraw={allowFingerDraw}
                   searchQuery={searchQuery}
                   activeMatchIndexInPage={activeMatchIndexInPage}
                   onTextSelection={onTextSelection}
                   onAreaHighlightCreate={onAreaHighlightCreate}
                   onStrokeCreate={onStrokeCreate}
+                  onCommitErase={onCommitErase}
                   onSelectAnnotation={onSelectAnnotation}
                 />
               </div>

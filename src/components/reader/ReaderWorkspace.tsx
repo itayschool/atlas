@@ -22,6 +22,7 @@ import {
   PenTool,
   RotateCw,
   Ruler,
+  Scan,
   ScrollText,
   Search,
   SunMoon,
@@ -36,13 +37,21 @@ import {
   deleteAnnotation,
   getPresetToc,
   libraryDb,
+  restoreAnnotation,
   saveAnnotation,
   updateAnnotation,
   updateBookMeta,
 } from '../../db/libraryDb';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useContainerLayout } from '../../hooks/useContainerLayout';
 import { buildAnnotationsMarkdown, triggerTextDownload } from '../../services/markdownExport';
+import type { EraserBehavior } from '../../services/inkEraser';
+import {
+  READER_PAPER_THEMES,
+  getNextPaperFilter,
+  getPaperTheme,
+} from '../../services/paperThemes';
 import {
   disposePdfDocument,
   extractPdfOutline,
@@ -68,7 +77,6 @@ import type {
   NormalizedRect,
   PdfLayoutMode,
   PdfRotation,
-  ReaderPaperFilter,
   StrokePoint,
   TocItem,
 } from '../../types/library';
@@ -142,6 +150,8 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     setShortcutsModalOpen,
     executeSafeAction,
     registerReaderActionHandler,
+    resolvedWallpaperUrl,
+    activeTheme,
   } = useWorkspace();
 
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -201,6 +211,14 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   const [freeHighlightColor, setFreeHighlightColor] = useState('#FACC15');
   const [drawWidth, setDrawWidth] = useState(3);
   const [freeHighlightWidth, setFreeHighlightWidth] = useState(14);
+  const [eraserSize, setEraserSize] = useState(24);
+  const [eraserBehavior, setEraserBehavior] = useState<EraserBehavior>('partial');
+  const [inkUndoStack, setInkUndoStack] = useState<
+    Array<
+      | { page: number; kind: 'create'; createdId: number }
+      | { page: number; kind: 'erase'; previousRecords: AnnotationRecord[] }
+    >
+  >([]);
   const [allowFingerDraw, setAllowFingerDraw] = useState(false);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<number | null>(null);
 
@@ -278,6 +296,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     setBinary(null);
     setExtractedOutline([]);
     setRotationOffset(0);
+    setInkUndoStack([]);
 
     (async () => {
       try {
@@ -587,8 +606,52 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       };
       const id = await saveAnnotation(record);
       setAnnotations((prev) => [...prev, { ...record, id }]);
+      setInkUndoStack((prev) => [...prev.slice(-39), { page: payload.page, kind: 'create', createdId: id }]);
     },
     [bookId]
+  );
+
+  const handleCommitErase = useCallback(
+    async (payload: {
+      page: number;
+      updates: Array<{ id: number; strokes: StrokePoint[][] }>;
+      deletedIds: number[];
+      previousRecords: AnnotationRecord[];
+    }) => {
+      if (payload.previousRecords.length === 0) return;
+      const now = Date.now();
+      const deletedSet = new Set(payload.deletedIds);
+      const updateMap = new Map(payload.updates.map((u) => [u.id, u.strokes]));
+
+      setAnnotations((prev) =>
+        prev
+          .filter((a) => !(typeof a.id === 'number' && deletedSet.has(a.id)))
+          .map((a) => {
+            if (typeof a.id === 'number' && updateMap.has(a.id)) {
+              return { ...a, strokes: updateMap.get(a.id)!, updatedAt: now };
+            }
+            return a;
+          })
+      );
+
+      setInkUndoStack((prev) => [
+        ...prev.slice(-39),
+        {
+          page: payload.page,
+          kind: 'erase',
+          previousRecords: payload.previousRecords.map((r) => ({
+            ...r,
+            strokes: r.strokes ? r.strokes.map((seg) => seg.map((p) => ({ ...p }))) : undefined,
+          })),
+        },
+      ]);
+
+      await Promise.all([
+        ...payload.deletedIds.map((id) => deleteAnnotation(id)),
+        ...payload.updates.map((u) => updateAnnotation(u.id, { strokes: u.strokes })),
+      ]);
+    },
+    []
   );
 
   const currentPageStrokes = useMemo(
@@ -601,30 +664,80 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     [annotations, currentPage]
   );
 
+  const hasCurrentPageUndo = useMemo(
+    () => currentPageStrokes.length > 0 || inkUndoStack.some((e) => e.page === currentPage),
+    [currentPageStrokes.length, inkUndoStack, currentPage]
+  );
+
   const handleUndoLastStroke = useCallback(async () => {
+    let stackIdx = -1;
+    for (let i = inkUndoStack.length - 1; i >= 0; i--) {
+      if (inkUndoStack[i].page === currentPage) {
+        stackIdx = i;
+        break;
+      }
+    }
+
+    if (stackIdx >= 0) {
+      const entry = inkUndoStack[stackIdx];
+      setInkUndoStack((prev) => prev.filter((_, idx) => idx !== stackIdx));
+
+      if (entry.kind === 'erase') {
+        await Promise.all(entry.previousRecords.map((rec) => restoreAnnotation(rec)));
+        const restoredMap = new Map(
+          entry.previousRecords
+            .filter((r): r is AnnotationRecord & { id: number } => typeof r.id === 'number')
+            .map((r) => [r.id, r])
+        );
+        setAnnotations((prev) => {
+          const updated = prev.map((a) =>
+            typeof a.id === 'number' && restoredMap.has(a.id) ? restoredMap.get(a.id)! : a
+          );
+          const existingIds = new Set(
+            updated.map((a) => a.id).filter((id): id is number => typeof id === 'number')
+          );
+          const missing = entry.previousRecords.filter(
+            (r) => typeof r.id === 'number' && !existingIds.has(r.id)
+          );
+          return [...updated, ...missing].sort((a, b) => a.createdAt - b.createdAt);
+        });
+        return;
+      }
+
+      if (entry.kind === 'create') {
+        await deleteAnnotation(entry.createdId);
+        setAnnotations((prev) => prev.filter((a) => a.id !== entry.createdId));
+        return;
+      }
+    }
+
     const latest = [...currentPageStrokes].sort((a, b) => b.createdAt - a.createdAt)[0];
     if (!latest || typeof latest.id !== 'number') return;
     await deleteAnnotation(latest.id);
     setAnnotations((prev) => prev.filter((a) => a.id !== latest.id));
-  }, [currentPageStrokes]);
+  }, [currentPage, currentPageStrokes, inkUndoStack]);
 
   const handleClearPageStrokes = useCallback(async () => {
     if (currentPageStrokes.length === 0) return;
+    const snapshot = currentPageStrokes.map((r) => ({
+      ...r,
+      strokes: r.strokes ? r.strokes.map((seg) => seg.map((p) => ({ ...p }))) : undefined,
+    }));
     const ids = currentPageStrokes
       .map((a) => a.id)
       .filter((id): id is number => typeof id === 'number');
     await Promise.all(ids.map((id) => deleteAnnotation(id)));
     const idSet = new Set(ids);
     setAnnotations((prev) => prev.filter((a) => !(typeof a.id === 'number' && idSet.has(a.id))));
+    setInkUndoStack((prev) => [...prev.slice(-39), { page: currentPage, kind: 'erase', previousRecords: snapshot }]);
     pushToast(
       preferences.language === 'he' ? 'הציורים בעמוד נוקו' : 'Page drawings cleared',
       'info'
     );
-  }, [currentPageStrokes, preferences.language, pushToast]);
+  }, [currentPage, currentPageStrokes, preferences.language, pushToast]);
 
   const cyclePaperFilter = useCallback(() => {
-    const order: ReaderPaperFilter[] = ['original', 'warm', 'dark-invert'];
-    const next = order[(order.indexOf(preferences.paperFilter) + 1) % order.length];
+    const next = getNextPaperFilter(preferences.paperFilter);
     updatePreferences({ paperFilter: next });
   }, [preferences.paperFilter, updatePreferences]);
 
@@ -777,6 +890,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         case 'toggle-free-highlight':
           setAnnotationMode((m) => (m === 'free-highlight' ? 'select' : 'free-highlight'));
           break;
+        case 'toggle-eraser-mode':
+          setAnnotationMode((m) => (m === 'eraser' ? 'select' : 'eraser'));
+          break;
         case 'toggle-references':
           setRightTool((t) => (t === 'reference' ? 'none' : 'reference'));
           break;
@@ -805,8 +921,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
 
   const totalPages = pdf?.numPages ?? bookMeta?.pageCount ?? 1;
   const isPdf = bookMeta?.contentType === 'pdf';
+  const isHe = preferences.language === 'he';
   const showSplitPane = rightTool !== 'none' && layout.canSplitView;
   const showSheetPane = rightTool !== 'none' && !layout.canSplitView;
+  const showReaderWallpaper = Boolean(preferences.showWallpaperInReader && resolvedWallpaperUrl);
+  useBodyScrollLock((overflowOpen && layout.isNarrowViewport) || showSheetPane);
 
   const customToolbarButtons = useMemo(
     () => getCustomButtonsForZone(preferences.customButtons, 'reader_toolbar'),
@@ -990,7 +1109,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       {/* Frosted Liquid Glass Reader Top Toolbar — Balanced 3-Cluster Layout */}
       {!focusMode && (
       <header
-        className="relative z-30 glass-bar min-h-[58px] shrink-0 border-x-0 border-t-0 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
+        className="relative z-40 glass-bar lg-bar-tint min-h-[58px] shrink-0 border-x-0 border-t-0 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
       >
         {/* START CLUSTER: Navigation, Contents, Search & Title */}
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-start">
@@ -1135,6 +1254,24 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => setAnnotationMode((m) => (m === 'eraser' ? 'select' : 'eraser'))}
+                  title={preferences.language === 'he' ? 'מחק לציורים' : 'Ink Eraser'}
+                  aria-label={preferences.language === 'he' ? 'מחק לציורים' : 'Ink Eraser'}
+                  aria-pressed={annotationMode === 'eraser'}
+                  className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
+                    annotationMode === 'eraser' ? 'glass-tile-active' : 'hover:bg-[var(--fill-hover)]'
+                  }`}
+                  style={
+                    annotationMode === 'eraser'
+                      ? { color: 'var(--accent-primary)' }
+                      : { color: 'var(--text-secondary)' }
+                  }
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setRotationOffset((cur) => stepRotation(cur, 90))}
                   title={preferences.language === 'he' ? 'סיבוב עמוד 90°' : 'Rotate 90°'}
                   aria-label={preferences.language === 'he' ? 'סיבוב עמוד' : 'Rotate page'}
@@ -1245,10 +1382,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             </button>
 
             {overflowOpen && (
-              <div
-                className="glass-sheet folio-radius-tile absolute end-0 top-full mt-2 z-40 w-66 p-2 text-sm daf-anim-pop space-y-0.5"
-                style={{ color: 'var(--text-primary)' }}
-              >
+              <>
+                <div
+                  className="fixed inset-0 z-30 bg-black/55 backdrop-blur-xl sm:hidden overscroll-contain pointer-events-auto"
+                  onClick={() => setOverflowOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  className="lg-popover folio-radius-tile fixed sm:absolute inset-x-3 sm:inset-x-auto sm:end-0 top-[64px] sm:top-full mt-0 sm:mt-2 z-50 sm:w-[320px] max-h-[78dvh] overflow-y-auto p-2.5 text-sm daf-anim-pop space-y-1"
+                  style={{ color: 'var(--text-primary)' }}
+                >
                 {/* Modern Reader View Controls (PDF Layout + Rotation + Ruler + Focus) */}
                 {isPdf && (
                   <div className="px-2 py-1.5 space-y-2 border-b mb-1" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -1408,16 +1551,96 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                       </span>
                       {btn.id === 'menu_paper_filter' && (
                         <span className="text-xs shrink-0" style={{ color: 'var(--accent-primary)' }}>
-                          {preferences.paperFilter === 'original'
-                            ? copy.paperOriginal
-                            : preferences.paperFilter === 'warm'
-                            ? copy.paperWarm
-                            : copy.paperDark}
+                          {isHe
+                            ? getPaperTheme(preferences.paperFilter).labelHe
+                            : getPaperTheme(preferences.paperFilter).labelEn}
                         </span>
                       )}
                     </button>
                   );
                 })}
+
+                {/* 8-Theme Page Mode Swatch Grid */}
+                <div
+                  className="px-2 py-2 border-t space-y-2"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      {isHe ? 'מצב דף (ערכת עמוד)' : 'Page Mode'}
+                    </span>
+                    <span className="text-[11px] font-medium" style={{ color: 'var(--accent-primary)' }}>
+                      {isHe
+                        ? getPaperTheme(preferences.paperFilter).labelHe
+                        : getPaperTheme(preferences.paperFilter).labelEn}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {READER_PAPER_THEMES.map((mode) => {
+                      const active = preferences.paperFilter === mode.id;
+                      const label = isHe ? mode.labelHe : mode.labelEn;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => updatePreferences({ paperFilter: mode.id })}
+                          aria-pressed={active}
+                          title={label}
+                          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 border text-[11.5px] font-medium cursor-pointer transition-all min-h-[38px] text-start ${
+                            active
+                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                              : 'border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]'
+                          }`}
+                        >
+                          <span
+                            className="w-6 h-4 rounded-md border flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: mode.swatchHex,
+                              borderColor: 'rgba(128,128,128,0.35)',
+                            }}
+                          >
+                            <span
+                              className="block w-3 h-[2px] rounded-full"
+                              style={{ backgroundColor: mode.swatchFg }}
+                            />
+                          </span>
+                          <span className="truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Show Wallpaper in PDF Reader Toggle */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={preferences.showWallpaperInReader}
+                  onClick={() =>
+                    updatePreferences({ showWallpaperInReader: !preferences.showWallpaperInReader })
+                  }
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:bg-[var(--fill-hover)] cursor-pointer"
+                >
+                  <span className="text-xs font-medium truncate">
+                    {isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
+                  </span>
+                  <span
+                    className="w-[38px] h-[22px] rounded-full p-[2px] transition-colors shrink-0 flex items-center"
+                    style={{
+                      backgroundColor: preferences.showWallpaperInReader
+                        ? '#34C759'
+                        : 'var(--fill-tertiary)',
+                    }}
+                  >
+                    <span
+                      className={`w-[18px] h-[18px] rounded-full bg-white shadow-sm transition-transform ${
+                        preferences.showWallpaperInReader
+                          ? 'ltr:translate-x-[16px] rtl:-translate-x-[16px]'
+                          : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
 
                 <div
                   className="my-1 border-t"
@@ -1487,20 +1710,21 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   </>
                 )}
 
-                {!isPdf && (
+                {!isPdf && !resolvedMenuButtons.some((b) => b.id === 'menu_shortcuts' && !b.hidden) && (
                   <button
                     type="button"
                     onClick={() => {
                       setOverflowOpen(false);
                       setShortcutsModalOpen(true);
                     }}
-                    className="hidden"
-                    aria-hidden="true"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
                   >
                     <Keyboard className="w-4 h-4" />
+                    <span>{copy.shortcutsTitle}</span>
                   </button>
                 )}
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -1534,9 +1758,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             {(
               [
                 { id: 'select' as const, icon: MousePointer2, label: preferences.language === 'he' ? 'בחירה' : 'Select' },
-                { id: 'area' as const, icon: Eraser, label: preferences.language === 'he' ? 'אזור' : 'Area' },
+                { id: 'area' as const, icon: Scan, label: preferences.language === 'he' ? 'אזור' : 'Area' },
                 { id: 'draw' as const, icon: PenTool, label: preferences.language === 'he' ? 'עט חופשי' : 'Pen' },
                 { id: 'free-highlight' as const, icon: Highlighter, label: preferences.language === 'he' ? 'מרקר חופשי' : 'Highlight' },
+                { id: 'eraser' as const, icon: Eraser, label: preferences.language === 'he' ? 'מחק' : 'Eraser' },
               ]
             ).map((m) => {
               const Icon = m.icon;
@@ -1546,6 +1771,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setAnnotationMode(m.id)}
+                  aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold cursor-pointer transition-all ${
                     active ? 'glass-tile-active' : 'glass-tile'
                   }`}
@@ -1575,6 +1801,110 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   }}
                 />
               ))}
+            </div>
+          ) : annotationMode === 'eraser' ? (
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {/* Partial vs Whole-Stroke Eraser Mode */}
+              <div className="inline-flex items-center rounded-full p-0.5 glass-tile" role="group" aria-label={isHe ? 'סוג מחיקה' : 'Eraser mode'}>
+                {(
+                  [
+                    { id: 'partial' as const, label: isHe ? 'מחיקה חלקית' : 'Partial' },
+                    { id: 'stroke' as const, label: isHe ? 'מחיקת קו' : 'Whole stroke' },
+                  ]
+                ).map((mode) => {
+                  const active = eraserBehavior === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setEraserBehavior(mode.id)}
+                      aria-pressed={active}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-all ${
+                        active ? 'glass-tile-active' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Eraser Diameter (px) Slider */}
+              <label className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-block rounded-full shrink-0 border-2"
+                  style={{
+                    width: `${Math.min(24, Math.max(8, eraserSize * 0.45))}px`,
+                    height: `${Math.min(24, Math.max(8, eraserSize * 0.45))}px`,
+                    borderColor: 'var(--text-primary)',
+                    backgroundColor: 'rgba(255,255,255,0.18)',
+                  }}
+                />
+                <input
+                  type="range"
+                  min={8}
+                  max={64}
+                  step={2}
+                  value={eraserSize}
+                  onChange={(e) => setEraserSize(Number(e.target.value))}
+                  aria-label={isHe ? 'גודל מחק' : 'Eraser size'}
+                  className="w-20 accent-[var(--accent-primary)]"
+                />
+                <span className="font-mono-num text-[11px] w-8 opacity-80">
+                  {eraserSize}px
+                </span>
+              </label>
+
+              {/* Stylus vs Finger Toggle */}
+              <button
+                type="button"
+                onClick={() => setAllowFingerDraw((v) => !v)}
+                aria-pressed={allowFingerDraw}
+                title={
+                  isHe
+                    ? 'עט/סטיילוס מוחק תמיד אוטומטית. הפעל כדי למחוק גם עם אצבע.'
+                    : 'Stylus/pen erases automatically. Toggle to also erase with finger.'
+                }
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  allowFingerDraw ? 'glass-tile-active' : 'glass-tile'
+                }`}
+              >
+                <Hand className="w-3.5 h-3.5" />
+                <span>
+                  {allowFingerDraw
+                    ? isHe
+                      ? 'מחיקה באצבע: פעיל'
+                      : 'Finger erase: ON'
+                    : isHe
+                      ? 'עט בלבד (אצבע גוללת)'
+                      : 'Pen only (finger scrolls)'}
+                </span>
+              </button>
+
+              {/* Undo / Clear Page Strokes */}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={!hasCurrentPageUndo}
+                  onClick={() => void handleUndoLastStroke()}
+                  title={isHe ? 'בטל פעולה אחרונה' : 'Undo last ink action'}
+                  aria-label={isHe ? 'בטל פעולה אחרונה' : 'Undo last ink action'}
+                  className="glass-tile rounded-full w-7.5 h-7.5 flex items-center justify-center cursor-pointer disabled:opacity-35"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPageStrokes.length === 0}
+                  onClick={() => void handleClearPageStrokes()}
+                  title={isHe ? 'נקה ציורים בעמוד' : 'Clear page drawings'}
+                  aria-label={isHe ? 'נקה ציורים בעמוד' : 'Clear page drawings'}
+                  className="glass-tile rounded-full w-7.5 h-7.5 flex items-center justify-center text-red-400 cursor-pointer disabled:opacity-35"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
@@ -1689,10 +2019,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  disabled={currentPageStrokes.length === 0}
+                  disabled={!hasCurrentPageUndo}
                   onClick={() => void handleUndoLastStroke()}
-                  title={preferences.language === 'he' ? 'בטל קו אחרון' : 'Undo last stroke'}
-                  aria-label={preferences.language === 'he' ? 'בטל קו אחרון' : 'Undo last stroke'}
+                  title={preferences.language === 'he' ? 'בטל פעולה אחרונה' : 'Undo last ink action'}
+                  aria-label={preferences.language === 'he' ? 'בטל פעולה אחרונה' : 'Undo last ink action'}
                   className="glass-tile rounded-full w-7.5 h-7.5 flex items-center justify-center cursor-pointer disabled:opacity-35"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
@@ -1783,13 +2113,41 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         {/* Primary Document Canvas */}
         <div
           ref={canvasStageRef}
-          className="relative min-w-0 min-h-0 flex flex-col flex-1"
+          className="relative min-w-0 min-h-0 flex flex-col flex-1 overflow-hidden"
           style={
             showSplitPane
               ? { flexBasis: `${Math.round(preferences.splitRatio * 100)}%`, flexGrow: 0, flexShrink: 0 }
               : undefined
           }
         >
+          {/* Optional Theme Wallpaper Backdrop behind PDF/DOCX pages */}
+          {showReaderWallpaper && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            >
+              <img
+                src={resolvedWallpaperUrl}
+                alt=""
+                decoding="async"
+                className="w-full h-full object-cover"
+                style={{
+                  transform: 'scale(1.03)',
+                  opacity: activeTheme.tokens.isDark ? 0.55 : 0.45,
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundColor: activeTheme.tokens.isDark
+                    ? 'rgba(4, 8, 20, 0.34)'
+                    : 'rgba(241, 245, 249, 0.38)',
+                }}
+              />
+            </div>
+          )}
+
+          <div className="relative z-10 flex flex-col flex-1 min-h-0 min-w-0">
           <ReadingRulerOverlay
             enabled={preferences.readingRulerEnabled}
             bandHeight={preferences.readingRulerHeight}
@@ -1831,10 +2189,13 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               activeAreaColor={activeAreaColor}
               drawColor={annotationMode === 'free-highlight' ? freeHighlightColor : drawColor}
               drawWidth={annotationMode === 'free-highlight' ? freeHighlightWidth : drawWidth}
+              eraserSize={eraserSize}
+              eraserBehavior={eraserBehavior}
               allowFingerDraw={allowFingerDraw}
               searchQuery={searchQuery}
               activeSearchTarget={activeSearchTarget}
               jumpRequest={jumpRequest}
+              transparentBackdrop={showReaderWallpaper}
               onCurrentPageChange={setCurrentPage}
               onScaleComputed={setEffectiveScale}
               onTextSelection={(sel) => {
@@ -1846,6 +2207,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               }}
               onStrokeCreate={(payload) => {
                 void handleStrokeCreate(payload);
+              }}
+              onCommitErase={(payload) => {
+                void handleCommitErase(payload);
               }}
               onSelectAnnotation={(ann) => {
                 setSelectedAnnotationId(ann.id ?? null);
@@ -1863,8 +2227,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               jumpToHeadingId={docxHeadingJump}
               paperFilter={preferences.paperFilter}
               zoomScale={customScale}
+              transparentBackdrop={showReaderWallpaper}
             />
           ) : null}
+          </div>
         </div>
 
         {/* Draggable Split Divider */}
@@ -1957,40 +2323,59 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       </div>
 
       {/* Compact Mobile Thumb-Zone Reader Footer */}
-      {layout.isNarrowViewport && isPdf && (
+      {layout.isNarrowViewport && (
         <div
-          className="shrink-0 border-t h-12 px-2 flex items-center justify-around safe-pb backdrop-blur-md"
+          className="glass-bar lg-bar-tint shrink-0 border-t border-x-0 border-b-0 min-h-[54px] px-2 flex items-center justify-around safe-pb"
           style={{
-            backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <button
-            type="button"
-            onClick={() => {
-              setLeftTab('search');
-              setLeftDrawerOpen(true);
-            }}
-            aria-label={copy.searchInBook}
-            className="min-w-[44px] min-h-[40px] flex items-center justify-center cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <Search className="w-4 h-4" />
-          </button>
+          {isPdf ? (
+            <button
+              type="button"
+              onClick={() => {
+                setLeftTab('search');
+                setLeftDrawerOpen(true);
+              }}
+              aria-label={copy.searchInBook}
+              className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Search className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-medium">{isHe ? 'חיפוש' : 'Find'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={cyclePaperFilter}
+              aria-label={copy.paperFilter}
+              className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+              style={{
+                color:
+                  preferences.paperFilter !== 'original'
+                    ? 'var(--accent-primary)'
+                    : 'var(--text-secondary)',
+              }}
+            >
+              <SunMoon className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-medium">{isHe ? 'דף' : 'Page'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setRightTool('inspector')}
             aria-label={copy.inspector}
-            className="min-w-[44px] min-h-[40px] flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <Highlighter className="w-4 h-4" />
+            <Highlighter className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium">{isHe ? 'הערות' : 'Notes'}</span>
           </button>
           <button
             type="button"
             onClick={toggleCalculator}
             aria-label={copy.calculator}
-            className="min-w-[44px] min-h-[40px] flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{
               color:
                 calculatorWindow.open && !calculatorWindow.minimized
@@ -1998,25 +2383,28 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   : 'var(--text-secondary)',
             }}
           >
-            <Calculator className="w-4 h-4" />
+            <Calculator className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium">{isHe ? 'מחשבון' : 'Calc'}</span>
           </button>
           <button
             type="button"
             onClick={() => handleOpenTiktek()}
             aria-label={copy.tiktek}
-            className="min-w-[44px] min-h-[40px] flex items-center justify-center font-bold text-sm cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
-            T
+            <span className="font-bold text-[15px] leading-none">T</span>
+            <span className="text-[10px] font-medium">{isHe ? 'תיקתק' : 'Tiktek'}</span>
           </button>
           <button
             type="button"
             onClick={() => setRightTool('reference')}
             aria-label={copy.references}
-            className="min-w-[44px] min-h-[40px] flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <BookOpen className="w-4 h-4" />
+            <BookOpen className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium">{isHe ? 'עזרים' : 'Refs'}</span>
           </button>
         </div>
       )}

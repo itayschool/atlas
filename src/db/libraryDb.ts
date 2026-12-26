@@ -241,6 +241,10 @@ export async function deleteAnnotation(id: number): Promise<void> {
   await libraryDb.annotations.delete(id);
 }
 
+export async function restoreAnnotation(record: AnnotationRecord): Promise<number> {
+  return libraryDb.annotations.put(record);
+}
+
 export async function migrateLegacyJotItDB(): Promise<number> {
   const flagKey = 'daf_legacy_migrated_v1';
   if (localStorage.getItem(flagKey)) return 0;

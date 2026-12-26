@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { BUILTIN_BUTTON_CATALOG, resolveBuiltinButton } from '../../data/buttonCatalog';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { CURATED_ACCENTS } from '../../services/glassTheme';
 import { getWallpaperThumbPath } from '../../services/wallpaperUtils';
 import { CINEMA_EASE, LIQUID_SPRING, LiquidFocusPill, LiquidOrb, LiquidSlider } from '../glass/LiquidGlass';
@@ -56,6 +57,17 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
   const ccRef = useRef<HTMLDivElement>(null);
   const [ccOpen, setCcOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobileViewport(window.innerWidth < 640);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useBodyScrollLock(ccOpen && isMobileViewport);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -162,14 +174,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
         scrolled ? 'pt-3.5 pb-2' : 'pt-6 sm:pt-7 pb-3'
       }`}
     >
-      <div className="mx-auto max-w-[1440px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5">
+      <div className="mx-auto w-full max-w-[2160px] px-3 sm:px-6 lg:px-8 xl:px-10 flex items-center justify-between gap-2 sm:gap-2.5">
         {/* Start Cluster: Drawer Orb + Rockstar Wordmark */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <LiquidOrb
-            label={isHe ? 'תפריט מדפים' : 'Open shelves drawer'}
+            label={isHe ? 'פתיחת סרגל הספרים' : 'Open books sidebar'}
             onClick={onOpenDrawer}
             size="md"
-            className="h-10 w-10"
+            className="h-10 w-10 lg-bar-tint"
           >
             <Menu className="w-[18px] h-[18px]" strokeWidth={1.9} />
           </LiquidOrb>
@@ -180,12 +192,12 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
               setFilter({ kind: 'all' });
               setRoute({ view: 'library' });
             }}
-            className="lg-optical-pill h-10 rounded-full px-3.5 flex items-center gap-2.5 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="lg-optical-pill lg-bar-tint h-10 rounded-full px-3 sm:px-3.5 flex items-center gap-2 sm:gap-2.5 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#040814] shadow-[0_0_14px_rgba(255,255,255,0.4)]">
               <Layers className="w-3.5 h-3.5" strokeWidth={2.4} />
             </span>
-            <span className="font-display text-[15px] font-bold tracking-[0.08em] uppercase text-[var(--text-primary)] whitespace-nowrap">
+            <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.08em] uppercase text-[var(--text-primary)] whitespace-nowrap">
               {isHe ? copy.appName : 'ATLAS'}
             </span>
           </button>
@@ -194,7 +206,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
         {/* Center Floating Glass Nav Capsule (Desktop) */}
         <nav
           aria-label="Primary"
-          className="hidden lg:flex items-center lg-optical-pill rounded-full p-1 gap-0.5"
+          className="hidden lg:flex items-center lg-optical-pill lg-bar-tint rounded-full p-1 gap-0.5"
         >
           {navItems.map(({ id, label, active, onClick }) => (
             <button
@@ -220,13 +232,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
         </nav>
 
         {/* End Utility Glass Cluster */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Search Capsule */}
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label={copy.commandShortcut}
-            className="lg-optical-pill h-10 rounded-full px-3 sm:px-4 flex items-center gap-2 text-[13px] font-medium cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            className="lg-optical-pill lg-bar-tint h-10 w-10 sm:w-auto rounded-full px-0 sm:px-4 flex items-center justify-center gap-2 text-[13px] font-medium cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
           >
             <Search className="w-[15px] h-[15px] shrink-0" strokeWidth={2} />
             <span className="hidden xl:inline">{copy.commandShortcut}</span>
@@ -238,7 +250,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
               label={isHe ? resolvedCalc.labelHe : resolvedCalc.labelEn}
               active={calcActive}
               onClick={toggleCalculator}
-              className="hidden sm:inline-flex h-10 w-10"
+              className="hidden sm:inline-flex h-10 w-10 lg-bar-tint"
             >
               <Calculator className="w-[17px] h-[17px]" strokeWidth={1.9} />
             </LiquidOrb>
@@ -250,20 +262,32 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
               label={isHe ? 'מרכז בקרה' : 'Control Center'}
               active={ccOpen}
               onClick={() => setCcOpen((v) => !v)}
-              className="h-10 w-10"
+              className="h-10 w-10 lg-bar-tint"
             >
               <SlidersHorizontal className="w-[17px] h-[17px]" strokeWidth={1.9} />
             </LiquidOrb>
 
             <AnimatePresence>
               {ccOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.95 }}
-                  transition={{ duration: 0.22, ease: CINEMA_EASE }}
-                  className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:end-0 top-[68px] sm:top-full mt-0 sm:mt-3 z-50 sm:w-[356px] max-h-[82dvh] overflow-y-auto no-scrollbar space-y-3 p-4 rounded-[32px] lg-popover"
-                >
+                <>
+                  {/* Blurred Mobile Scrim blocking background interaction */}
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xl sm:hidden overscroll-contain pointer-events-auto"
+                    onClick={() => setCcOpen(false)}
+                    onWheel={(e) => e.stopPropagation()}
+                    aria-hidden="true"
+                  />
+                  <motion.div
+                    initial={{ opacity: 0, y: -10, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.95 }}
+                    transition={{ duration: 0.22, ease: CINEMA_EASE }}
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:end-0 top-[72px] sm:top-full mt-0 sm:mt-3 z-50 sm:w-[356px] max-h-[82dvh] overflow-y-auto no-scrollbar space-y-3 p-4 rounded-[32px] lg-popover"
+                  >
                   {/* Top Row: Focus Capsule + 2 Active White Orbs | Mini Media Tile */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="flex flex-col gap-2.5">
@@ -459,6 +483,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                     </button>
                   </div>
                 </motion.div>
+                </>
               )}
             </AnimatePresence>
           </div>
@@ -468,7 +493,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
             type="button"
             onClick={toggleLanguage}
             aria-label={copy.languageLabel}
-            className="hidden sm:inline-flex lg-optical-pill h-10 rounded-full px-3 items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer text-[var(--text-primary)] hover:bg-white/20 transition-colors"
+            className="hidden sm:inline-flex lg-optical-pill lg-bar-tint h-10 rounded-full px-3 items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer text-[var(--text-primary)] hover:bg-white/20 transition-colors"
           >
             <Languages className="w-4 h-4" strokeWidth={1.85} />
             <span>{isHe ? 'EN' : 'עב'}</span>

@@ -204,7 +204,7 @@ export const BookCard: React.FC<BookCardProps> = ({
 
   if (viewMode === 'list') {
     return (
-      <div className="flex items-center gap-3 px-4 py-3 border-b last:border-b-0 border-[var(--separator)] transition-colors hover:bg-white/10">
+      <div className={`relative flex items-center gap-3 px-4 py-3 border-b last:border-b-0 border-[var(--separator)] transition-colors hover:bg-white/10 ${menuOpen ? 'z-30' : 'z-0'}`}>
         <button
           type="button"
           onClick={() => !isTrashView && onOpen(book)}
@@ -247,11 +247,10 @@ export const BookCard: React.FC<BookCardProps> = ({
     <motion.article
       ref={cardRef}
       onPointerMove={handlePointerMove}
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.45, ease: CINEMA_EASE }}
-      className="group relative flex flex-col glass-card glass-card-interactive lg-glare-host p-2.5 gap-2.5"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: CINEMA_EASE }}
+      className={`group relative flex flex-col glass-card glass-card-interactive lg-glare-host p-2.5 gap-2.5 h-full ${menuOpen ? 'z-30' : 'z-0'}`}
     >
       <button
         type="button"

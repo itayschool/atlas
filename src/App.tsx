@@ -30,6 +30,13 @@ const AppShell: React.FC = () => {
   const shellRef = useRef<HTMLDivElement>(null);
   const layout = useContainerLayout(shellRef);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [splashActive, setSplashActive] = useState<boolean>(() => {
+    if (!preferences.splashEnabled) return false;
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('autostart') !== '1';
+    }
+    return true;
+  });
 
   const isReader = route.view === 'reader';
 
@@ -82,8 +89,13 @@ const AppShell: React.FC = () => {
         )}
       </div>
 
-      {/* Main Content Layer */}
-      <div className="relative z-10 flex-1 flex flex-col min-h-0">
+      {/* Main Content Layer (completely hidden & non-interactive while splash screen is covering) */}
+      <div
+        className={`relative z-10 flex-1 flex flex-col min-h-0 transition-opacity duration-200 ${
+          splashActive ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
+        }`}
+        aria-hidden={splashActive || undefined}
+      >
         <OfflineIndicator />
 
         {isReader ? (
@@ -159,6 +171,8 @@ const AppShell: React.FC = () => {
         enabled={preferences.splashEnabled}
         durationMs={preferences.splashDurationMs}
         reduceMotion={preferences.reduceMotion}
+        wallpaperUrl={resolvedWallpaperUrl}
+        onActiveChange={setSplashActive}
       />
       <ToastHost />
     </div>
