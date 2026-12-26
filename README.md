@@ -14,7 +14,9 @@
 
 <br />
 
-<a href="itayschool.github.io/atlas/">
+<a href="[itayschool.github.io/atlas/](https://itayschool.github.io/atlas/
+
+)">
   <img src="https://img.shields.io/badge/OPEN%20ATLAS%20%E2%86%92-3B82F6?style=for-the-badge&logoColor=white&labelColor=0F172A" alt="Open Atlas" height="44" />
 </a>
 
