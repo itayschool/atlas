@@ -116,41 +116,6 @@ Atlas ships with 15 curated light and dark wallpapers and adaptive glass surface
 
 ---
 
-## Local Setup &amp; GitHub Pages
-
-### Run locally
-
-```bash
-npm install
-npm run dev
-```
-
-Atlas will be available at `http://localhost:3000`.
-
-### Build for production
-
-```bash
-npm run build
-```
-
-### Deploy to GitHub Pages
-
-Atlas uses relative asset paths (`./`) and includes a ready-made GitHub Actions workflow (`.github/workflows/deploy.yml`). Push to `main` or `master` and enable **Settings &rarr; Pages &rarr; Source: GitHub Actions**.
-
-### Adding bundled assets
-
-```text
-public/
-├── books/          # Optional preset PDFs (e.g. formulas.pdf, geometry.pdf)
-├── icons/          # Preset SVG icons listed in icons/manifest.json
-└── wallpapers/     # Preset wallpaper originals (4K) listed in wallpapers/manifest.json
-    └── res/        # Optimized 720p, 1080p, and 1440p wallpaper tiers
-```
-
-> **Note:** Files committed to a public repository can be downloaded by anyone who can access it. Only commit documents and images intended to be public.
-
----
-
 <br />
 
 <div align="center">
