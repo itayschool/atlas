@@ -29,8 +29,6 @@
 
 <br /><br />
 
-<img src="./public/wallpapers/res/1080p/Blue%20and%20Purple%20Dark.jpg" alt="Atlas signature midnight liquid glass wallpaper" width="100%" />
-
 <br />
 
 <sub><b><a href="#about-atlas">About</a></b> &nbsp;&bull;&nbsp; <b><a href="#features">Features</a></b> &nbsp;&bull;&nbsp; <b><a href="#themes--wallpapers">Themes</a></b> &nbsp;&bull;&nbsp; <b><a href="#privacy--offline">Privacy &amp; Offline</a></b> &nbsp;&bull;&nbsp; <b><a href="#local-setup--github-pages">Deploy</a></b></sub>
