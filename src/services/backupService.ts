@@ -269,14 +269,15 @@ export async function applyBackupRestore(
         const assetBytes = rawFiles[assetInfo.filePath];
         if (!assetBytes) continue;
 
-        if (assetInfo.kind === 'thumb' && typeof assetInfo.bookId === 'number') {
+        if ((assetInfo.kind === 'thumb' || assetInfo.kind === 'cover') && typeof assetInfo.bookId === 'number') {
           const newBookId = oldToNewBookId.get(assetInfo.bookId);
           if (!newBookId) continue;
           const copy = new Uint8Array(assetBytes.byteLength);
           copy.set(assetBytes);
+          const prefix = assetInfo.kind === 'cover' ? 'cover' : 'thumb';
           await libraryDb.assets.put({
-            id: `thumb-${newBookId}`,
-            kind: 'thumb',
+            id: `${prefix}-${newBookId}`,
+            kind: assetInfo.kind,
             bookId: newBookId,
             blob: new Blob([copy.buffer]),
             createdAt: assetInfo.createdAt || Date.now(),

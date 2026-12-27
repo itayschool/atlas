@@ -1,10 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowLeft, ArrowRight, ExternalLink, ZoomIn, ZoomOut } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { disposePdfDocument, loadPdfFromUrl } from '../../services/pdfService';
 import { isSafeHttpUrl } from '../../services/referenceIsolation';
+import {
+  buildReferenceKey,
+  clampHelperScale,
+  loadReferenceState,
+  saveReferenceState,
+  stepWebZoom,
+} from '../../services/referenceState';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 
 interface BuiltinPdfViewerProps {
@@ -22,18 +29,51 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
 }) => {
   const { preferences, copy, resolvedWallpaperUrl, activeTheme } = useWorkspace();
   useBodyScrollLock(true);
+
+  const refKey = useMemo(
+    () =>
+      buildReferenceKey({
+        kind: isExternalWeb
+          ? url.toLowerCase().includes('tiktek')
+            ? 'tiktek'
+            : 'web'
+          : 'builtin',
+        url,
+      }),
+    [isExternalWeb, url]
+  );
+
+  const initialSaved = useMemo(() => loadReferenceState(refKey), [refKey]);
+
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
-  const [customScale, setCustomScale] = useState(1);
+  const [savedInitialPage, setSavedInitialPage] = useState(initialSaved.page);
+  const [currentPage, setCurrentPage] = useState(initialSaved.page);
+  const [zoomMode, setZoomMode] = useState<ZoomMode>(initialSaved.zoomMode);
+  const [customScale, setCustomScale] = useState(initialSaved.customScale);
+  const [webZoom, setWebZoom] = useState(initialSaved.webZoom);
+  const canPersistPageRef = useRef(false);
   const showReaderWallpaper = Boolean(preferences.showWallpaperInReader && resolvedWallpaperUrl);
+
+  // Sync saved state whenever switching URLs
+  useEffect(() => {
+    const saved = loadReferenceState(refKey);
+    canPersistPageRef.current = false;
+    setSavedInitialPage(saved.page);
+    setCurrentPage(saved.page);
+    setZoomMode(saved.zoomMode);
+    setCustomScale(saved.customScale);
+    setWebZoom(saved.webZoom);
+  }, [refKey]);
 
   useEffect(() => {
     if (isExternalWeb) return;
     let cancelled = false;
     let doc: PDFDocumentProxy | null = null;
+    canPersistPageRef.current = false;
     setLoadError(null);
+    setPdf(null);
+
     loadPdfFromUrl(url)
       .then((loaded) => {
         if (cancelled) {
@@ -42,6 +82,9 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
         }
         doc = loaded;
         setPdf(loaded);
+        window.setTimeout(() => {
+          if (!cancelled) canPersistPageRef.current = true;
+        }, 250);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -60,7 +103,38 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
     };
   }, [url, isExternalWeb, preferences.language]);
 
+  const handlePageChange = useCallback(
+    (nextPage: number) => {
+      setCurrentPage(nextPage);
+      if (canPersistPageRef.current) {
+        saveReferenceState(refKey, { page: nextPage });
+      }
+    },
+    [refKey]
+  );
+
+  const handleZoomChange = useCallback(
+    (nextMode: ZoomMode, nextScale?: number) => {
+      const clampedScale = nextScale !== undefined ? clampHelperScale(nextScale) : customScale;
+      setZoomMode(nextMode);
+      if (nextScale !== undefined) {
+        setCustomScale(clampedScale);
+      }
+      saveReferenceState(refKey, { zoomMode: nextMode, customScale: clampedScale });
+    },
+    [refKey, customScale]
+  );
+
+  const handleWebZoom = useCallback(
+    (nextZoom: number) => {
+      setWebZoom(nextZoom);
+      saveReferenceState(refKey, { webZoom: nextZoom });
+    },
+    [refKey]
+  );
+
   const safeWebUrl = isExternalWeb && isSafeHttpUrl(url) ? url : '';
+  const isHe = preferences.language === 'he';
 
   return (
     <div
@@ -68,35 +142,72 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       <header
-        className="glass-bar lg-bar-tint h-14 shrink-0 border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-3 safe-pt"
+        className="glass-bar lg-bar-tint h-14 shrink-0 border-x-0 border-t-0 px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold min-h-[38px] cursor-pointer"
+            className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold min-h-[38px] cursor-pointer shrink-0"
           >
-            {preferences.language === 'he' ? (
+            {isHe ? (
               <ArrowRight className="w-4 h-4" />
             ) : (
               <ArrowLeft className="w-4 h-4" />
             )}
-            <span>{copy.backToLibrary}</span>
+            <span className="hidden sm:inline">{copy.backToLibrary}</span>
           </button>
           <h1 className="font-display text-sm font-bold truncate">{title}</h1>
         </div>
 
         {isExternalWeb && safeWebUrl ? (
-          <a
-            href={safeWebUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold shrink-0 min-h-[38px]"
-            style={{ color: 'var(--accent-primary)' }}
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>{copy.tiktekOpenExternal}</span>
-          </a>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              className="inline-flex items-center gap-0.5 rounded-full border p-0.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleWebZoom(stepWebZoom(webZoom, -0.15))}
+                aria-label={copy.zoomOut}
+                title={copy.zoomOut}
+                className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center hover:opacity-75 cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleWebZoom(1)}
+                title={isHe ? 'איפוס זום ל-100%' : 'Reset zoom to 100%'}
+                className="px-1.5 min-h-[30px] text-[11px] font-mono-num font-semibold tabular-nums cursor-pointer hover:opacity-75"
+                dir="ltr"
+              >
+                {Math.round(webZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => handleWebZoom(stepWebZoom(webZoom, 0.15))}
+                aria-label={copy.zoomIn}
+                title={copy.zoomIn}
+                className="min-w-[30px] min-h-[30px] rounded-full flex items-center justify-center hover:opacity-75 cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <a
+              href={safeWebUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold shrink-0 min-h-[36px]"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{copy.tiktekOpenExternal}</span>
+            </a>
+          </div>
         ) : (
           pdf && (
             <div className="flex items-center gap-1.5 shrink-0">
@@ -105,10 +216,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setZoomMode('custom');
-                  setCustomScale((s) => Math.max(0.5, s - 0.15));
-                }}
+                onClick={() => handleZoomChange('custom', Math.max(0.5, customScale - 0.15))}
                 aria-label={copy.zoomOut}
                 className="lg-glass-orb min-w-[36px] min-h-[36px] cursor-pointer"
               >
@@ -116,10 +224,17 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setZoomMode('custom');
-                  setCustomScale((s) => Math.min(2.4, s + 0.15));
-                }}
+                onClick={() => handleZoomChange('fit-width', 1)}
+                title={isHe ? 'איפוס התאמה לרוחב' : 'Reset to fit width'}
+                className="hidden sm:inline-flex items-center px-2 min-h-[34px] rounded-full text-[11px] font-mono-num font-semibold tabular-nums cursor-pointer hover:opacity-80"
+                style={{ color: 'var(--text-secondary)' }}
+                dir="ltr"
+              >
+                {zoomMode === 'fit-width' ? '100%' : `${Math.round(customScale * 100)}%`}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleZoomChange('custom', Math.min(2.4, customScale + 0.15))}
                 aria-label={copy.zoomIn}
                 className="lg-glass-orb min-w-[36px] min-h-[36px] cursor-pointer"
               >
@@ -155,37 +270,50 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
         )}
         <div className="relative z-10 flex-1 min-h-0 flex flex-col">
         {isExternalWeb && safeWebUrl ? (
-          <iframe
-            title={title}
-            src={safeWebUrl}
-            className="flex-1 w-full h-full border-0 bg-white"
-            referrerPolicy="no-referrer-when-downgrade"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-          />
+          <div dir="ltr" className="relative flex-1 min-h-0 w-full overflow-auto bg-white">
+            <div
+              style={
+                webZoom === 1
+                  ? { width: '100%', height: '100%' }
+                  : {
+                      width: `${100 / webZoom}%`,
+                      height: `${100 / webZoom}%`,
+                      transform: `scale(${webZoom})`,
+                      transformOrigin: 'top left',
+                    }
+              }
+            >
+              <iframe
+                title={title}
+                src={safeWebUrl}
+                className="w-full h-full border-0 bg-white block"
+                referrerPolicy="no-referrer-when-downgrade"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              />
+            </div>
+          </div>
         ) : pdf ? (
           <PdfVirtualCanvas
+            key={refKey}
             pdf={pdf}
-            initialPage={1}
+            initialPage={savedInitialPage}
             zoomMode={zoomMode}
             customScale={customScale}
             paperFilter={preferences.paperFilter}
+            transparentBackdrop={showReaderWallpaper}
             annotations={[]}
             annotationMode="select"
             activeAreaColor="amber"
             searchQuery=""
-            transparentBackdrop={showReaderWallpaper}
-            onCurrentPageChange={setCurrentPage}
+            onCurrentPageChange={handlePageChange}
             onTextSelection={() => undefined}
             onAreaHighlightCreate={() => undefined}
             onSelectAnnotation={() => undefined}
-            onPinchZoom={(nextScale) => {
-              setZoomMode('custom');
-              setCustomScale(nextScale);
-            }}
+            onPinchZoom={(nextScale) => handleZoomChange('custom', nextScale)}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center p-6 text-sm" style={{ color: 'var(--text-muted)' }}>
-            {loadError || (preferences.language === 'he' ? 'טוען מסמך…' : 'Loading document…')}
+            {loadError || (isHe ? 'טוען מסמך…' : 'Loading document…')}
           </div>
         )}
         </div>

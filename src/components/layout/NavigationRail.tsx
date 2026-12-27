@@ -4,9 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Calculator,
-  Clock,
   Hash,
-  Layers,
   Library,
   Plus,
   Search,
@@ -53,6 +51,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
     isImporting,
     toggleCalculator,
     calculatorWindow,
+    setCommandPaletteOpen,
   } = useWorkspace();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -108,14 +107,14 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
   const navChipClass = (active: boolean) =>
     `flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 min-h-[38px] rounded-full text-[12.5px] font-semibold cursor-pointer transition-all whitespace-nowrap ${
       active
-        ? 'bg-white/95 text-[var(--accent-primary)] shadow-[0_4px_16px_-4px_rgba(255,255,255,0.38)]'
+        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-primary)] shadow-[0_4px_16px_-4px_rgba(255,255,255,0.38)]'
         : 'text-[var(--text-primary)] hover:bg-white/14'
     }`;
 
   const footerBtnClass = (active: boolean) =>
     `flex-1 min-w-0 flex items-center justify-center gap-2 px-3 py-2 text-[13px] min-h-[40px] rounded-full cursor-pointer transition-all whitespace-nowrap ${
       active
-        ? 'bg-white/95 text-[var(--accent-primary)] font-bold shadow-[0_4px_16px_-4px_rgba(255,255,255,0.34)]'
+        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-primary)] font-bold shadow-[0_4px_16px_-4px_rgba(255,255,255,0.34)]'
         : 'font-medium text-[var(--text-primary)] hover:bg-white/14'
     }`;
 
@@ -163,9 +162,12 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                   onClick={() => selectFilter({ kind: 'all' })}
                   className="flex items-center gap-2.5 min-w-0 cursor-pointer text-start"
                 >
-                  <span className="w-8 h-8 rounded-full bg-white text-[#040814] flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(255,255,255,0.36)]">
-                    <Layers className="w-4 h-4" strokeWidth={2.2} />
-                  </span>
+                  <img
+                    src="./icons/app-icon.svg"
+                    alt="Atlas"
+                    draggable={false}
+                    className="w-8 h-8 rounded-[9px] shrink-0 shadow-[0_4px_14px_rgba(37,99,235,0.34)]"
+                  />
                   <span className="font-display text-[17px] font-bold tracking-tight truncate text-[var(--text-primary)]">
                     {copy.appName}
                   </span>
@@ -205,14 +207,6 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                     <span className="text-[11px] font-mono-num tabular-nums opacity-70">
                       {activeBooks.length}
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => selectFilter({ kind: 'continue' })}
-                    className={navChipClass(route.view === 'library' && filter.kind === 'continue')}
-                  >
-                    <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                    <span className="truncate">{isHe ? 'אחרונים' : 'Recent'}</span>
                   </button>
                 </div>
               </div>
@@ -366,6 +360,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                             bookId={book.id}
                             contentType={book.contentType}
                             title={bookTitle}
+                            coverUpdatedAt={book.coverUpdatedAt}
                             compact
                           />
                         </div>
@@ -484,12 +479,12 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                   onClick: () => selectFilter({ kind: 'all' }),
                 },
                 {
-                  id: 'recent',
-                  label: isHe ? 'אחרונים' : 'Recent',
-                  ariaLabel: copy.continueReading,
-                  active: route.view === 'library' && filter.kind === 'continue',
-                  Icon: Clock,
-                  onClick: () => selectFilter({ kind: 'continue' }),
+                  id: 'search',
+                  label: isHe ? 'חיפוש' : 'Search',
+                  ariaLabel: copy.commandShortcut,
+                  active: false,
+                  Icon: Search,
+                  onClick: () => setCommandPaletteOpen(true),
                 },
                 {
                   id: 'calc',
@@ -516,7 +511,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                 aria-label={ariaLabel}
                 className={`relative flex flex-col items-center justify-center gap-0.5 h-12 rounded-full text-[10.5px] cursor-pointer transition-colors ${
                   active
-                    ? 'text-[var(--accent-primary)] font-bold'
+                    ? 'lg-active-pill-host text-[var(--accent-primary)] font-bold'
                     : 'text-[var(--text-primary)] font-medium opacity-85'
                 }`}
               >
@@ -524,7 +519,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                   <motion.span
                     layoutId="mobileDockActiveOrb"
                     transition={LIQUID_SPRING}
-                    className="absolute inset-0 rounded-full bg-white/95 shadow-[0_0_20px_rgba(255,255,255,0.4)]"
+                    className="lg-active-pill-bg absolute inset-0 rounded-full bg-white/95 shadow-[0_0_20px_rgba(255,255,255,0.4)]"
                   />
                 )}
                 <Icon className="relative z-10 w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.85} />

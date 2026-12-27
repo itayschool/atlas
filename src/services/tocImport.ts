@@ -95,15 +95,19 @@ export function parseTocImport(raw: string, maxPage?: number): TocImportResult {
     items.push({ title, page: clampedPage });
   }
 
-  // Fallback line-by-line parser for unquoted "Title - 12" or "Title page:12" entries
+  // Fallback line-by-line parser for plain .txt TOC files:
+  // "Title page:12", "Title - 12", "Title | 12", "Title\t12", or "Title ... 12"
   if (items.length === 0 && errors.length === 0) {
     const lines = cleaned
-      .split(/\r?\n|,/)
+      .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
 
     for (const line of lines) {
-      const m = line.match(/^(.+?)\s+(?:page|p|עמוד|עמ)\s*[:=]\s*(\d+)$/i);
+      const m =
+        line.match(/^(.+?)\s+(?:page|p|עמוד|עמ)\.?\s*[:=]?\s*(\d+)$/i) ||
+        line.match(/^(.+?)\s*[\t|–—-]\s*(\d+)$/) ||
+        line.match(/^(.+?)\.{2,}\s*(\d+)$/);
       if (m) {
         const title = m[1].replace(/^["']|["']$/g, '').trim();
         const pageNum = parseInt(m[2], 10);
@@ -140,3 +144,27 @@ export function parseTocImport(raw: string, maxPage?: number): TocImportResult {
     rawCount: items.length + errors.length,
   };
 }
+
+/**
+ * Serializes TOC items into a clean, re-importable plain text file format
+ * matching Atlas's canonical import syntax.
+ */
+export function formatTocAsTxt(items: TocItem[]): string {
+  if (!items.length) return '[]\n';
+  const rows: string[] = [];
+  const pushEntry = (title: string, page: number) => {
+    const safeTitle = title.replace(/"/g, '\\"').trim();
+    if (!safeTitle) return;
+    rows.push(`"${safeTitle}" page:${Math.max(1, Math.floor(page))}`);
+  };
+  for (const item of items) {
+    pushEntry(item.title, item.page);
+    if (Array.isArray(item.children)) {
+      for (const child of item.children) {
+        pushEntry(child.title, child.page);
+      }
+    }
+  }
+  return `[\n${rows.join(',\n')}\n]\n`;
+}
+

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   ChevronLeft,
@@ -21,6 +21,13 @@ import {
   isSafeHttpUrl,
   resolveTiktekUrl,
 } from '../../services/referenceIsolation';
+import {
+  buildReferenceKey,
+  clampHelperScale,
+  loadReferenceState,
+  saveReferenceState,
+  stepWebZoom,
+} from '../../services/referenceState';
 import type { BookMeta, ReaderPaperFilter } from '../../types/library';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 
@@ -55,15 +62,34 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
     pushToast,
   } = useWorkspace();
 
+  const refKey = useMemo(
+    () =>
+      buildReferenceKey({
+        kind: source.kind,
+        catalogId: source.kind === 'builtin' ? source.catalogId : undefined,
+        bookId: source.kind === 'book' ? source.bookId : undefined,
+        url:
+          source.kind === 'builtin' || source.kind === 'tiktek' || source.kind === 'web'
+            ? source.url
+            : undefined,
+      }),
+    [source]
+  );
+
+  const initialSaved = useMemo(() => loadReferenceState(refKey), [refKey]);
+
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
-  const [customScale, setCustomScale] = useState(1);
+  const [savedInitialPage, setSavedInitialPage] = useState(initialSaved.page);
+  const [currentPage, setCurrentPage] = useState(initialSaved.page);
+  const [zoomMode, setZoomMode] = useState<ZoomMode>(initialSaved.zoomMode);
+  const [customScale, setCustomScale] = useState(initialSaved.customScale);
+  const [webZoom, setWebZoom] = useState(initialSaved.webZoom);
   const [jumpRequest, setJumpRequest] = useState<{ page: number; nonce: number } | null>(null);
   const [linkSelectValue, setLinkSelectValue] = useState('');
   const [tiktekDraft, setTiktekDraft] = useState(() => resolveTiktekUrl(currentBook));
+  const canPersistPageRef = useRef(false);
 
   // Only explicitly associated books (never arbitrary newly imported books)
   const associatedBooks = useMemo(
@@ -83,6 +109,15 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
   }, [source, currentBook]);
 
   useEffect(() => {
+    const saved = loadReferenceState(refKey);
+    canPersistPageRef.current = false;
+    setSavedInitialPage(saved.page);
+    setCurrentPage(saved.page);
+    setZoomMode(saved.zoomMode);
+    setCustomScale(saved.customScale);
+    setWebZoom(saved.webZoom);
+    setJumpRequest(null);
+
     if (source.kind === 'tiktek' || source.kind === 'web') {
       setPdf(null);
       setLoading(false);
@@ -94,7 +129,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
     let activeDoc: PDFDocumentProxy | null = null;
     setLoading(true);
     setError('');
-    setCurrentPage(1);
+    setPdf(null);
 
     (async () => {
       try {
@@ -113,6 +148,9 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
         }
         activeDoc = loaded;
         setPdf(loaded);
+        window.setTimeout(() => {
+          if (!cancelled) canPersistPageRef.current = true;
+        }, 250);
       } catch {
         if (!cancelled) {
           setError(copy.importError);
@@ -129,7 +167,37 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
         void disposePdfDocument(activeDoc);
       }
     };
-  }, [source, copy.importError]);
+  }, [source, refKey, copy.importError]);
+
+  const handlePageChange = useCallback(
+    (nextPage: number) => {
+      setCurrentPage(nextPage);
+      if (canPersistPageRef.current) {
+        saveReferenceState(refKey, { page: nextPage });
+      }
+    },
+    [refKey]
+  );
+
+  const handleZoomChange = useCallback(
+    (nextMode: ZoomMode, nextScale?: number) => {
+      const clampedScale = nextScale !== undefined ? clampHelperScale(nextScale) : customScale;
+      setZoomMode(nextMode);
+      if (nextScale !== undefined) {
+        setCustomScale(clampedScale);
+      }
+      saveReferenceState(refKey, { zoomMode: nextMode, customScale: clampedScale });
+    },
+    [refKey, customScale]
+  );
+
+  const handleWebZoom = useCallback(
+    (nextZoom: number) => {
+      setWebZoom(nextZoom);
+      saveReferenceState(refKey, { webZoom: nextZoom });
+    },
+    [refKey]
+  );
 
   const handleSelectChange = (val: string) => {
     if (val === 'tiktek') {
@@ -207,32 +275,68 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
           ))}
         </select>
 
+        {(source.kind === 'tiktek' || source.kind === 'web') && (
+          <div
+            className="inline-flex items-center gap-0.5 rounded-full border p-0.5 shrink-0"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => handleWebZoom(stepWebZoom(webZoom, -0.15))}
+              aria-label={copy.zoomOut}
+              title={copy.zoomOut}
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full hover:opacity-75 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleWebZoom(1)}
+              title={preferences.language === 'he' ? 'איפוס זום ל-100%' : 'Reset zoom to 100%'}
+              className="px-1 min-h-[28px] text-[10.5px] font-mono-num font-semibold tabular-nums cursor-pointer hover:opacity-75"
+              dir="ltr"
+            >
+              {Math.round(webZoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => handleWebZoom(stepWebZoom(webZoom, 0.15))}
+              aria-label={copy.zoomIn}
+              title={copy.zoomIn}
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full hover:opacity-75 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {pdf && (source.kind === 'builtin' || source.kind === 'book') && (
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                setJumpRequest({
-                  page: Math.max(1, currentPage - 1),
-                  nonce: Date.now(),
-                })
-              }
+              onClick={() => {
+                const target = Math.max(1, currentPage - 1);
+                setJumpRequest({ page: target, nonce: Date.now() });
+                saveReferenceState(refKey, { page: target });
+              }}
               aria-label={copy.prevPage}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" />
             </button>
-            <span className="text-xs font-mono-num px-1" style={{ color: 'var(--text-secondary)' }}>
+            <span className="text-xs font-mono-num px-1 tabular-nums" dir="ltr" style={{ color: 'var(--text-secondary)' }}>
               {currentPage}/{pdf.numPages}
             </span>
             <button
               type="button"
-              onClick={() =>
-                setJumpRequest({
-                  page: Math.min(pdf.numPages, currentPage + 1),
-                  nonce: Date.now(),
-                })
-              }
+              onClick={() => {
+                const target = Math.min(pdf.numPages, currentPage + 1);
+                setJumpRequest({ page: target, nonce: Date.now() });
+                saveReferenceState(refKey, { page: target });
+              }}
               aria-label={copy.nextPage}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >
@@ -241,10 +345,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setZoomMode('custom');
-                setCustomScale((s) => Math.max(0.5, s - 0.15));
-              }}
+              onClick={() => handleZoomChange('custom', Math.max(0.5, customScale - 0.15))}
               aria-label={copy.zoomOut}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >
@@ -252,10 +353,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setZoomMode('custom');
-                setCustomScale((s) => Math.min(2.2, s + 0.15));
-              }}
+              onClick={() => handleZoomChange('custom', Math.min(2.2, customScale + 0.15))}
               aria-label={copy.zoomIn}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >
@@ -518,13 +616,28 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
                 </a>
               </div>
             )}
-            <iframe
-              title={source.title}
-              src={safeActiveExternalUrl}
-              className="flex-1 w-full h-full border-0 bg-white"
-              referrerPolicy="no-referrer-when-downgrade"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-            />
+            <div dir="ltr" className="relative flex-1 min-h-0 w-full overflow-auto bg-white">
+              <div
+                style={
+                  webZoom === 1
+                    ? { width: '100%', height: '100%' }
+                    : {
+                        width: `${100 / webZoom}%`,
+                        height: `${100 / webZoom}%`,
+                        transform: `scale(${webZoom})`,
+                        transformOrigin: 'top left',
+                      }
+                }
+              >
+                <iframe
+                  title={source.title}
+                  src={safeActiveExternalUrl}
+                  className="w-full h-full border-0 bg-white block"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                />
+              </div>
+            </div>
           </div>
         ) : loading ? (
           <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -536,8 +649,9 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
           </div>
         ) : (
           <PdfVirtualCanvas
+            key={refKey}
             pdf={pdf}
-            initialPage={1}
+            initialPage={savedInitialPage}
             zoomMode={zoomMode}
             customScale={customScale}
             paperFilter={paperFilter}
@@ -546,14 +660,11 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
             activeAreaColor="amber"
             searchQuery=""
             jumpRequest={jumpRequest}
-            onCurrentPageChange={setCurrentPage}
+            onCurrentPageChange={handlePageChange}
             onTextSelection={() => undefined}
             onAreaHighlightCreate={() => undefined}
             onSelectAnnotation={() => undefined}
-            onPinchZoom={(nextScale) => {
-              setZoomMode('custom');
-              setCustomScale(nextScale);
-            }}
+            onPinchZoom={(nextScale) => handleZoomChange('custom', nextScale)}
           />
         )}
       </div>

@@ -9,6 +9,11 @@ import {
   resolveEffectiveLayoutMode,
 } from '../../services/readerUtils';
 import { getPaperTheme } from '../../services/paperThemes';
+import {
+  captureZoomAnchor,
+  computeScrollTopForZoomAnchor,
+  type ZoomAnchor,
+} from '../../services/pdfZoom';
 import type { EraserBehavior } from '../../services/inkEraser';
 import type {
   AnnotationRecord,
@@ -113,15 +118,19 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   const [pageSizes, setPageSizes] = useState<Record<number, PageBaseSize>>({});
   const [pagedCurrentPage, setPagedCurrentPage] = useState(Math.max(1, initialPage));
   const initializedRef = useRef(false);
+  const pendingInitialJumpRef = useRef(initialPage > 1);
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartScaleRef = useRef<number>(customScale);
 
-  // Smooth focal-point-anchored animated zoom state
+  // Smooth page-anchored zoom state (prevents multi-page scroll jumps)
   const focalRatioRef = useRef<{ x: number; y: number } | null>(null);
+  const zoomAnchorRef = useRef<ZoomAnchor | null>(null);
+  const isZoomAnimatingRef = useRef(false);
   const prevVisualScaleRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const [showZoomBadge, setShowZoomBadge] = useState(false);
   const zoomBadgeTimerRef = useRef<number | null>(null);
+  const PAGE_GAP_PX = 16;
 
   const effectiveLayoutMode = useMemo(
     () => resolveEffectiveLayoutMode(layoutMode, containerSize.width),
@@ -158,6 +167,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   useEffect(() => {
     let active = true;
     initializedRef.current = false;
+    pendingInitialJumpRef.current = initialPage > 1;
+    zoomAnchorRef.current = null;
     setPageSizes({});
 
     pdf
@@ -175,7 +186,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     return () => {
       active = false;
     };
-  }, [pdf, rotationOffset]);
+  }, [pdf, rotationOffset, initialPage]);
 
   // Keep pagedCurrentPage in sync when switching layout modes or documents
   useEffect(() => {
@@ -217,10 +228,21 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     onScaleComputed?.(effectiveScale);
   }, [effectiveScale, onScaleComputed]);
 
-  // Smooth eased scale interpolation toward target effectiveScale
+  // Helper for exact scaled page height at any scale
+  const getPageHeightAtScale = useCallback(
+    (index: number, scale: number) => {
+      const pageNum = index + 1;
+      const raw = pageSizes[pageNum] ?? baseSize;
+      return Math.max(160, Math.floor(raw.height * scale));
+    },
+    [pageSizes, baseSize]
+  );
+
+  // Smooth eased scale interpolation toward target effectiveScale with locked page anchor
   useEffect(() => {
     const prefersReduced =
       preferences.reduceMotion ||
+      preferences.simpleMode ||
       (typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
@@ -233,14 +255,36 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     const to = effectiveScale;
 
     if (Math.abs(to - from) < 0.002) {
+      isZoomAnimatingRef.current = false;
+      zoomAnchorRef.current = null;
       setVisualScale(to);
       setSettledRenderScale(to);
       return;
     }
 
+    // Lock the exact page + fractional Y offset under the focal point BEFORE scale shifts
+    const scroller = scrollContainerRef.current;
+    if (scroller && !isPaginated) {
+      const focal = focalRatioRef.current ?? { x: 0.5, y: 0.35 };
+      const focalY = scroller.clientHeight * focal.y;
+      zoomAnchorRef.current = captureZoomAnchor({
+        scrollTop: scroller.scrollTop,
+        focalY,
+        pageCount: pdf.numPages,
+        getPageHeight: (idx) => getPageHeightAtScale(idx, from),
+        gapPx: PAGE_GAP_PX,
+      });
+    }
+
     if (prefersReduced) {
+      isZoomAnimatingRef.current = true;
       setVisualScale(to);
       setSettledRenderScale(to);
+      requestAnimationFrame(() => {
+        isZoomAnimatingRef.current = false;
+        zoomAnchorRef.current = null;
+        focalRatioRef.current = null;
+      });
       return;
     }
 
@@ -250,8 +294,9 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     }
     zoomBadgeTimerRef.current = window.setTimeout(() => setShowZoomBadge(false), 750);
 
+    isZoomAnimatingRef.current = true;
     const startTime = performance.now();
-    const duration = 175;
+    const duration = 160;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
@@ -264,9 +309,13 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
         animFrameRef.current = requestAnimationFrame(tick);
       } else {
         animFrameRef.current = null;
-        focalRatioRef.current = null;
         setVisualScale(to);
         setSettledRenderScale(to);
+        requestAnimationFrame(() => {
+          isZoomAnimatingRef.current = false;
+          zoomAnchorRef.current = null;
+          focalRatioRef.current = null;
+        });
       }
     };
 
@@ -277,7 +326,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
         animFrameRef.current = null;
       }
     };
-  }, [effectiveScale, preferences.reduceMotion]);
+  }, [effectiveScale, preferences.reduceMotion, preferences.simpleMode, isPaginated, pdf.numPages, getPageHeightAtScale]);
 
   // Debounce crisp PDF re-render when live gestures stream scale changes
   useEffect(() => {
@@ -285,24 +334,6 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
       setSettledRenderScale(visualScale);
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [visualScale]);
-
-  // Maintain focal point scroll anchor seamlessly across scale frames
-  useLayoutEffect(() => {
-    const scroller = scrollContainerRef.current;
-    const prev = prevVisualScaleRef.current;
-    prevVisualScaleRef.current = visualScale;
-    if (!scroller || prev === null || Math.abs(prev - visualScale) < 0.0001) return;
-
-    const ratio = visualScale / prev;
-    const focal = focalRatioRef.current ?? { x: 0.5, y: 0.35 };
-    const anchorX = scroller.clientWidth * focal.x;
-    const anchorY = scroller.clientHeight * focal.y;
-
-    const targetLeft = (scroller.scrollLeft + anchorX) * ratio - anchorX;
-    const targetTop = (scroller.scrollTop + anchorY) * ratio - anchorY;
-    scroller.scrollLeft = Math.max(0, targetLeft);
-    scroller.scrollTop = Math.max(0, targetTop);
   }, [visualScale]);
 
   // Ctrl/Cmd + Wheel smooth focal-point zoom
@@ -344,28 +375,67 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   const rowVirtualizer = useVirtualizer({
     count: isPaginated ? 0 : pdf.numPages,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: (index) => getPageDimensions(index).height + 16,
+    estimateSize: (index) => getPageDimensions(index).height + PAGE_GAP_PX,
     overscan: 2,
   });
 
-  // Re-measure virtualizer smoothly when visualScale changes
-  useEffect(() => {
+  // Synchronously re-measure virtualizer AND restore exact page anchor before paint
+  useLayoutEffect(() => {
+    const scroller = scrollContainerRef.current;
+    const prev = prevVisualScaleRef.current;
+    prevVisualScaleRef.current = visualScale;
+    if (!scroller || prev === null || Math.abs(prev - visualScale) < 0.0001) return;
+
     if (!isPaginated) {
       rowVirtualizer.measure();
-    }
-  }, [visualScale, isPaginated, rowVirtualizer]);
 
-  // Jump to initial saved reading page once ready (continuous mode)
+      const anchor =
+        zoomAnchorRef.current ??
+        captureZoomAnchor({
+          scrollTop: scroller.scrollTop,
+          focalY: scroller.clientHeight * (focalRatioRef.current?.y ?? 0.35),
+          pageCount: pdf.numPages,
+          getPageHeight: (idx) => getPageHeightAtScale(idx, prev),
+          gapPx: PAGE_GAP_PX,
+        });
+
+      const targetTop = computeScrollTopForZoomAnchor({
+        anchor,
+        pageCount: pdf.numPages,
+        getPageHeight: (idx) => getPageHeightAtScale(idx, visualScale),
+        gapPx: PAGE_GAP_PX,
+      });
+      scroller.scrollTop = targetTop;
+    }
+
+    const ratio = visualScale / prev;
+    const focalX = focalRatioRef.current?.x ?? 0.5;
+    const anchorX = scroller.clientWidth * focalX;
+    scroller.scrollLeft = Math.max(0, (scroller.scrollLeft + anchorX) * ratio - anchorX);
+  }, [visualScale, isPaginated, rowVirtualizer, pdf.numPages, getPageHeightAtScale]);
+
+  // Jump to initial saved reading page once page 1 size resolves (continuous mode)
   useEffect(() => {
     if (isPaginated || initializedRef.current || pdf.numPages === 0) return;
+    if (initialPage > 1 && Object.keys(pageSizes).length === 0) return;
     initializedRef.current = true;
     const targetIdx = Math.min(pdf.numPages - 1, Math.max(0, initialPage - 1));
     if (targetIdx > 0) {
+      pendingInitialJumpRef.current = true;
       requestAnimationFrame(() => {
+        rowVirtualizer.measure();
         rowVirtualizer.scrollToIndex(targetIdx, { align: 'start' });
+        requestAnimationFrame(() => {
+          rowVirtualizer.scrollToIndex(targetIdx, { align: 'start' });
+          window.setTimeout(() => {
+            pendingInitialJumpRef.current = false;
+          }, 120);
+        });
       });
+    } else {
+      pendingInitialJumpRef.current = false;
     }
-  }, [pdf, initialPage, isPaginated, rowVirtualizer]);
+  }, [pdf, initialPage, isPaginated, rowVirtualizer, pageSizes]);
 
   // Jump on explicit TOC / Page Input / Search selection
   useEffect(() => {
@@ -388,6 +458,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     if (!scroller) return;
 
     const handleScroll = () => {
+      if (isZoomAnimatingRef.current || pendingInitialJumpRef.current) return;
       const items = rowVirtualizer.getVirtualItems();
       if (items.length === 0) return;
       const center = scroller.scrollTop + scroller.clientHeight * 0.35;

@@ -28,6 +28,7 @@ import type {
 } from '../../types/library';
 import { ButtonIconGlyph, CustomButtonView } from '../common/CustomButtonRenderer';
 import { ModalDialog } from '../common/ModalDialog';
+import { ColorPicker } from '../common/ColorPicker';
 import { LIQUID_SPRING } from '../glass/LiquidGlass';
 
 const ALL_ZONES: ButtonZone[] = [
@@ -393,7 +394,7 @@ export const ButtonEditorSection: React.FC = () => {
                 onClick={() => setZoneFilter(z)}
                 className={`relative rounded-full px-3.5 h-8 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                   active
-                    ? 'text-[var(--accent-primary)]'
+                    ? 'lg-active-pill-host text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -401,7 +402,7 @@ export const ButtonEditorSection: React.FC = () => {
                   <motion.span
                     layoutId="buttonZoneFilterActive"
                     transition={LIQUID_SPRING}
-                    className="absolute inset-0 rounded-full bg-white shadow-sm"
+                    className="lg-active-pill-bg absolute inset-0 rounded-full bg-white shadow-sm"
                   />
                 )}
                 <span className="relative z-10">{label}</span>
@@ -856,11 +857,18 @@ export const ButtonEditorSection: React.FC = () => {
                   <div className="flex items-center justify-between text-xs font-medium">
                     <span>{cf.label}</span>
                     <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        value={cf.val || '#2563EB'}
-                        onChange={(e) => setDraft({ ...draft, [cf.key]: e.target.value })}
-                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                      <ColorPicker
+                        value={cf.val}
+                        fallbackHex="#2563EB"
+                        onChange={(hex) => setDraft({ ...draft, [cf.key]: hex })}
+                        variant="swatch"
+                        size="sm"
+                        label={cf.label}
+                        title={cf.label}
+                        presets={COLOR_SWATCHES.filter(Boolean)}
+                        allowClear={Boolean(cf.val)}
+                        onClear={() => setDraft({ ...draft, [cf.key]: '' })}
+                        clearLabel={lang === 'he' ? 'ללא צבע' : 'Auto'}
                       />
                       {cf.val && (
                         <button

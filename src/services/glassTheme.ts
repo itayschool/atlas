@@ -80,73 +80,196 @@ export const CALCULATOR_COLOR_PRESETS: Array<{ id: string; hex: string; labelEn:
   { id: 'cream', hex: '#EFECE6', labelEn: 'Ivory', labelHe: 'שנהב' },
 ];
 
-export const UI_FONTS: Array<{
+export interface UiFontOption {
   id: UiFontId;
   labelEn: string;
   labelHe: string;
   sans: string;
   display: string;
-}> = [
+  langScope: 'both' | 'he' | 'en';
+}
+
+export const UI_FONTS: UiFontOption[] = [
   {
     id: 'default',
     labelEn: 'Atlas Default',
     labelHe: 'ברירת מחדל (Atlas)',
-    sans: "'Noto Sans Hebrew', 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
-    display: "'Space Grotesk', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    sans: "'Heebo', 'Plus Jakarta Sans', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+    display: "'Plus Jakarta Sans', 'Heebo', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    langScope: 'both',
+  },
+  // ── Hebrew-Popular Fonts ──
+  {
+    id: 'david',
+    labelEn: 'David',
+    labelHe: 'דוד (David)',
+    sans: "'David Libre', 'David', 'Frank Ruhl Libre', Georgia, serif",
+    display: "'David Libre', 'David', 'Frank Ruhl Libre', Georgia, serif",
+    langScope: 'he',
   },
   {
-    id: 'inter',
-    labelEn: 'Inter',
-    labelHe: 'Inter (נקי)',
-    sans: "'Inter', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
-    display: "'Inter', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    id: 'frank-ruhl',
+    labelEn: 'Frank Ruhl Libre',
+    labelHe: 'פרנק ריהל (Frank Ruhl)',
+    sans: "'Frank Ruhl Libre', 'David Libre', Georgia, serif",
+    display: "'Frank Ruhl Libre', 'David Libre', Georgia, serif",
+    langScope: 'he',
   },
   {
     id: 'heebo',
     labelEn: 'Heebo',
-    labelHe: 'Heebo (עברי מודרני)',
-    sans: "'Heebo', 'Inter', system-ui, sans-serif",
-    display: "'Heebo', 'Space Grotesk', system-ui, sans-serif",
+    labelHe: 'היבו (Heebo)',
+    sans: "'Heebo', 'DM Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'Heebo', 'Plus Jakarta Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'he',
   },
   {
     id: 'assistant',
     labelEn: 'Assistant',
-    labelHe: 'Assistant (קריא)',
-    sans: "'Assistant', 'Inter', system-ui, sans-serif",
-    display: "'Assistant', 'Space Grotesk', system-ui, sans-serif",
+    labelHe: 'אסיסטנט (Assistant)',
+    sans: "'Assistant', 'DM Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'Assistant', 'Plus Jakarta Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'he',
   },
   {
     id: 'rubik',
     labelEn: 'Rubik',
-    labelHe: 'Rubik (מעוגל)',
-    sans: "'Rubik', 'Inter', system-ui, sans-serif",
-    display: "'Rubik', 'Space Grotesk', system-ui, sans-serif",
+    labelHe: 'רוביק (Rubik)',
+    sans: "'Rubik', 'DM Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'Rubik', 'Plus Jakarta Sans', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'he',
+  },
+  {
+    id: 'varela',
+    labelEn: 'Varela Round',
+    labelHe: 'וארלה מעוגל (Varela Round)',
+    sans: "'Varela Round', 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'Varela Round', 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'he',
+  },
+  {
+    id: 'miriam',
+    labelEn: 'Miriam Libre',
+    labelHe: 'מרים (Miriam)',
+    sans: "'Miriam Libre', 'Noto Sans Hebrew', Arial, sans-serif",
+    display: "'Miriam Libre', 'Noto Sans Hebrew', Arial, sans-serif",
+    langScope: 'he',
   },
   {
     id: 'ibm-plex',
-    labelEn: 'IBM Plex',
-    labelHe: 'IBM Plex (מדעי)',
-    sans: "'IBM Plex Sans Hebrew', 'Inter', system-ui, sans-serif",
-    display: "'IBM Plex Sans Hebrew', 'Space Grotesk', system-ui, sans-serif",
+    labelEn: 'IBM Plex Hebrew',
+    labelHe: 'IBM Plex עברית',
+    sans: "'IBM Plex Sans Hebrew', 'DM Sans', system-ui, sans-serif",
+    display: "'IBM Plex Sans Hebrew', 'Plus Jakarta Sans', system-ui, sans-serif",
+    langScope: 'he',
+  },
+  // ── Classic / Cross-Language Fonts ──
+  {
+    id: 'arial',
+    labelEn: 'Arial',
+    labelHe: 'אריאל (Arial)',
+    sans: "Arial, 'Noto Sans Hebrew', Helvetica, sans-serif",
+    display: "Arial, 'Noto Sans Hebrew', Helvetica, sans-serif",
+    langScope: 'both',
+  },
+  {
+    id: 'times',
+    labelEn: 'Times New Roman',
+    labelHe: 'Times New Roman',
+    sans: "'Times New Roman', 'David Libre', 'David', Times, serif",
+    display: "'Times New Roman', 'David Libre', 'David', Times, serif",
+    langScope: 'both',
+  },
+  {
+    id: 'georgia',
+    labelEn: 'Georgia',
+    labelHe: 'Georgia',
+    sans: "Georgia, 'Frank Ruhl Libre', 'Times New Roman', serif",
+    display: "Georgia, 'Frank Ruhl Libre', 'Times New Roman', serif",
+    langScope: 'both',
+  },
+  {
+    id: 'verdana',
+    labelEn: 'Verdana',
+    labelHe: 'Verdana',
+    sans: "Verdana, 'Noto Sans Hebrew', Geneva, sans-serif",
+    display: "Verdana, 'Noto Sans Hebrew', Geneva, sans-serif",
+    langScope: 'both',
+  },
+  // ── English / Latin Modern Fonts ──
+  {
+    id: 'jakarta',
+    labelEn: 'Plus Jakarta Sans',
+    labelHe: 'Plus Jakarta Sans',
+    sans: "'Plus Jakarta Sans', 'Heebo', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'Plus Jakarta Sans', 'Heebo', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'en',
+  },
+  {
+    id: 'dm-sans',
+    labelEn: 'DM Sans',
+    labelHe: 'DM Sans',
+    sans: "'DM Sans', 'Assistant', 'Noto Sans Hebrew', system-ui, sans-serif",
+    display: "'DM Sans', 'Assistant', 'Noto Sans Hebrew', system-ui, sans-serif",
+    langScope: 'en',
+  },
+  {
+    id: 'inter',
+    labelEn: 'Inter',
+    labelHe: 'Inter',
+    sans: "'Inter', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    display: "'Inter', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    langScope: 'en',
   },
   {
     id: 'serif',
-    labelEn: 'Serif Editorial',
-    labelHe: 'סריף (עיתונאי)',
+    labelEn: 'Editorial Serif',
+    labelHe: 'סריף עיתונאי',
     sans: "Georgia, 'Frank Ruhl Libre', 'Times New Roman', serif",
     display: "Georgia, 'Frank Ruhl Libre', 'Times New Roman', serif",
+    langScope: 'both',
   },
   {
     id: 'mono',
-    labelEn: 'Monospace',
-    labelHe: 'מונו (טכני)',
+    labelEn: 'JetBrains Mono',
+    labelHe: 'מונו (JetBrains Mono)',
     sans: "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace",
     display: "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace",
+    langScope: 'both',
   },
 ];
 
-export function getUiFontStacks(fontId: UiFontId): { sans: string; display: string } {
+export function resolveUiFontId(value: unknown): UiFontId {
+  if (typeof value === 'string' && UI_FONTS.some((f) => f.id === value)) {
+    return value as UiFontId;
+  }
+  return 'default';
+}
+
+export function getFontsForLanguage(language: 'he' | 'en'): {
+  recommended: UiFontOption[];
+  other: UiFontOption[];
+} {
+  const recommended = UI_FONTS.filter(
+    (f) => f.langScope === 'both' || f.langScope === language
+  );
+  const other = UI_FONTS.filter(
+    (f) => f.langScope !== 'both' && f.langScope !== language
+  );
+  return { recommended, other };
+}
+
+export function getUiFontStacks(
+  fontId: UiFontId,
+  language?: 'he' | 'en'
+): { sans: string; display: string } {
   const found = UI_FONTS.find((f) => f.id === fontId) ?? UI_FONTS[0];
+  if (found.id === 'default' && language === 'en') {
+    return {
+      sans: "'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+      display: "'Plus Jakarta Sans', 'DM Sans', 'Noto Sans Hebrew', -apple-system, BlinkMacSystemFont, sans-serif",
+    };
+  }
   return { sans: found.sans, display: found.display };
 }
 
@@ -253,6 +376,7 @@ export interface ComputedGlassVars {
   glassSaturate: string;
   btnDimBg: string;
   btnDimStrength: string;
+  glassSurfaceBg: string;
   barTintBg: string;
   barBlur: string;
   surfaceAlpha: string;
@@ -277,7 +401,7 @@ export function computeGlassVars(
   prefs: Pick<
     WorkspacePreferences,
     'glassIntensity' | 'surfaceOpacity' | 'cornerStyle' | 'tileStyle' | 'accentOverride' | 'fontScale'
-  > & { buttonBlur?: number; buttonDim?: number; tintGlassWithTheme?: boolean }
+  > & { buttonBlur?: number; buttonDim?: number; tintGlassWithTheme?: boolean; simpleMode?: boolean }
 ): ComputedGlassVars {
   const t = theme.tokens;
   const hasValidOverride = Boolean(prefs.accentOverride && isValidHexColor(prefs.accentOverride));
@@ -290,9 +414,9 @@ export function computeGlassVars(
     : t.accentSoft;
   const accentGlow = hexToRgba(accentPrimary, t.isDark ? 0.34 : 0.22);
 
-  const opacity = clampNumber(prefs.surfaceOpacity, 45, 96, t.isDark ? 72 : 76);
-  const strongOpacity = Math.min(97, opacity + 14);
-  const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(18, opacity - 36) : Math.max(36, opacity - 8);
+  const opacity = clampNumber(prefs.surfaceOpacity, 25, 100, t.isDark ? 68 : 74);
+  const strongOpacity = Math.min(99, opacity + 14);
+  const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(12, opacity - 36) : Math.max(24, opacity - 8);
 
   const radii = CORNER_RADII[prefs.cornerStyle] ?? CORNER_RADII.squircle;
   const fallbackBlur = GLASS_BLUR_PX[prefs.glassIntensity] ?? GLASS_BLUR_PX.balanced;
@@ -300,27 +424,51 @@ export function computeGlassVars(
     typeof prefs.buttonBlur === 'number' && Number.isFinite(prefs.buttonBlur)
       ? clampNumber(prefs.buttonBlur, 0, 40, fallbackBlur)
       : fallbackBlur;
-  const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 22 : 42);
-  const dimAlpha = Math.max(0, Math.min(0.92, dim / 100));
+  const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 24 : 18);
+  const dimRatio = Math.max(0, Math.min(1, dim / 85));
+  const opacityAlpha = Math.max(0.18, Math.min(0.98, opacity / 100));
   const tintOn = Boolean(prefs.tintGlassWithTheme);
 
-  const baseGlassBg = t.isDark
-    ? `rgba(8, 12, 24, ${dimAlpha.toFixed(2)})`
-    : `rgba(255, 255, 255, ${Math.min(0.92, Math.max(0.12, dimAlpha)).toFixed(2)})`;
+  // True darkening scrim: dark mode deepens obsidian opacity; light mode smoothly darkens white glass toward smoky slate
+  let baseGlassBg: string;
+  if (t.isDark) {
+    const darkAlpha = Math.max(0.12, Math.min(0.96, opacityAlpha * 0.28 + dimRatio * 0.78));
+    baseGlassBg = `rgba(4, 7, 16, ${darkAlpha.toFixed(2)})`;
+  } else {
+    const r = Math.round(255 - dimRatio * 222);
+    const g = Math.round(255 - dimRatio * 214);
+    const b = Math.round(255 - dimRatio * 195);
+    const lightAlpha = Math.max(0.28, Math.min(0.92, opacityAlpha * 0.62 + dimRatio * 0.34));
+    baseGlassBg = `rgba(${r}, ${g}, ${b}, ${lightAlpha.toFixed(2)})`;
+  }
 
   const btnDimBg = tintOn
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '14%' : '9%'}, ${baseGlassBg})`
     : baseGlassBg;
 
-  // Taskbars and toolbars always keep a minimum readable tint & blur to stay distinct from the background
-  const barAlpha = t.isDark ? Math.max(0.46, Math.min(0.88, dimAlpha + 0.22)) : Math.max(0.68, Math.min(0.92, dimAlpha + 0.18));
-  const barBaseBg = t.isDark
-    ? `rgba(8, 12, 24, ${barAlpha.toFixed(2)})`
-    : `rgba(248, 251, 255, ${barAlpha.toFixed(2)})`;
+  const panelSurfaceBase = t.isDark
+    ? `rgba(12, 18, 32, ${opacityAlpha.toFixed(2)})`
+    : `rgba(255, 255, 255, ${opacityAlpha.toFixed(2)})`;
+  const glassSurfaceBg = tintOn
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '11%' : '6%'}, ${panelSurfaceBase})`
+    : panelSurfaceBase;
+
+  // Taskbars and toolbars always keep a minimum readable tint & respond clearly to buttonDim and buttonBlur
+  let barBaseBg: string;
+  if (t.isDark) {
+    const barAlpha = Math.max(0.38, Math.min(0.95, opacityAlpha * 0.45 + dimRatio * 0.56));
+    barBaseBg = `rgba(5, 8, 18, ${barAlpha.toFixed(2)})`;
+  } else {
+    const br = Math.round(248 - dimRatio * 204);
+    const bg = Math.round(251 - dimRatio * 198);
+    const bb = Math.round(255 - dimRatio * 182);
+    const barAlpha = Math.max(0.54, Math.min(0.94, opacityAlpha * 0.68 + dimRatio * 0.28));
+    barBaseBg = `rgba(${br}, ${bg}, ${bb}, ${barAlpha.toFixed(2)})`;
+  }
   const barTintBg = tintOn
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '16%' : '10%'}, ${barBaseBg})`
     : barBaseBg;
-  const barBlur = `${Math.max(16, blur)}px`;
+  const barBlur = `${blur}px`;
 
   const saturate = GLASS_SATURATE_PCT[prefs.glassIntensity] ?? GLASS_SATURATE_PCT.balanced;
 
@@ -343,6 +491,7 @@ export function computeGlassVars(
     glassSaturate: `${saturate}%`,
     btnDimBg,
     btnDimStrength: `${Math.round(dim)}%`,
+    glassSurfaceBg,
     barTintBg,
     barBlur,
     surfaceAlpha: `${Math.round(opacity)}%`,

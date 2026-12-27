@@ -42,6 +42,7 @@ import {
   SCIENTIFIC_CONSTANTS,
 } from '../../services/casio/constantsAndConversions';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { ColorPicker } from '../common/ColorPicker';
 
 type OverlayScreen =
   | 'none'
@@ -706,18 +707,19 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
                   />
                 );
               })}
-              <label
+              <ColorPicker
+                value={preferences.calculatorColor}
+                onChange={(hex) => updatePreferences({ calculatorColor: hex })}
+                variant="icon"
+                size="xs"
+                label={preferences.language === 'he' ? 'צבע מחשבון' : 'Calculator color'}
                 title={preferences.language === 'he' ? 'צבע חופשי' : 'Custom Color'}
-                className="w-5.5 h-5.5 rounded-full overflow-hidden border border-white/40 flex items-center justify-center cursor-pointer relative bg-white/10"
-              >
-                <input
-                  type="color"
-                  value={preferences.calculatorColor}
-                  onChange={(e) => updatePreferences({ calculatorColor: e.target.value })}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                />
-                <Palette className="w-3 h-3 text-white" />
-              </label>
+                presets={CALCULATOR_COLOR_PRESETS.map((preset) => ({
+                  hex: preset.hex,
+                  label: preferences.language === 'he' ? preset.labelHe : preset.labelEn,
+                }))}
+                className="bg-white/15 border-white/40 text-white hover:bg-white/25"
+              />
             </div>
             <button
               type="button"

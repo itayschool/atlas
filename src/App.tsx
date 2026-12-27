@@ -24,6 +24,7 @@ const AppShell: React.FC = () => {
     resolvedWallpaperUrl,
     shortcutsModalOpen,
     setShortcutsModalOpen,
+    splashPreviewNonce,
     builtinRefModal,
     setBuiltinRefModal,
   } = useWorkspace();
@@ -31,7 +32,7 @@ const AppShell: React.FC = () => {
   const layout = useContainerLayout(shellRef);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [splashActive, setSplashActive] = useState<boolean>(() => {
-    if (!preferences.splashEnabled) return false;
+    if (!preferences.splashEnabled || preferences.simpleMode) return false;
     if (typeof window !== 'undefined') {
       return new URLSearchParams(window.location.search).get('autostart') !== '1';
     }
@@ -115,10 +116,10 @@ const AppShell: React.FC = () => {
                 {route.view === 'library' && (
                   <motion.div
                     key="view-library"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.24, ease: CINEMA_EASE }}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.3, ease: CINEMA_EASE }}
                     className="flex-1 flex flex-col"
                   >
                     <LibraryView
@@ -168,8 +169,10 @@ const AppShell: React.FC = () => {
         onClose={() => setShortcutsModalOpen(false)}
       />
       <SplashScreen
-        enabled={preferences.splashEnabled}
+        enabled={preferences.splashEnabled && !preferences.simpleMode}
         durationMs={preferences.splashDurationMs}
+        styleId={preferences.splashStyle}
+        previewNonce={splashPreviewNonce}
         reduceMotion={preferences.reduceMotion}
         wallpaperUrl={resolvedWallpaperUrl}
         onActiveChange={setSplashActive}

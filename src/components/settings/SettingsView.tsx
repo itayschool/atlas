@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Keyboard,
   Palette,
+  Play,
   Plus,
   RotateCcw,
   SlidersHorizontal,
@@ -27,8 +28,10 @@ import {
   CURATED_ACCENTS,
   DEFAULT_CALCULATOR_COLOR,
   UI_FONTS,
+  getFontsForLanguage,
   matchesThemeCategory,
 } from '../../services/glassTheme';
+import { DEFAULT_SPLASH_STYLE, SPLASH_STYLES } from '../../services/splashStyles';
 import { READER_PAPER_THEMES, getPaperTheme } from '../../services/paperThemes';
 import type {
   CornerStyle,
@@ -42,6 +45,7 @@ import type {
 } from '../../types/library';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { ModalDialog } from '../common/ModalDialog';
+import { ColorPicker } from '../common/ColorPicker';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import { ButtonEditorSection } from './ButtonEditorSection';
 import { motion } from 'framer-motion';
@@ -101,6 +105,7 @@ export const SettingsView: React.FC<{
     deleteBookForever,
     emptyTrash,
     pushToast,
+    triggerSplashPreview,
   } = useWorkspace();
 
   const isOnline = useOnlineStatus();
@@ -139,8 +144,12 @@ export const SettingsView: React.FC<{
   const customNameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+    if (preferences.simpleMode && initialTab === 'buttons') {
+      setTab('appearance');
+    } else {
+      setTab(initialTab);
+    }
+  }, [initialTab, preferences.simpleMode]);
 
   useEffect(() => {
     return () => {
@@ -272,6 +281,7 @@ export const SettingsView: React.FC<{
       calculatorColor: DEFAULT_CALCULATOR_COLOR,
       splashEnabled: true,
       splashDurationMs: 1000,
+      splashStyle: DEFAULT_SPLASH_STYLE,
       fontScale: 'default',
       floatingChrome: true,
     });
@@ -351,11 +361,13 @@ export const SettingsView: React.FC<{
         </div>
 
         {/* Animated Liquid Glass Capsule Tab Bar */}
-        <div className="glass-segmented lg-bar-tint rounded-[22px] sm:rounded-full grid grid-cols-2 sm:inline-flex gap-1 sm:gap-0.5 w-full sm:w-auto max-w-full p-1.5 sm:p-1">
+        <div className={`glass-segmented lg-bar-tint rounded-[22px] sm:rounded-full grid ${preferences.simpleMode ? 'grid-cols-3' : 'grid-cols-2 sm:inline-flex'} sm:inline-flex gap-1 sm:gap-0.5 w-full sm:w-auto max-w-full p-1.5 sm:p-1`}>
           {(
             [
               { id: 'appearance', label: copy.appearanceTab, Icon: Palette },
-              { id: 'buttons', label: copy.buttonsTab, Icon: SlidersHorizontal },
+              ...(!preferences.simpleMode
+                ? [{ id: 'buttons' as const, label: copy.buttonsTab, Icon: SlidersHorizontal }]
+                : []),
               { id: 'storage', label: copy.storageTab, Icon: HardDrive },
               { id: 'backup', label: copy.backupTab, Icon: Archive },
             ] as const
@@ -368,7 +380,7 @@ export const SettingsView: React.FC<{
                 onClick={() => setTab(id)}
                 className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-full px-3 sm:px-5 h-9.5 text-[12.5px] sm:text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                   active
-                    ? 'text-[var(--accent-primary)]'
+                    ? 'lg-active-pill-host text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -376,7 +388,7 @@ export const SettingsView: React.FC<{
                   <motion.span
                     layoutId="settingsTabActivePill"
                     transition={LIQUID_SPRING}
-                    className="absolute inset-0 rounded-full bg-white shadow-[0_4px_16px_rgba(0,0,0,0.2)]"
+                    className="lg-active-pill-bg absolute inset-0 rounded-full bg-white shadow-[0_4px_16px_rgba(0,0,0,0.2)]"
                   />
                 )}
                 <Icon className="relative z-10 w-3.5 h-3.5 shrink-0" />
@@ -410,6 +422,40 @@ export const SettingsView: React.FC<{
               </div>
 
               <div className="lg-grouped-list">
+                {/* Simple Mode Master Toggle */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-semibold block">
+                      {isHe ? 'מצב פשוט (Simple Mode)' : 'Simple Mode'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'מכבה אפקטי זכוכית, רקעים כבדים ומסך פתיחה לחוויה נקייה ופשוטה'
+                        : 'Turns off glass effects, heavy backdrops, splash screen, and extra clutter'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.simpleMode}
+                    label={isHe ? 'מצב פשוט' : 'Simple Mode'}
+                    onToggle={() => updatePreferences({ simpleMode: !preferences.simpleMode })}
+                  />
+                </div>
+
+                {/* PWA App Install Row (Prominent & always actionable) */}
+                <div className="lg-grouped-row flex-wrap">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'התקנה כאפליקציה (Offline PWA)' : 'Install as App (Offline PWA)'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'התקן את Atlas למכשיר לעבודה מהירה גם ללא חיבור לאינטרנט'
+                        : 'Install Atlas on your device for fast offline access'}
+                    </span>
+                  </div>
+                  <PWAInstallButton primary />
+                </div>
+
                 {/* Language */}
                 <div className="lg-grouped-row">
                   <span className="text-[14.5px] font-medium">{copy.languageLabel}</span>
@@ -426,28 +472,30 @@ export const SettingsView: React.FC<{
                 </div>
 
                 {/* Liquid Glass UI Master Toggle */}
-                <div className="lg-grouped-row">
-                  <div className="min-w-0">
-                    <span className="text-[14.5px] font-medium block">
-                      {isHe ? 'זכוכית נוזלית (Liquid Glass)' : 'Liquid Glass UI'}
-                    </span>
-                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                      {isHe
-                        ? 'כיבוי מחליף את כל כפתורי הזכוכית בכפתורים מלאים בצבעי הערכה'
-                        : 'Turn off to switch all glass controls to solid theme-colored surfaces'}
-                    </span>
+                {!preferences.simpleMode && (
+                  <div className="lg-grouped-row">
+                    <div className="min-w-0">
+                      <span className="text-[14.5px] font-medium block">
+                        {isHe ? 'זכוכית נוזלית (Liquid Glass)' : 'Liquid Glass UI'}
+                      </span>
+                      <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                        {isHe
+                          ? 'כיבוי מחליף את כל כפתורי הזכוכית בכפתורים מלאים בצבעי הערכה'
+                          : 'Turn off to switch all glass controls to solid theme-colored surfaces'}
+                      </span>
+                    </div>
+                    <NativeSwitch
+                      checked={preferences.liquidGlassEnabled}
+                      label={isHe ? 'זכוכית נוזלית' : 'Liquid Glass UI'}
+                      onToggle={() =>
+                        updatePreferences({ liquidGlassEnabled: !preferences.liquidGlassEnabled })
+                      }
+                    />
                   </div>
-                  <NativeSwitch
-                    checked={preferences.liquidGlassEnabled}
-                    label={isHe ? 'זכוכית נוזלית' : 'Liquid Glass UI'}
-                    onToggle={() =>
-                      updatePreferences({ liquidGlassEnabled: !preferences.liquidGlassEnabled })
-                    }
-                  />
-                </div>
+                )}
 
                 {/* Tint Glass with Theme Color Toggle */}
-                {preferences.liquidGlassEnabled && (
+                {!preferences.simpleMode && preferences.liquidGlassEnabled && (
                   <div className="lg-grouped-row">
                     <div className="min-w-0">
                       <span className="text-[14.5px] font-medium block">
@@ -537,150 +585,155 @@ export const SettingsView: React.FC<{
                   </div>
                 </div>
 
-                {/* Interface Scale */}
-                <div className="lg-grouped-row flex-wrap">
-                  <span className="text-[14.5px] font-medium">{copy.fontScaleLabel}</span>
-                  <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 text-xs">
-                    {(
-                      [
-                        { id: 'compact', label: copy.fontCompact },
-                        { id: 'default', label: copy.fontDefault },
-                        { id: 'comfortable', label: copy.fontComfortable },
-                      ] as Array<{ id: FontScale; label: string }>
-                    ).map((opt) => {
-                      const active = preferences.fontScale === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updatePreferences({ fontScale: opt.id })}
-                          aria-pressed={active}
-                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
-                            active ? 'lg-seg-active font-semibold' : ''
-                          }`}
-                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                {/* Advanced Material Controls (hidden in Simple Mode) */}
+                {!preferences.simpleMode && (
+                  <>
+                    {/* Interface Scale */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">{copy.fontScaleLabel}</span>
+                      <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'compact', label: copy.fontCompact },
+                            { id: 'default', label: copy.fontDefault },
+                            { id: 'comfortable', label: copy.fontComfortable },
+                          ] as Array<{ id: FontScale; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.fontScale === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ fontScale: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Corner Geometry */}
-                <div className="lg-grouped-row flex-wrap">
-                  <span className="text-[14.5px] font-medium">{copy.cornerStyleLabel}</span>
-                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
-                    {(
-                      [
-                        { id: 'sharp', label: copy.cornerSharp },
-                        { id: 'rounded', label: copy.cornerRounded },
-                        { id: 'squircle', label: copy.cornerSquircle },
-                      ] as Array<{ id: CornerStyle; label: string }>
-                    ).map((opt) => {
-                      const active = preferences.cornerStyle === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updatePreferences({ cornerStyle: opt.id })}
-                          aria-pressed={active}
-                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
-                            active ? 'lg-seg-active font-semibold' : ''
-                          }`}
-                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                    {/* Corner Geometry */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">{copy.cornerStyleLabel}</span>
+                      <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'sharp', label: copy.cornerSharp },
+                            { id: 'rounded', label: copy.cornerRounded },
+                            { id: 'squircle', label: copy.cornerSquircle },
+                          ] as Array<{ id: CornerStyle; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.cornerStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ cornerStyle: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Control Style */}
-                <div className="lg-grouped-row flex-wrap">
-                  <span className="text-[14.5px] font-medium">{copy.tileStyleLabel}</span>
-                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
-                    {(
-                      [
-                        { id: 'glass', label: preferences.language === 'he' ? 'מלא' : 'Fill' },
-                        { id: 'soft', label: preferences.language === 'he' ? 'משטח' : 'Card' },
-                        { id: 'outlined', label: preferences.language === 'he' ? 'קו' : 'Line' },
-                      ] as Array<{ id: TileStyle; label: string }>
-                    ).map((opt) => {
-                      const active = preferences.tileStyle === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updatePreferences({ tileStyle: opt.id })}
-                          aria-pressed={active}
-                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
-                            active ? 'lg-seg-active font-semibold' : ''
-                          }`}
-                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                    {/* Control Style */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">{copy.tileStyleLabel}</span>
+                      <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'glass', label: preferences.language === 'he' ? 'מלא' : 'Fill' },
+                            { id: 'soft', label: preferences.language === 'he' ? 'משטח' : 'Card' },
+                            { id: 'outlined', label: preferences.language === 'he' ? 'קו' : 'Line' },
+                          ] as Array<{ id: TileStyle; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.tileStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ tileStyle: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Glass Blur Intensity */}
-                <div className="lg-grouped-row flex-wrap">
-                  <span className="text-[14.5px] font-medium">{copy.glassIntensityLabel}</span>
-                  <div className="glass-segmented rounded-[18px] sm:rounded-full inline-flex flex-wrap gap-0.5 text-xs">
-                    {(
-                      [
-                        { id: 'clear', label: copy.glassClear },
-                        { id: 'subtle', label: copy.glassSubtle },
-                        { id: 'balanced', label: copy.glassBalanced },
-                        { id: 'frosted', label: copy.glassFrosted },
-                      ] as Array<{ id: GlassIntensity; label: string }>
-                    ).map((opt) => {
-                      const active = preferences.glassIntensity === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updatePreferences({ glassIntensity: opt.id })}
-                          aria-pressed={active}
-                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
-                            active ? 'lg-seg-active font-semibold' : ''
-                          }`}
-                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                    {/* Glass Blur Intensity */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">{copy.glassIntensityLabel}</span>
+                      <div className="glass-segmented rounded-[18px] sm:rounded-full inline-flex flex-wrap gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'clear', label: copy.glassClear },
+                            { id: 'subtle', label: copy.glassSubtle },
+                            { id: 'balanced', label: copy.glassBalanced },
+                            { id: 'frosted', label: copy.glassFrosted },
+                          ] as Array<{ id: GlassIntensity; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.glassIntensity === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ glassIntensity: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Surface Opacity — Signature Apple Liquid Glass Slider */}
-                <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
-                  <LiquidSlider
-                    label={copy.surfaceOpacityLabel}
-                    valueLabel={`${preferences.surfaceOpacity}%`}
-                    value={preferences.surfaceOpacity}
-                    min={45}
-                    max={96}
-                    onChange={(v) => updatePreferences({ surfaceOpacity: v })}
-                  />
-                </div>
+                    {/* Surface Opacity — Signature Apple Liquid Glass Slider */}
+                    <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
+                      <LiquidSlider
+                        label={copy.surfaceOpacityLabel}
+                        valueLabel={`${preferences.surfaceOpacity}%`}
+                        value={preferences.surfaceOpacity}
+                        min={45}
+                        max={96}
+                        onChange={(v) => updatePreferences({ surfaceOpacity: v })}
+                      />
+                    </div>
 
-                {/* Floating Chrome Switch */}
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">{copy.floatingChromeLabel}</span>
-                  <NativeSwitch
-                    checked={preferences.floatingChrome}
-                    label={copy.floatingChromeLabel}
-                    onToggle={() =>
-                      updatePreferences({ floatingChrome: !preferences.floatingChrome })
-                    }
-                  />
-                </div>
+                    {/* Floating Chrome Switch */}
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">{copy.floatingChromeLabel}</span>
+                      <NativeSwitch
+                        checked={preferences.floatingChrome}
+                        label={copy.floatingChromeLabel}
+                        onToggle={() =>
+                          updatePreferences({ floatingChrome: !preferences.floatingChrome })
+                        }
+                      />
+                    </div>
+                  </>
+                )}
 
                 {/* Reduce Motion Switch */}
                 <div className="lg-grouped-row">
@@ -733,43 +786,78 @@ export const SettingsView: React.FC<{
                         </button>
                       );
                     })}
-                    <label
+                    <ColorPicker
+                      value={preferences.accentOverride || activeTheme.tokens.accentPrimary}
+                      onChange={(hex) => updatePreferences({ accentOverride: hex })}
+                      variant="icon"
+                      size="md"
+                      label={copy.accentOverrideLabel}
                       title={copy.accentOverrideLabel}
-                      className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center cursor-pointer relative bg-[var(--fill-tertiary)]"
-                    >
-                      <input
-                        type="color"
-                        value={preferences.accentOverride || activeTheme.tokens.accentPrimary}
-                        onChange={(e) => updatePreferences({ accentOverride: e.target.value })}
-                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                      />
-                      <Palette className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
-                    </label>
+                      presets={CURATED_ACCENTS.filter((s) => Boolean(s.hex)).map((s) => ({
+                        hex: s.hex,
+                        label: isHe ? s.labelHe : s.labelEn,
+                      }))}
+                      allowClear={Boolean(preferences.accentOverride)}
+                      onClear={() => updatePreferences({ accentOverride: '' })}
+                      clearLabel={isHe ? 'ברירת מחדל' : 'Default'}
+                    />
                   </div>
                 </div>
 
-                {/* UI Font Picker (affects buttons & app text, not PDF content) */}
+                {/* Language-Aware UI Font Picker (affects buttons & app text, not PDF content) */}
                 <div className="lg-grouped-row flex-wrap">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <span className="text-[14.5px] font-medium block">
                       {isHe ? 'גופן ממשק וכפתורים' : 'Interface & Button Font'}
                     </span>
                     <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
                       {isHe
-                        ? 'משפיע על הממשק בלבד (לא על הטקסט בתוך קובצי PDF)'
-                        : 'Applies to buttons & app UI only (PDF content stays untouched)'}
+                        ? 'מותאם לשפה הפעילה (אינו משנה את הטקסט בתוך קובצי PDF)'
+                        : 'Matched to active language (does not alter text inside PDF files)'}
+                    </span>
+                    <span
+                      className="text-xs mt-1 block truncate"
+                      style={{
+                        color: 'var(--text-secondary)',
+                        fontFamily: UI_FONTS.find((f) => f.id === preferences.uiFont)?.sans,
+                      }}
+                    >
+                      {isHe
+                        ? 'דוגמה: אטלס — ספריית לימוד מהירה ונקייה · 12345'
+                        : 'Preview: Atlas — calm, readable study library · 12345'}
                     </span>
                   </div>
                   <select
                     value={preferences.uiFont}
                     onChange={(e) => updatePreferences({ uiFont: e.target.value as UiFontId })}
-                    className="glass-input px-3 py-1.5 text-[13.5px] min-h-[36px] min-w-[190px] cursor-pointer"
+                    aria-label={isHe ? 'גופן ממשק וכפתורים' : 'Interface & Button Font'}
+                    className="glass-input px-3 py-1.5 text-[13.5px] min-h-[38px] min-w-[205px] cursor-pointer"
                   >
-                    {UI_FONTS.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {isHe ? f.labelHe : f.labelEn}
-                      </option>
-                    ))}
+                    {(() => {
+                      const grouped = getFontsForLanguage(preferences.language);
+                      return (
+                        <>
+                          <optgroup
+                            label={isHe ? 'מומלצים לעברית ודו-לשוניים' : 'Recommended for English'}
+                          >
+                            {grouped.recommended.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {isHe ? f.labelHe : f.labelEn}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {grouped.other.length > 0 && (
+                            <optgroup label={isHe ? 'גופנים לועזיים נוספים' : 'Hebrew & Other Fonts'}>
+                              {grouped.other.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {isHe ? f.labelHe : f.labelEn}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </>
+                      );
+                    })()}
                   </select>
                 </div>
 
@@ -822,70 +910,121 @@ export const SettingsView: React.FC<{
                         </button>
                       );
                     })}
-                    <label
+                    <ColorPicker
+                      value={preferences.calculatorColor}
+                      onChange={(hex) => updatePreferences({ calculatorColor: hex })}
+                      variant="icon"
+                      size="md"
+                      label={isHe ? 'צבע המחשבון המדעי' : 'Calculator casing color'}
                       title={isHe ? 'בחירת צבע חופשי' : 'Custom color wheel'}
-                      className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center cursor-pointer relative bg-[var(--fill-tertiary)] border border-white/25"
-                    >
-                      <input
-                        type="color"
-                        value={preferences.calculatorColor}
-                        onChange={(e) => updatePreferences({ calculatorColor: e.target.value })}
-                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                      />
-                      <Palette className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Splash Screen Controls */}
-                <div className="lg-grouped-row">
-                  <div className="min-w-0">
-                    <span className="text-[14.5px] font-medium block">
-                      {isHe ? 'מסך פתיחה (Atlas Splash)' : 'Opening Splash Screen'}
-                    </span>
-                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                      {isHe
-                        ? 'הצגת מסך הפתיחה בעליית האפליקציה'
-                        : 'Show the Atlas opening screen before revealing the homepage'}
-                    </span>
-                  </div>
-                  <NativeSwitch
-                    checked={preferences.splashEnabled}
-                    label={isHe ? 'מסך פתיחה' : 'Opening Splash Screen'}
-                    onToggle={() =>
-                      updatePreferences({ splashEnabled: !preferences.splashEnabled })
-                    }
-                  />
-                </div>
-
-                {preferences.splashEnabled && (
-                  <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
-                    <LiquidSlider
-                      label={isHe ? 'משך מסך הפתיחה' : 'Splash Duration'}
-                      valueLabel={`${(preferences.splashDurationMs / 1000).toFixed(1)}s`}
-                      value={preferences.splashDurationMs}
-                      min={400}
-                      max={4000}
-                      step={100}
-                      onChange={(v) => updatePreferences({ splashDurationMs: v })}
+                      presets={CALCULATOR_COLOR_PRESETS.map((preset) => ({
+                        hex: preset.hex,
+                        label: isHe ? preset.labelHe : preset.labelEn,
+                      }))}
                     />
                   </div>
-                )}
-
-                {/* PWA App Install Row */}
-                <div className="lg-grouped-row flex-wrap">
-                  <div className="min-w-0">
-                    <span className="text-[14.5px] font-medium block">
-                      {isHe ? 'התקנה כאפליקציה (Offline PWA)' : 'Install as App (Offline Ready)'}
-                    </span>
-                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                      {isHe
-                        ? 'התקן את Atlas למכשיר לעבודה מהירה גם ללא חיבור לאינטרנט'
-                        : 'Install Atlas on your device for fast offline access'}
-                    </span>
-                  </div>
-                  <PWAInstallButton compact />
                 </div>
+
+                {/* Splash Screen & Advanced Material Controls (hidden in Simple Mode) */}
+                {!preferences.simpleMode && (
+                  <>
+                    <div className="lg-grouped-row">
+                      <div className="min-w-0">
+                        <span className="text-[14.5px] font-medium block">
+                          {isHe ? 'מסך פתיחה (Atlas Splash)' : 'Opening Splash Screen'}
+                        </span>
+                        <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                          {isHe
+                            ? 'הצגת מסך הפתיחה בעליית האפליקציה'
+                            : 'Show the Atlas opening screen before revealing the homepage'}
+                        </span>
+                      </div>
+                      <NativeSwitch
+                        checked={preferences.splashEnabled}
+                        label={isHe ? 'מסך פתיחה' : 'Opening Splash Screen'}
+                        onToggle={() =>
+                          updatePreferences({ splashEnabled: !preferences.splashEnabled })
+                        }
+                      />
+                    </div>
+
+                    {preferences.splashEnabled && (
+                      <div className="p-3.5 sm:p-4 border-t border-[var(--separator)] space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[13.5px] font-semibold block">
+                              {isHe ? 'סגנון אנימציית פתיחה' : 'Splash Animation Style'}
+                            </span>
+                            <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                              {isHe
+                                ? 'בחר אנימציית כניסה שונה בהשראת מסכי פתיחה מותאמים אישית'
+                                : 'Choose an animated app intro inspired by customizable splash themes'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={triggerSplashPreview}
+                            className="glass-tile-primary h-8.5 px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>{isHe ? 'תצוגה מקדימה' : 'Preview'}</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {SPLASH_STYLES.map((st) => {
+                            const active = preferences.splashStyle === st.id;
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => updatePreferences({ splashStyle: st.id })}
+                                aria-pressed={active}
+                                className={`flex items-center gap-3 rounded-2xl p-2.5 border text-start cursor-pointer transition-all ${
+                                  active
+                                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                                    : 'border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]'
+                                }`}
+                              >
+                                <div
+                                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${st.accentFrom}, ${st.accentTo})`,
+                                  }}
+                                >
+                                  <img
+                                    src="./icons/app-icon.svg"
+                                    alt=""
+                                    draggable={false}
+                                    className="w-6.5 h-6.5 rounded-[6px]"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-semibold truncate text-[var(--text-primary)]">
+                                    {isHe ? st.labelHe : st.labelEn}
+                                  </div>
+                                  <div className="text-[11px] leading-snug line-clamp-2 text-[var(--text-muted)]">
+                                    {isHe ? st.descHe : st.descEn}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <LiquidSlider
+                          label={isHe ? 'משך מסך הפתיחה' : 'Splash Duration'}
+                          valueLabel={`${(preferences.splashDurationMs / 1000).toFixed(1)}s`}
+                          value={preferences.splashDurationMs}
+                          min={500}
+                          max={4000}
+                          step={100}
+                          onChange={(v) => updatePreferences({ splashDurationMs: v })}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </section>
 
@@ -1047,6 +1186,7 @@ export const SettingsView: React.FC<{
             </section>
 
             {/* Group 3: Wallpaper (Fast 640px Thumbnails) */}
+            {!preferences.simpleMode && (
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 px-2">
                 <h2
@@ -1232,8 +1372,10 @@ export const SettingsView: React.FC<{
                 </div>
               </div>
             </section>
+            )}
 
             {/* Group 4: Custom Theme Studio */}
+            {!preferences.simpleMode && (
             <section ref={customStudioRef} className="space-y-2 scroll-mt-24">
               <h2
                 className="text-[12.5px] font-medium tracking-wide px-2"
@@ -1272,20 +1414,22 @@ export const SettingsView: React.FC<{
                       { label: copy.textColor, value: customText, setter: setCustomText },
                       { label: copy.accentColor, value: customAccent, setter: setCustomAccent },
                     ].map((field) => (
-                      <label
+                      <div
                         key={field.label}
-                        className="flex items-center justify-between gap-2 text-xs font-medium cursor-pointer"
+                        className="flex items-center justify-between gap-2 text-xs font-medium rounded-xl px-2.5 py-2 bg-[var(--fill-quaternary)] border border-[var(--separator)]"
                       >
                         <span className="truncate" style={{ color: 'var(--text-secondary)' }}>
                           {field.label}
                         </span>
-                        <input
-                          type="color"
+                        <ColorPicker
                           value={field.value}
-                          onChange={(e) => field.setter(e.target.value)}
-                          className="w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent"
+                          onChange={field.setter}
+                          variant="swatch"
+                          size="md"
+                          label={field.label}
+                          title={field.label}
                         />
-                      </label>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -1300,6 +1444,7 @@ export const SettingsView: React.FC<{
                 </div>
               </form>
             </section>
+            )}
           </div>
         )}
 

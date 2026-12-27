@@ -58,6 +58,8 @@ export interface BookMeta {
   builtinUrl?: string;
   associatedReferenceIds?: number[];
   tiktekUrl?: string;
+  coverUpdatedAt?: number;
+  scratchpadHtml?: string;
 }
 
 export interface BookBinary {
@@ -87,7 +89,8 @@ export type AnnotationType =
   | 'area-highlight'
   | 'bookmark'
   | 'drawing'
-  | 'free-highlight';
+  | 'free-highlight'
+  | 'comment';
 
 export interface AnnotationRecord {
   id?: number;
@@ -98,6 +101,7 @@ export interface AnnotationRecord {
   text: string;
   color: HighlightColor;
   note: string;
+  resolved?: boolean;
   strokes?: StrokePoint[][];
   strokeColor?: string;
   strokeWidth?: number;
@@ -111,7 +115,7 @@ export interface ShelfRecord {
   createdAt: number;
 }
 
-export type AssetKind = 'thumb' | 'wallpaper';
+export type AssetKind = 'thumb' | 'wallpaper' | 'cover';
 
 export interface AssetRecord {
   id: string;
@@ -287,13 +291,31 @@ export type FontScale = 'compact' | 'default' | 'comfortable';
 
 export type WallpaperResolution = '720p' | '1080p' | '1440p' | '4k';
 
+export type SplashStyleId =
+  | 'glass-fold'
+  | 'aurora-rise'
+  | 'orbit-ring'
+  | 'pulse-halo'
+  | 'kinetic-wordmark'
+  | 'minimal-fade';
+
 export type UiFontId =
   | 'default'
-  | 'inter'
+  | 'arial'
+  | 'david'
+  | 'frank-ruhl'
   | 'heebo'
   | 'assistant'
   | 'rubik'
+  | 'varela'
+  | 'miriam'
   | 'ibm-plex'
+  | 'times'
+  | 'georgia'
+  | 'verdana'
+  | 'dm-sans'
+  | 'jakarta'
+  | 'inter'
   | 'serif'
   | 'mono';
 
@@ -314,12 +336,14 @@ export interface WorkspacePreferences {
   buttonBlur: number;
   buttonDim: number;
   liquidGlassEnabled: boolean;
+  simpleMode: boolean;
   tintGlassWithTheme: boolean;
   showWallpaperInReader: boolean;
   uiFont: UiFontId;
   calculatorColor: string;
   splashEnabled: boolean;
   splashDurationMs: number;
+  splashStyle: SplashStyleId;
   fontScale: FontScale;
   floatingChrome: boolean;
   paperFilter: ReaderPaperFilter;

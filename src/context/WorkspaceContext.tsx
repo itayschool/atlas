@@ -30,7 +30,9 @@ import {
   clampNumber,
   computeGlassVars,
   getUiFontStacks,
+  resolveUiFontId,
 } from '../services/glassTheme';
+import { DEFAULT_SPLASH_STYLE, resolveSplashStyleId } from '../services/splashStyles';
 import { inspectPdfMetadata } from '../services/pdfService';
 import { isValidPaperFilter } from '../services/paperThemes';
 import { computeNextAssociatedIds, isSafeHttpUrl } from '../services/referenceIsolation';
@@ -72,12 +74,14 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   buttonBlur: 18,
   buttonDim: 26,
   liquidGlassEnabled: true,
+  simpleMode: false,
   tintGlassWithTheme: true,
   showWallpaperInReader: true,
   uiFont: 'default',
   calculatorColor: DEFAULT_CALCULATOR_COLOR,
   splashEnabled: true,
   splashDurationMs: 1000,
+  splashStyle: DEFAULT_SPLASH_STYLE,
   fontScale: 'default',
   floatingChrome: true,
   paperFilter: 'original',
@@ -167,28 +171,20 @@ function loadPreferences(): WorkspacePreferences {
       ),
       liquidGlassEnabled:
         typeof parsed.liquidGlassEnabled === 'boolean' ? parsed.liquidGlassEnabled : true,
+      simpleMode: typeof parsed.simpleMode === 'boolean' ? parsed.simpleMode : false,
       tintGlassWithTheme:
         typeof parsed.tintGlassWithTheme === 'boolean' ? parsed.tintGlassWithTheme : true,
       showWallpaperInReader:
         typeof parsed.showWallpaperInReader === 'boolean' ? parsed.showWallpaperInReader : true,
       paperFilter: isValidPaperFilter(parsed.paperFilter) ? parsed.paperFilter : 'original',
-      uiFont:
-        parsed.uiFont === 'default' ||
-        parsed.uiFont === 'inter' ||
-        parsed.uiFont === 'heebo' ||
-        parsed.uiFont === 'assistant' ||
-        parsed.uiFont === 'rubik' ||
-        parsed.uiFont === 'ibm-plex' ||
-        parsed.uiFont === 'serif' ||
-        parsed.uiFont === 'mono'
-          ? parsed.uiFont
-          : 'default',
+      uiFont: resolveUiFontId(parsed.uiFont),
       calculatorColor:
         typeof parsed.calculatorColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(parsed.calculatorColor.trim())
           ? parsed.calculatorColor.trim()
           : DEFAULT_CALCULATOR_COLOR,
       splashEnabled: typeof parsed.splashEnabled === 'boolean' ? parsed.splashEnabled : true,
       splashDurationMs: clampNumber(parsed.splashDurationMs, 400, 4000, 1000),
+      splashStyle: resolveSplashStyleId(parsed.splashStyle),
       fontScale:
         parsed.fontScale === 'compact' ||
         parsed.fontScale === 'default' ||
@@ -299,6 +295,9 @@ interface WorkspaceContextValue {
   associateReferenceBook: (bookId: number, refBookId: number) => Promise<void>;
   dissociateReferenceBook: (bookId: number, refBookId: number) => Promise<void>;
   saveBookTiktekUrl: (bookId: number, url: string | undefined) => Promise<void>;
+  setBookCover: (bookId: number, file: File) => Promise<void>;
+  resetBookCover: (bookId: number) => Promise<void>;
+  updateBookScratchpad: (bookId: number, html: string) => Promise<void>;
   createShelf: (name: string) => Promise<void>;
   trashBook: (bookId: number) => Promise<void>;
   restoreBook: (bookId: number) => Promise<void>;
@@ -311,6 +310,8 @@ interface WorkspaceContextValue {
   setCommandPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>;
   shortcutsModalOpen: boolean;
   setShortcutsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  splashPreviewNonce: number;
+  triggerSplashPreview: () => void;
   builtinRefModal: { url: string; title: string; isExternalWeb?: boolean } | null;
   setBuiltinRefModal: React.Dispatch<
     React.SetStateAction<{ url: string; title: string; isExternalWeb?: boolean } | null>
@@ -340,6 +341,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [splashPreviewNonce, setSplashPreviewNonce] = useState(0);
+  const triggerSplashPreview = useCallback(() => {
+    setSplashPreviewNonce((n) => n + 1);
+  }, []);
   const [builtinRefModal, setBuiltinRefModal] = useState<{
     url: string;
     title: string;
@@ -513,8 +518,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.classList.toggle('reduce-motion', preferences.reduceMotion);
     html.classList.toggle('tile-style-soft', preferences.tileStyle === 'soft');
     html.classList.toggle('tile-style-outlined', preferences.tileStyle === 'outlined');
-    html.classList.toggle('no-liquid-glass', !preferences.liquidGlassEnabled);
-    html.classList.toggle('glass-theme-tint', preferences.tintGlassWithTheme);
+    html.classList.toggle('simple-mode', preferences.simpleMode);
+    html.classList.toggle(
+      'no-liquid-glass',
+      !preferences.liquidGlassEnabled || preferences.simpleMode
+    );
+    html.classList.toggle(
+      'glass-theme-tint',
+      preferences.tintGlassWithTheme && !preferences.simpleMode
+    );
+    html.classList.toggle(
+      'dim-buttons-dark',
+      !activeTheme.tokens.isDark &&
+        preferences.liquidGlassEnabled &&
+        !preferences.simpleMode &&
+        preferences.buttonDim >= 42
+    );
     html.style.colorScheme = activeTheme.tokens.isDark ? 'dark' : 'light';
 
     const t = activeTheme.tokens;
@@ -536,6 +555,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--glass-blur', g.glassBlur);
     html.style.setProperty('--glass-saturate', g.glassSaturate);
     html.style.setProperty('--btn-dim-bg', g.btnDimBg);
+    html.style.setProperty('--glass-surface-bg', g.glassSurfaceBg);
     html.style.setProperty('--bar-tint-bg', g.barTintBg);
     html.style.setProperty('--bar-blur', g.barBlur);
     html.style.setProperty('--surface-alpha', g.surfaceAlpha);
@@ -544,7 +564,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--border-alpha', g.borderAlpha);
     html.style.setProperty('--specular-alpha', g.specularAlpha);
 
-    const fontStacks = getUiFontStacks(preferences.uiFont);
+    const fontStacks = getUiFontStacks(preferences.uiFont, preferences.language);
     html.style.setProperty('--font-sans', fontStacks.sans);
     html.style.setProperty('--font-display', fontStacks.display);
 
@@ -571,6 +591,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.buttonBlur,
     preferences.buttonDim,
     preferences.liquidGlassEnabled,
+    preferences.simpleMode,
     preferences.tintGlassWithTheme,
     preferences.uiFont,
     preferences.cornerStyle,
@@ -771,6 +792,82 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const nextVal = clean && isSafeHttpUrl(clean) ? clean : undefined;
       await updateBookMeta(bookId, { tiktekUrl: nextVal });
       patchBookInState(bookId, { tiktekUrl: nextVal });
+    },
+    [patchBookInState]
+  );
+
+  const setBookCover = useCallback(
+    async (bookId: number, file: File) => {
+      if (!file.type.startsWith('image/')) {
+        pushToast(
+          preferences.language === 'he' ? 'יש לבחור קובץ תמונה תקין' : 'Please select an image file',
+          'error'
+        );
+        return;
+      }
+
+      // Downscale cover gently so IndexedDB stays fast and compact across devices
+      let finalBlob: Blob = file;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const maxW = 640;
+        const scale = bitmap.width > maxW ? maxW / bitmap.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const compressed = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, 'image/webp', 0.86)
+          );
+          if (compressed) finalBlob = compressed;
+        }
+        bitmap.close?.();
+      } catch {
+        // Fallback to raw image blob if browser cannot decode via createImageBitmap
+      }
+
+      const now = Date.now();
+      await libraryDb.assets.put({
+        id: `cover-${bookId}`,
+        kind: 'cover',
+        bookId,
+        blob: finalBlob,
+        name: file.name,
+        createdAt: now,
+      });
+      await updateBookMeta(bookId, { coverUpdatedAt: now });
+      patchBookInState(bookId, { coverUpdatedAt: now });
+      window.dispatchEvent(new CustomEvent('atlas-cover-updated', { detail: { bookId, ts: now } }));
+      pushToast(
+        preferences.language === 'he' ? 'כריכת הספר עודכנה' : 'Book cover updated',
+        'success'
+      );
+    },
+    [patchBookInState, preferences.language, pushToast]
+  );
+
+  const resetBookCover = useCallback(
+    async (bookId: number) => {
+      await libraryDb.assets.delete(`cover-${bookId}`);
+      await updateBookMeta(bookId, { coverUpdatedAt: undefined });
+      patchBookInState(bookId, { coverUpdatedAt: undefined });
+      window.dispatchEvent(
+        new CustomEvent('atlas-cover-updated', { detail: { bookId, ts: Date.now() } })
+      );
+      pushToast(
+        preferences.language === 'he' ? 'הכריכה הוחזרה לברירת המחדל' : 'Book cover reset to default',
+        'info'
+      );
+    },
+    [patchBookInState, preferences.language, pushToast]
+  );
+
+  const updateBookScratchpad = useCallback(
+    async (bookId: number, html: string) => {
+      await updateBookMeta(bookId, { scratchpadHtml: html });
+      patchBookInState(bookId, { scratchpadHtml: html });
     },
     [patchBookInState]
   );
@@ -998,6 +1095,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     associateReferenceBook,
     dissociateReferenceBook,
     saveBookTiktekUrl,
+    setBookCover,
+    resetBookCover,
+    updateBookScratchpad,
     createShelf,
     trashBook,
     restoreBook,
@@ -1010,6 +1110,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setCommandPaletteOpen,
     shortcutsModalOpen,
     setShortcutsModalOpen,
+    splashPreviewNonce,
+    triggerSplashPreview,
     builtinRefModal,
     setBuiltinRefModal,
     calculatorWindow,

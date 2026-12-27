@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
+import { ImagePlus, MoreHorizontal, RotateCcw, Trash2, X } from 'lucide-react';
 import {
   BUILTIN_BUTTON_CATALOG,
   getCustomButtonsForZone,
@@ -14,6 +14,7 @@ import { BookThumb } from './BookThumb';
 
 interface BookCardProps {
   book: BookMeta;
+  index?: number;
   viewMode: ViewMode;
   isTrashView: boolean;
   onOpen: (book: BookMeta) => void;
@@ -29,6 +30,7 @@ function formatBytes(bytes: number): string {
 
 export const BookCard: React.FC<BookCardProps> = ({
   book,
+  index = 0,
   viewMode,
   isTrashView,
   onOpen,
@@ -41,11 +43,16 @@ export const BookCard: React.FC<BookCardProps> = ({
     trashBook,
     restoreBook,
     deleteBookForever,
+    setBookCover,
+    resetBookCover,
     executeSafeAction,
   } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenuUpward, setOpenMenuUpward] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const isHe = preferences.language === 'he';
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -98,6 +105,10 @@ export const BookCard: React.FC<BookCardProps> = ({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
+          if (!menuOpen && menuRef.current) {
+            const rect = menuRef.current.getBoundingClientRect();
+            setOpenMenuUpward(rect.bottom + 260 > window.innerHeight && rect.top > 240);
+          }
           setMenuOpen((v) => !v);
         }}
         aria-label={copy.moreActions}
@@ -109,12 +120,51 @@ export const BookCard: React.FC<BookCardProps> = ({
 
       {menuOpen && (
         <div
-          className="absolute end-0 top-full mt-1.5 z-40 w-52 lg-popover rounded-[22px] p-1.5 text-[13.5px] daf-anim-pop space-y-0.5"
+          className={`absolute end-0 ${
+            openMenuUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          } z-50 w-52 lg-popover rounded-[22px] p-1.5 text-[13.5px] daf-anim-pop space-y-0.5`}
           style={{ color: 'var(--text-primary)' }}
           onClick={(e) => e.stopPropagation()}
         >
           {!isTrashView ? (
             <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  coverInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-start rounded-full hover:bg-white/15 min-h-[36px] cursor-pointer transition-colors"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <ImagePlus className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {book.coverUpdatedAt
+                    ? isHe
+                      ? 'החלפת תמונת כריכה'
+                      : 'Change Cover'
+                    : isHe
+                      ? 'הוספת תמונת כריכה'
+                      : 'Set Cover Image'}
+                </span>
+              </button>
+              {book.coverUpdatedAt && typeof book.id === 'number' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (typeof book.id === 'number') void resetBookCover(book.id);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-start rounded-full hover:bg-white/15 min-h-[36px] cursor-pointer transition-colors"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <X className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    {isHe ? 'איפוס כריכה' : 'Reset Cover'}
+                  </span>
+                </button>
+              )}
+              <div className="my-1 border-t border-[var(--separator)]" />
               {resolvedMenuButtons.map((btn) => {
                 if (btn.hidden) return null;
                 const label = preferences.language === 'he' ? btn.labelHe : btn.labelEn;
@@ -204,17 +254,35 @@ export const BookCard: React.FC<BookCardProps> = ({
 
   if (viewMode === 'list') {
     return (
-      <div className={`relative flex items-center gap-3 px-4 py-3 border-b last:border-b-0 border-[var(--separator)] transition-colors hover:bg-white/10 ${menuOpen ? 'z-30' : 'z-0'}`}>
+      <div
+        className={`relative flex items-center gap-3 px-4 py-2.5 border-b last:border-b-0 border-[var(--separator)] first:rounded-t-[24px] last:rounded-b-[24px] transition-colors hover:bg-white/10 ${
+          menuOpen ? 'z-50' : 'z-0'
+        }`}
+      >
+        <input
+          ref={coverInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f && typeof book.id === 'number') {
+              void setBookCover(book.id, f);
+            }
+            e.target.value = '';
+          }}
+        />
         <button
           type="button"
           onClick={() => !isTrashView && onOpen(book)}
-          className="group flex items-center gap-3.5 flex-1 min-w-0 text-start cursor-pointer min-h-[52px]"
+          className="group flex items-center gap-3 flex-1 min-w-0 text-start cursor-pointer min-h-[48px]"
         >
-          <div className="w-11 h-14 rounded-[12px] border border-white/25 overflow-hidden shrink-0">
+          <div className="w-10 h-13 rounded-[10px] border border-white/25 overflow-hidden shrink-0">
             <BookThumb
               bookId={book.id}
               contentType={book.contentType}
               title={title}
+              coverUpdatedAt={book.coverUpdatedAt}
               compact
             />
           </div>
@@ -246,45 +314,70 @@ export const BookCard: React.FC<BookCardProps> = ({
   return (
     <motion.article
       ref={cardRef}
+      layout={!preferences.reduceMotion && !preferences.simpleMode}
       onPointerMove={handlePointerMove}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: CINEMA_EASE }}
-      className={`group relative flex flex-col glass-card glass-card-interactive lg-glare-host p-2.5 gap-2.5 h-full ${menuOpen ? 'z-30' : 'z-0'}`}
+      initial={preferences.reduceMotion || preferences.simpleMode ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      whileHover={preferences.reduceMotion || preferences.simpleMode ? undefined : { y: -5, transition: { type: 'spring', stiffness: 360, damping: 26 } }}
+      transition={{ duration: 0.34, delay: Math.min(index * 0.035, 0.28), ease: CINEMA_EASE }}
+      className={`group relative flex flex-col glass-card glass-card-interactive lg-glare-host p-2.5 sm:p-3 gap-2.5 h-full ${menuOpen ? 'z-30' : 'z-0'}`}
     >
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f && typeof book.id === 'number') {
+            void setBookCover(book.id, f);
+          }
+          e.target.value = '';
+        }}
+      />
       <button
         type="button"
         onClick={() => !isTrashView && onOpen(book)}
-        className="text-start cursor-pointer flex-1 flex flex-col focus-visible:outline-none gap-3"
+        className="text-start cursor-pointer flex-1 flex flex-col focus-visible:outline-none gap-2.5"
       >
-        <div className="relative w-full aspect-[3/4] overflow-hidden rounded-[20px] border border-white/25">
-          <BookThumb bookId={book.id} contentType={book.contentType} title={title} />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
-          <span className="absolute bottom-2.5 start-2.5 rounded-full bg-white/90 px-2 py-0.5 font-mono-num text-[10px] font-bold text-[#0A1830] shadow-sm">
+        <div className="relative w-full aspect-[3/4] overflow-hidden rounded-[18px] border border-white/25 shadow-sm">
+          <div className="w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]">
+            <BookThumb
+              bookId={book.id}
+              contentType={book.contentType}
+              title={title}
+              coverUpdatedAt={book.coverUpdatedAt}
+            />
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
+          <span className="absolute bottom-2.5 start-2.5 rounded-full bg-white/92 px-2.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0A1830] shadow-sm">
             {book.contentType === 'docx' ? copy.docxBadge : copy.pdfBadge}
           </span>
         </div>
 
         <div className="px-1.5 flex-1 flex flex-col justify-between gap-2.5 w-full">
           <div>
-            <h3 className="font-display text-[14.5px] font-bold leading-snug line-clamp-2 text-[var(--text-primary)]">
+            <h3 className="font-display text-[15.5px] sm:text-[16.5px] font-bold leading-snug line-clamp-2 text-[var(--text-primary)]">
               {title}
             </h3>
-            <p className="text-[11.5px] mt-1 truncate tabular-nums text-[var(--text-muted)]">
+            <p className="text-xs mt-1 truncate tabular-nums text-[var(--text-muted)]">
               {metaParts.slice(1, 3).join(' · ')}
             </p>
             {book.tags.length > 0 && (
-              <p className="text-[11.5px] mt-0.5 truncate text-[var(--text-secondary)]">
+              <p className="text-xs mt-0.5 truncate text-[var(--text-secondary)]">
                 {book.tags.join(' · ')}
               </p>
             )}
           </div>
 
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex items-center gap-2.5 pt-0.5">
             <div className="flex-1 lg-slider-track h-2">
-              <div className="lg-slider-fill" style={{ width: `${pct}%` }} />
+              <div
+                className="lg-slider-fill transition-[width] duration-500 ease-out"
+                style={{ width: `${pct}%` }}
+              />
             </div>
-            <span className="text-[11px] font-mono-num tabular-nums text-[var(--text-muted)]">
+            <span className="text-[11.5px] font-mono-num font-semibold tabular-nums text-[var(--text-muted)]">
               {pct}%
             </span>
           </div>

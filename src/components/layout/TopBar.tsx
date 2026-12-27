@@ -3,11 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
   Calculator,
-  Clock,
   Contrast,
   Keyboard,
   Languages,
-  Layers,
   Menu,
   Moon,
   Palette,
@@ -23,9 +21,9 @@ import { BUILTIN_BUTTON_CATALOG, resolveBuiltinButton } from '../../data/buttonC
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { CURATED_ACCENTS } from '../../services/glassTheme';
-import { getWallpaperThumbPath } from '../../services/wallpaperUtils';
 import { CINEMA_EASE, LIQUID_SPRING, LiquidFocusPill, LiquidOrb, LiquidSlider } from '../glass/LiquidGlass';
 import { ButtonIconGlyph } from '../common/CustomButtonRenderer';
+import { BookThumb } from '../library/BookThumb';
 
 interface TopBarProps {
   onOpenDrawer: () => void;
@@ -45,7 +43,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
     setShortcutsModalOpen,
     route,
     setRoute,
-    filter,
     setFilter,
     books,
     openBookReader,
@@ -119,22 +116,12 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
     {
       id: 'all',
       label: isHe ? 'ספרייה' : 'Library',
-      active: route.view === 'library' && filter.kind === 'all',
+      active: route.view === 'library',
       onClick: () => {
         setFilter({ kind: 'all' });
         setRoute({ view: 'library' });
       },
       Icon: BookOpen,
-    },
-    {
-      id: 'recent',
-      label: isHe ? 'אחרונים' : 'Recent',
-      active: route.view === 'library' && filter.kind === 'continue',
-      onClick: () => {
-        setFilter({ kind: 'continue' });
-        setRoute({ view: 'library' });
-      },
-      Icon: Clock,
     },
     {
       id: 'settings',
@@ -170,102 +157,113 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-30 safe-pt transition-all duration-300 ${
-        scrolled ? 'pt-3.5 pb-2' : 'pt-6 sm:pt-7 pb-3'
+      className={`fixed top-0 inset-x-0 z-30 safe-pt transition-all duration-300 pointer-events-none ${
+        scrolled ? 'pt-3 pb-2' : 'pt-5 sm:pt-7 pb-2.5'
       }`}
     >
-      <div className="mx-auto w-full max-w-[2160px] px-3 sm:px-6 lg:px-8 xl:px-10 flex items-center justify-between gap-2 sm:gap-2.5">
-        {/* Start Cluster: Drawer Orb + Rockstar Wordmark */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          <LiquidOrb
-            label={isHe ? 'פתיחת סרגל הספרים' : 'Open books sidebar'}
-            onClick={onOpenDrawer}
-            size="md"
-            className="h-10 w-10 lg-bar-tint"
-          >
-            <Menu className="w-[18px] h-[18px]" strokeWidth={1.9} />
-          </LiquidOrb>
+      <div className="mx-auto w-full max-w-[1180px] px-3 sm:px-5 flex justify-center">
+        <div className="pointer-events-auto lg-optical-pill lg-bar-tint rounded-full p-1.5 sm:px-2.5 flex items-center justify-between gap-1.5 sm:gap-2 w-full sm:w-auto max-w-full">
+          {/* Start Cluster: Drawer Orb + Atlas Real Icon & Wordmark */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <LiquidOrb
+              label={isHe ? 'פתיחת סרגל הספרים' : 'Open books sidebar'}
+              onClick={onOpenDrawer}
+              size="sm"
+              className="h-9 w-9 border-transparent shadow-none"
+            >
+              <Menu className="w-[17px] h-[17px]" strokeWidth={1.9} />
+            </LiquidOrb>
 
-          <button
-            type="button"
-            onClick={() => {
-              setFilter({ kind: 'all' });
-              setRoute({ view: 'library' });
-            }}
-            className="lg-optical-pill lg-bar-tint h-10 rounded-full px-3 sm:px-3.5 flex items-center gap-2 sm:gap-2.5 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#040814] shadow-[0_0_14px_rgba(255,255,255,0.4)]">
-              <Layers className="w-3.5 h-3.5" strokeWidth={2.4} />
-            </span>
-            <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.08em] uppercase text-[var(--text-primary)] whitespace-nowrap">
-              {isHe ? copy.appName : 'ATLAS'}
-            </span>
-          </button>
-        </div>
-
-        {/* Center Floating Glass Nav Capsule (Desktop) */}
-        <nav
-          aria-label="Primary"
-          className="hidden lg:flex items-center lg-optical-pill lg-bar-tint rounded-full p-1 gap-0.5"
-        >
-          {navItems.map(({ id, label, active, onClick }) => (
             <button
-              key={id}
               type="button"
-              onClick={onClick}
-              className={`relative h-8.5 px-4 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                active
-                  ? 'text-[var(--accent-primary)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+              onClick={() => {
+                setFilter({ kind: 'all' });
+                setRoute({ view: 'library' });
+              }}
+              className="h-9 rounded-full px-1.5 pe-2.5 flex items-center gap-2 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >
-              {active && (
-                <motion.span
-                  layoutId="topNavActivePill"
-                  transition={LIQUID_SPRING}
-                  className="absolute inset-0 rounded-full bg-white/95 shadow-[0_4px_16px_rgba(0,0,0,0.22),0_0_18px_rgba(255,255,255,0.3)]"
-                />
-              )}
-              <span className="relative z-10">{label}</span>
+              <img
+                src="./icons/app-icon.svg"
+                alt="Atlas"
+                className="h-6.5 w-6.5 rounded-[7px] shadow-[0_2px_10px_rgba(37,99,235,0.35)] shrink-0"
+                draggable={false}
+              />
+              <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)] whitespace-nowrap">
+                {isHe ? copy.appName : 'Atlas'}
+              </span>
             </button>
-          ))}
-        </nav>
+          </div>
 
-        {/* End Utility Glass Cluster */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Search Capsule */}
-          <button
-            type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-            aria-label={copy.commandShortcut}
-            className="lg-optical-pill lg-bar-tint h-10 w-10 sm:w-auto rounded-full px-0 sm:px-4 flex items-center justify-center gap-2 text-[13px] font-medium cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          <span aria-hidden="true" className="hidden lg:block h-5 w-px bg-[var(--separator)] mx-0.5 shrink-0" />
+
+          {/* Center Nav Links (Desktop) */}
+          <nav
+            aria-label="Primary"
+            className="hidden lg:flex items-center gap-0.5 shrink-0"
           >
-            <Search className="w-[15px] h-[15px] shrink-0" strokeWidth={2} />
-            <span className="hidden xl:inline">{copy.commandShortcut}</span>
-          </button>
+            {navItems.map(({ id, label, active, onClick }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={onClick}
+                className={`relative h-8.5 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  active
+                    ? 'lg-active-pill-host text-[var(--accent-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="topNavActivePill"
+                    transition={LIQUID_SPRING}
+                    className="lg-active-pill-bg absolute inset-0 rounded-full bg-white/95 shadow-[0_2px_10px_rgba(0,0,0,0.16)]"
+                  />
+                )}
+                <span className="relative z-10">{label}</span>
+              </button>
+            ))}
+          </nav>
 
-          {/* Scientific Calculator Orb */}
-          {!resolvedCalc.hidden && (
-            <LiquidOrb
-              label={isHe ? resolvedCalc.labelHe : resolvedCalc.labelEn}
-              active={calcActive}
-              onClick={toggleCalculator}
-              className="hidden sm:inline-flex h-10 w-10 lg-bar-tint"
-            >
-              <Calculator className="w-[17px] h-[17px]" strokeWidth={1.9} />
-            </LiquidOrb>
-          )}
+          <span aria-hidden="true" className="hidden lg:block h-5 w-px bg-[var(--separator)] mx-0.5 shrink-0" />
 
-          {/* Apple Liquid Glass Control Center Popover Trigger */}
-          <div ref={ccRef} className="relative">
-            <LiquidOrb
-              label={isHe ? 'מרכז בקרה' : 'Control Center'}
-              active={ccOpen}
-              onClick={() => setCcOpen((v) => !v)}
-              className="h-10 w-10 lg-bar-tint"
+          {/* End Utility Cluster (tight, balanced spacing) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {/* Search Button */}
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label={copy.commandShortcut}
+              className="h-9 w-9 sm:w-auto rounded-full px-0 sm:px-3 flex items-center justify-center gap-1.5 text-[12.5px] font-medium cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--fill-hover)] transition-colors whitespace-nowrap"
             >
-              <SlidersHorizontal className="w-[17px] h-[17px]" strokeWidth={1.9} />
-            </LiquidOrb>
+              <Search className="w-[15px] h-[15px] shrink-0" strokeWidth={2} />
+              <span className="hidden md:inline">{copy.commandShortcut}</span>
+            </button>
+
+            {/* Scientific Calculator Orb */}
+            {!resolvedCalc.hidden && (
+              <LiquidOrb
+                label={isHe ? resolvedCalc.labelHe : resolvedCalc.labelEn}
+                active={calcActive}
+                onClick={toggleCalculator}
+                size="sm"
+                className="hidden sm:inline-flex h-9 w-9 border-transparent shadow-none"
+              >
+                <Calculator className="w-[16px] h-[16px]" strokeWidth={1.9} />
+              </LiquidOrb>
+            )}
+
+            {/* Apple Liquid Glass Control Center Popover Trigger */}
+            {!preferences.simpleMode && (
+            <div ref={ccRef} className="relative">
+              <LiquidOrb
+                label={isHe ? 'מרכז בקרה' : 'Control Center'}
+                active={ccOpen}
+                onClick={() => setCcOpen((v) => !v)}
+                size="sm"
+                className="h-9 w-9 border-transparent shadow-none"
+              >
+                <SlidersHorizontal className="w-[16px] h-[16px]" strokeWidth={1.9} />
+              </LiquidOrb>
 
             <AnimatePresence>
               {ccOpen && (
@@ -327,19 +325,22 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                       </div>
                     </div>
 
-                    {/* Mini Now Reading Media Card (Tahoe Control Center style) */}
-                    <div className="rounded-[26px] border border-white/25 bg-white/10 p-3 flex flex-col justify-between min-h-[112px]">
+                    {/* Mini Now Reading Media Card (shows actual book cover/thumbnail!) */}
+                    <div className="lg-solid-chip rounded-[26px] border border-white/25 bg-white/10 p-3 flex flex-col justify-between min-h-[112px]">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="w-10 h-10 rounded-[12px] overflow-hidden bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6] border border-white/30 flex items-center justify-center shrink-0">
-                          {preferences.wallpaperId &&
-                          preferences.wallpaperId.startsWith('./wallpapers/') ? (
-                            <img
-                              src={encodeURI(getWallpaperThumbPath(preferences.wallpaperId))}
-                              alt=""
-                              className="w-full h-full object-cover"
+                        <div className="w-10 h-13 rounded-[10px] overflow-hidden border border-white/30 flex items-center justify-center shrink-0 bg-black/15">
+                          {recentBook ? (
+                            <BookThumb
+                              bookId={recentBook.id}
+                              contentType={recentBook.contentType}
+                              title={recentBook.displayName || recentBook.title}
+                              coverUpdatedAt={recentBook.coverUpdatedAt}
+                              compact
                             />
                           ) : (
-                            <BookOpen className="w-4 h-4 text-white" />
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#0A84FF] to-[#5E5CE6]">
+                              <BookOpen className="w-4 h-4 text-white" />
+                            </div>
                           )}
                         </div>
                         <button
@@ -487,15 +488,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
               )}
             </AnimatePresence>
           </div>
+          )}
 
           {/* Language Toggle Pill */}
           <button
             type="button"
             onClick={toggleLanguage}
             aria-label={copy.languageLabel}
-            className="hidden sm:inline-flex lg-optical-pill lg-bar-tint h-10 rounded-full px-3 items-center gap-1.5 text-[12.5px] font-semibold cursor-pointer text-[var(--text-primary)] hover:bg-white/20 transition-colors"
+            className="hidden sm:inline-flex h-9 rounded-full px-2.5 items-center gap-1 text-[12px] font-semibold cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--fill-hover)] transition-colors whitespace-nowrap"
           >
-            <Languages className="w-4 h-4" strokeWidth={1.85} />
+            <Languages className="w-3.5 h-3.5" strokeWidth={1.85} />
             <span>{isHe ? 'EN' : 'עב'}</span>
           </button>
 
@@ -513,25 +515,26 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
             }}
           />
 
-          {/* Primary Luminous White Pill CTA */}
+          {/* Primary Action CTA */}
           {!resolvedImport.hidden && (
             <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.94 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.95 }}
               transition={LIQUID_SPRING}
               type="button"
               disabled={isImporting}
               onClick={() => fileInputRef.current?.click()}
-              className="glass-tile-primary h-10 rounded-full px-3.5 sm:px-4.5 inline-flex items-center justify-center gap-1.5 text-[13px] cursor-pointer whitespace-nowrap shrink-0"
+              className="glass-tile-primary h-9 rounded-full px-3 sm:px-4 inline-flex items-center justify-center gap-1.5 text-[12.5px] cursor-pointer whitespace-nowrap shrink-0"
               aria-label={isHe ? resolvedImport.labelHe : resolvedImport.labelEn}
               title={isHe ? resolvedImport.labelHe : resolvedImport.labelEn}
             >
-              <ButtonIconGlyph icon={resolvedImport.icon} className="w-4 h-4" />
+              <ButtonIconGlyph icon={resolvedImport.icon} className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
                 {isHe ? resolvedImport.labelHe : resolvedImport.labelEn}
               </span>
             </motion.button>
           )}
+          </div>
         </div>
       </div>
     </header>

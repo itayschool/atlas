@@ -1,9 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Check, Copy, FileInput, Grid2x2, ListTree, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileInput,
+  Grid2x2,
+  ListTree,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { triggerTextDownload } from '../../services/markdownExport';
 import { searchPdfDocument, type PdfSearchMatch } from '../../services/pdfService';
-import { getTocAiPrompt, parseTocImport, TOC_IMPORT_EXAMPLE } from '../../services/tocImport';
+import {
+  formatTocAsTxt,
+  getTocAiPrompt,
+  parseTocImport,
+  TOC_IMPORT_EXAMPLE,
+} from '../../services/tocImport';
 import type { DocxHeading, TocItem } from '../../types/library';
 
 export type LeftDrawerTab = 'toc' | 'thumbnails' | 'search';
@@ -19,6 +37,7 @@ interface ReaderLeftDrawerProps {
   onClose: () => void;
   isPdf: boolean;
   pdf: PDFDocumentProxy | null;
+  bookTitle?: string;
   currentPage: number;
   tocItems: TaggedTocItem[];
   docxHeadings: DocxHeading[];
@@ -119,6 +138,7 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
   onClose,
   isPdf,
   pdf,
+  bookTitle,
   currentPage,
   tocItems,
   docxHeadings,
@@ -133,6 +153,7 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
 }) => {
   const { copy, preferences, pushToast } = useWorkspace();
   const isHe = preferences.language === 'he';
+  const tocFileInputRef = useRef<HTMLInputElement>(null);
   const [tocFilter, setTocFilter] = useState('');
   const [addingChapter, setAddingChapter] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -141,6 +162,22 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
   const [promptCopied, setPromptCopied] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPage, setNewPage] = useState(String(currentPage));
+
+  const handleExportTocTxt = () => {
+    const cleanItems: TocItem[] = tocItems.map((t) => ({
+      title: t.title,
+      page: t.page,
+      children: t.children,
+    }));
+    const txt = formatTocAsTxt(cleanItems);
+    if (!txt.trim()) {
+      pushToast(isHe ? 'אין פרקים לייצוא' : 'No TOC entries to export', 'info');
+      return;
+    }
+    const safeTitle = (bookTitle || 'atlas-book').replace(/[^\w\u0590-\u05FF-]+/g, '_');
+    triggerTextDownload(`${safeTitle}-toc.txt`, txt);
+    pushToast(isHe ? 'תוכן העניינים יוצא לקובץ TXT' : 'TOC exported as .txt', 'success');
+  };
 
   // Search state
   const [matches, setMatches] = useState<PdfSearchMatch[]>([]);
@@ -209,7 +246,7 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
 
   return (
     <div
-      className="glass-surface flex flex-col h-full border-y-0 border-s-0"
+      className="glass-surface flex flex-col h-full min-w-0 overflow-hidden border-y-0 border-s-0"
     >
       {/* Tabs header */}
       <div
@@ -285,13 +322,28 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
         {activeTab === 'toc' && (
           <div className="space-y-3">
             {isPdf && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={tocFileInputRef}
+                  type="file"
+                  accept=".txt,text/plain"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const text = await file.text();
+                    setImportRaw(text);
+                    setAddingChapter(false);
+                    setImportOpen(true);
+                    e.target.value = '';
+                  }}
+                />
                 <input
                   type="search"
                   value={tocFilter}
                   onChange={(e) => setTocFilter(e.target.value)}
                   placeholder={copy.toc}
-                  className="flex-1 rounded-lg border px-2.5 py-1.5 text-xs min-h-[36px]"
+                  className="flex-1 min-w-0 rounded-lg border px-2.5 py-1.5 text-xs min-h-[34px]"
                   style={{
                     backgroundColor: 'var(--bg-canvas)',
                     borderColor: 'var(--border-hairline)',
@@ -307,13 +359,13 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
                   }}
                   title={copy.addChapter}
                   aria-label={copy.addChapter}
-                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border cursor-pointer"
+                  className="min-w-[32px] min-h-[34px] flex items-center justify-center rounded-lg border cursor-pointer shrink-0"
                   style={{
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--accent-primary)',
                   }}
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
                 {onBulkImportToc && (
                   <button
@@ -324,16 +376,30 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
                     }}
                     title={isHe ? 'ייבוא תוכן עניינים' : 'Import Table of Contents'}
                     aria-label={isHe ? 'ייבוא תוכן עניינים' : 'Import Table of Contents'}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border cursor-pointer"
+                    className="min-w-[32px] min-h-[34px] flex items-center justify-center rounded-lg border cursor-pointer shrink-0"
                     style={{
                       backgroundColor: importOpen ? 'var(--accent-soft)' : 'transparent',
                       borderColor: importOpen ? 'var(--accent-primary)' : 'var(--border-hairline)',
                       color: 'var(--accent-primary)',
                     }}
                   >
-                    <FileInput className="w-4 h-4" />
+                    <FileInput className="w-3.5 h-3.5" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={tocItems.length === 0}
+                  onClick={handleExportTocTxt}
+                  title={isHe ? 'ייצוא תוכן עניינים כ-TXT' : 'Export TOC as .txt'}
+                  aria-label={isHe ? 'ייצוא תוכן עניינים כ-TXT' : 'Export TOC as .txt'}
+                  className="min-w-[32px] min-h-[34px] flex items-center justify-center rounded-lg border cursor-pointer shrink-0 disabled:opacity-35"
+                  style={{
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                </button>
               </div>
             )}
 
@@ -410,6 +476,37 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
                     >
                       {aiPrompt}
                     </pre>
+                  </div>
+
+                  {/* Upload / Export .txt file row */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => tocFileInputRef.current?.click()}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--accent-primary)',
+                        backgroundColor: 'var(--bg-surface)',
+                      }}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{isHe ? 'ייבוא קובץ .txt' : 'Upload .txt'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={tocItems.length === 0}
+                      onClick={handleExportTocTxt}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-semibold cursor-pointer hover:opacity-85 disabled:opacity-40"
+                      style={{
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-secondary)',
+                        backgroundColor: 'var(--bg-surface)',
+                      }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{isHe ? 'ייצוא .txt' : 'Export .txt'}</span>
+                    </button>
                   </div>
 
                   {/* Paste TOC Input */}

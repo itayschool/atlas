@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Archive,
   BookOpen,
   Calculator,
   Columns2,
@@ -8,15 +9,18 @@ import {
   EyeOff,
   Languages,
   Palette,
+  Printer,
   RotateCw,
   Ruler,
   ScrollText,
   Search,
   Settings,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { exportLibraryZipBackup } from '../../services/backupService';
 import { TIKTEK_BASE_URL } from '../../services/referenceIsolation';
 import { CINEMA_EASE } from '../glass/LiquidGlass';
 
@@ -43,6 +47,7 @@ export const CommandPalette: React.FC = () => {
     openCalculator,
     setBuiltinRefModal,
     executeSafeAction,
+    pushToast,
     copy,
   } = useWorkspace();
 
@@ -162,6 +167,51 @@ export const CommandPalette: React.FC = () => {
           ]
         : []),
       {
+        id: 'action-simple-mode',
+        label:
+          preferences.language === 'he'
+            ? preferences.simpleMode
+              ? 'כבה מצב פשוט'
+              : 'הפעל מצב פשוט'
+            : preferences.simpleMode
+              ? 'Disable Simple Mode'
+              : 'Enable Simple Mode',
+        sublabel: preferences.language === 'he' ? 'ממשק נקי ופשוט' : 'Clean minimal UI',
+        icon: <Sparkles className="w-4 h-4 shrink-0" />,
+        run: () => updatePreferences({ simpleMode: !preferences.simpleMode }),
+      },
+      {
+        id: 'action-export-zip',
+        label:
+          preferences.language === 'he'
+            ? 'ייצוא גיבוי מלא (.zip)'
+            : 'Export Library Backup (.zip)',
+        sublabel: copy.backupTab,
+        icon: <Archive className="w-4 h-4 shrink-0" />,
+        run: () => {
+          void exportLibraryZipBackup(preferences)
+            .then(({ blob, filename, counts }) => {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1500);
+              pushToast(`${filename} (${counts.books})`, 'success');
+            })
+            .catch(() => pushToast(copy.importError, 'error'));
+        },
+      },
+      {
+        id: 'action-print',
+        label: preferences.language === 'he' ? 'הדפסת עמוד / מסמך' : 'Print Document',
+        sublabel: 'Ctrl+P',
+        icon: <Printer className="w-4 h-4 shrink-0" />,
+        run: () => window.print(),
+      },
+      {
         id: 'action-settings',
         label: copy.settings,
         icon: <Settings className="w-4 h-4 shrink-0" />,
@@ -182,8 +232,7 @@ export const CommandPalette: React.FC = () => {
   }, [
     books,
     allThemes,
-    preferences.language,
-    preferences.readingRulerEnabled,
+    preferences,
     route.view,
     query,
     copy,
@@ -194,6 +243,7 @@ export const CommandPalette: React.FC = () => {
     openCalculator,
     setBuiltinRefModal,
     executeSafeAction,
+    pushToast,
   ]);
 
   const isHe = preferences.language === 'he';
@@ -276,7 +326,7 @@ export const CommandPalette: React.FC = () => {
                       }}
                       className={`w-full flex items-center justify-between gap-3 rounded-full px-4 py-2.5 text-sm text-start cursor-pointer min-h-[44px] transition-all border ${
                         active
-                          ? 'glass-tile-active'
+                          ? 'glass-tile-active lg-active-pill-host'
                           : 'border-transparent hover:bg-white/10'
                       }`}
                       style={!active ? { color: 'var(--text-primary)' } : undefined}

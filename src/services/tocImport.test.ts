@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getTocAiPrompt, parseTocImport, TOC_IMPORT_EXAMPLE } from './tocImport';
+import { formatTocAsTxt, getTocAiPrompt, parseTocImport, TOC_IMPORT_EXAMPLE } from './tocImport';
 
 test('parseTocImport parses exact Hebrew example format', () => {
   const result = parseTocImport(TOC_IMPORT_EXAMPLE);
@@ -38,6 +38,28 @@ test('parseTocImport flags invalid page numbers and empty input', () => {
   assert.equal(bad.items.length, 1);
   assert.equal(bad.items[0].title, 'Good');
   assert.equal(bad.errors.length, 1);
+});
+
+test('parseTocImport accepts plain txt lines with dash, tab, or dots', () => {
+  const txt = ['Chapter 1 - 1', 'Chapter 2\t14', 'Appendix ... 98'].join('\n');
+  const result = parseTocImport(txt);
+  assert.equal(result.errors.length, 0);
+  assert.deepEqual(result.items, [
+    { title: 'Chapter 1', page: 1 },
+    { title: 'Chapter 2', page: 14 },
+    { title: 'Appendix', page: 98 },
+  ]);
+});
+
+test('formatTocAsTxt round-trips cleanly through parseTocImport', () => {
+  const source = [
+    { title: 'Intro', page: 1 },
+    { title: 'Chapter "Quoted"', page: 22 },
+  ];
+  const serialized = formatTocAsTxt(source);
+  const parsed = parseTocImport(serialized);
+  assert.equal(parsed.errors.length, 0);
+  assert.deepEqual(parsed.items, source);
 });
 
 test('getTocAiPrompt includes no-fluff instruction in both languages', () => {

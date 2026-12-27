@@ -170,7 +170,12 @@ interface QueuedTask {
 
 class BoundedRenderQueue {
   private activeCount = 0;
-  private readonly maxConcurrent = 2;
+  private readonly maxConcurrent =
+    typeof navigator !== 'undefined' &&
+    typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
+    ((navigator as Navigator & { deviceMemory?: number }).deviceMemory as number) <= 4
+      ? 1
+      : 2;
   private queue: QueuedTask[] = [];
   private activeCancels = new Map<string, () => void>();
 
@@ -267,8 +272,8 @@ export function schedulePdfPageRender(params: {
       const visibleCtx = canvas.getContext('2d', { alpha: false });
       if (!visibleCtx || cancelled) return;
 
-      // Cap maximum backing store side so oversized viewports remain fast and sharp
-      const maxDim = 2800;
+      // Cap maximum backing store side (~38% lower VRAM vs 2800px while staying razor sharp)
+      const maxDim = 2200;
       const dimLimitScale = Math.min(
         1,
         maxDim / Math.max(1, viewport.width * rawDpr, viewport.height * rawDpr)
@@ -354,6 +359,13 @@ export function schedulePdfPageRender(params: {
         } catch {
           // Non-fatal if text layer fails on malformed PDF fonts
         }
+      }
+
+      // Release transient PDF.js operator caches once canvas & text layer are painted
+      try {
+        params.page.cleanup();
+      } catch {
+        // Safe to ignore if page was already disposed
       }
     },
   });

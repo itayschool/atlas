@@ -42,10 +42,64 @@ test('computeGlassVars respects overrides, blur intensity, button blur/dim, opac
   assert.equal(vars.accentPrimary, '#FACC15');
   assert.equal(vars.accentText, '#0B0F17');
   assert.equal(vars.glassBlur, '18px');
+  assert.equal(vars.barBlur, '18px');
   assert.equal(vars.btnDimStrength, '40%');
-  assert.equal(vars.surfaceAlpha, '96%');
+  assert.equal(vars.surfaceAlpha, '100%');
   assert.equal(vars.radiusTile, '18px');
   assert.equal(vars.fontScale, '17.5px');
+
+  const translucent = computeGlassVars(theme, {
+    glassIntensity: 'clear',
+    surfaceOpacity: 45,
+    cornerStyle: 'squircle',
+    tileStyle: 'glass',
+    accentOverride: '',
+    fontScale: 'default',
+    buttonBlur: 0,
+    buttonDim: 10,
+  });
+  assert.equal(translucent.glassBlur, '0px');
+  assert.equal(translucent.barBlur, '0px');
+  assert.notEqual(translucent.glassSurfaceBg, vars.glassSurfaceBg);
+  assert.notEqual(translucent.btnDimBg, vars.btnDimBg);
+});
+
+test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and light modes', () => {
+  const parseRgba = (value: string) => {
+    const match = value.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+    assert.ok(match, `Expected rgba string, got ${value}`);
+    return {
+      r: Number(match[1]),
+      g: Number(match[2]),
+      b: Number(match[3]),
+      a: Number(match[4]),
+    };
+  };
+
+  const basePrefs = {
+    glassIntensity: 'balanced' as const,
+    surfaceOpacity: 60,
+    cornerStyle: 'squircle' as const,
+    tileStyle: 'glass' as const,
+    accentOverride: '',
+    fontScale: 'default' as const,
+    buttonBlur: 18,
+    tintGlassWithTheme: false,
+  };
+
+  const darkTheme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
+  const darkLow = computeGlassVars(darkTheme, { ...basePrefs, buttonDim: 0 });
+  const darkHigh = computeGlassVars(darkTheme, { ...basePrefs, buttonDim: 75 });
+  assert.ok(parseRgba(darkHigh.btnDimBg).a > parseRgba(darkLow.btnDimBg).a + 0.4);
+  assert.ok(parseRgba(darkHigh.barTintBg).a > parseRgba(darkLow.barTintBg).a + 0.25);
+
+  const lightTheme = THEME_PRESETS.find((t) => !t.tokens.isDark)!;
+  const lightLow = computeGlassVars(lightTheme, { ...basePrefs, buttonDim: 0 });
+  const lightHigh = computeGlassVars(lightTheme, { ...basePrefs, buttonDim: 75 });
+  const lightBtnLow = parseRgba(lightLow.btnDimBg);
+  const lightBtnHigh = parseRgba(lightHigh.btnDimBg);
+  assert.ok(lightBtnHigh.r < lightBtnLow.r - 120, `Expected darker light-mode button RGB, got ${lightBtnLow.r} -> ${lightBtnHigh.r}`);
+  assert.ok(parseRgba(lightHigh.barTintBg).r < parseRgba(lightLow.barTintBg).r - 100);
 });
 
 test('computeCalculatorPalette adapts text contrast for dark and light casings', () => {
