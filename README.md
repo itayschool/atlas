@@ -112,8 +112,8 @@ Atlas ships with 15 curated light and dark wallpapers and adaptive glass surface
 - **Local-first storage** — Books, reading progress, bookmarks, freehand drawings, area highlights, notes, themes, calculator state, and custom wallpapers/icons live inside your browser's IndexedDB on your device. Nothing is uploaded to a remote server.
 - **Installable Offline PWA** — Install Atlas on desktop, tablet, or phone. Cached documents and your active wallpaper stay available offline; resolution switching pauses automatically when no internet connection is detected.
 - **Backup &amp; Restore** — Export your library data and settings as a single ZIP archive anytime, export page notes to Markdown, or restore deleted books from Settings.
-- **Opening splash control** — Atlas greets you with a brief animated splash screen on launch, which can be adjusted or turned off in Settings (or bypassed directly via `?autostart=1`).
-
+- **Opening splash control** — Atlas greets you with a brief animated splash screen on launch, which can be adjusted or turned off in Settings.
+  
 ---
 
 <br />
