@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 784" width="1200" height="784" fill="none">
+  <defs>
+    <!-- Deep obsidian-indigo optical backdrop -->
+    <linearGradient id="bgBase" x1="0" y1="0" x2="1200" y2="784" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#040814"/>
+      <stop offset="50%" stop-color="#0B122B"/>
+      <stop offset="100%" stop-color="#060A18"/>
+    </linearGradient>
+
+    <!-- Vivid aurora light sources refracting behind the single glass tile -->
+    <radialGradient id="auroraBlue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(190 120) rotate(28) scale(560 390)">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#2563EB" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraViolet" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1010 170) rotate(-22) scale(520 380)">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.78"/>
+      <stop offset="48%" stop-color="#4F46E5" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraCyan" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(460 690) rotate(-8) scale(620 320)">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraRose" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 640) rotate(-18) scale(420 260)">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.46"/>
+      <stop offset="55%" stop-color="#A855F7" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Flowing liquid refractive ribbons behind the glass -->
+    <linearGradient id="ribbonA" x1="0" y1="540" x2="1200" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#38BDF8" stop-opacity="0.30"/>
+      <stop offset="62%" stop-color="#818CF8" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ribbonB" x1="0" y1="180" x2="1200" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0"/>
+      <stop offset="38%" stop-color="#93C5FD" stop-opacity="0.20"/>
+      <stop offset="72%" stop-color="#22D3EE" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- The single frosted Liquid Glass tile fill, optical rim, specular sheen & inner caustic -->
+    <linearGradient id="tileFill" x1="60" y1="52" x2="1140" y2="708" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="36%" stop-color="#DBEAFE" stop-opacity="0.08"/>
+      <stop offset="68%" stop-color="#0F172A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="tileRimOuter" x1="56" y1="56" x2="1144" y2="704" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="28%" stop-color="#BFDBFE" stop-opacity="0.34"/>
+      <stop offset="64%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.52"/>
+    </linearGradient>
+    <linearGradient id="tileRimInner" x1="120" y1="56" x2="1080" y2="704" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="tileSheen" x1="80" y1="40" x2="660" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="tileCaustic" cx="0.5" cy="1" r="0.65">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#818CF8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Hairline gradient divider -->
+    <linearGradient id="dividerLine" x1="160" y1="0" x2="1040" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#BAE6FD" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.46"/>
+      <stop offset="78%" stop-color="#C4B5FD" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="topEdgeSheen" x1="108" y1="0" x2="1092" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="82%" stop-color="#E0F2FE" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Primary glass CTA pill -->
+    <linearGradient id="ctaFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="52%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="ctaRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0.28"/>
+    </linearGradient>
+
+    <!-- Title sheen -->
+    <linearGradient id="titleGrad" x1="360" y1="0" x2="840" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+
+    <!-- Icon starburst glow & exact Atlas icon gradients -->
+    <radialGradient id="iconAura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#6366F1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="atlasBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="52%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="atlasBack" x1="24" y1="22" x2="96" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="atlasFront" x1="36" y1="28" x2="100" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.68"/>
+    </linearGradient>
+    <linearGradient id="atlasRim" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+    </linearGradient>
+
+    <filter id="ribbonBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#020617" flood-opacity="0.58"/>
+    </filter>
+    <filter id="ctaGlow" x="-30%" y="-50%" width="160%" height="200%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#3B82F6" flood-opacity="0.42"/>
+    </filter>
+
+    <clipPath id="outerClip">
+      <rect x="0" y="0" width="1200" height="784" rx="34"/>
+    </clipPath>
+    <clipPath id="singleTileClip">
+      <rect x="64" y="54" width="1072" height="676" rx="44"/>
+    </clipPath>
+
+    <pattern id="dotGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#E0F2FE" fill-opacity="0.07"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#outerClip)">
+    <!-- Ambient Liquid Glass backdrop -->
+    <rect width="1200" height="784" fill="url(#bgBase)"/>
+    <rect width="1200" height="784" fill="url(#auroraBlue)"/>
+    <rect width="1200" height="784" fill="url(#auroraViolet)"/>
+    <rect width="1200" height="784" fill="url(#auroraCyan)"/>
+    <rect width="1200" height="784" fill="url(#auroraRose)"/>
+
+    <!-- Refractive liquid light ribbons behind the tile -->
+    <g filter="url(#ribbonBlur)">
+      <path d="M-80 540 C220 330, 520 660, 820 340 C990 160, 1120 200, 1280 120 L1280 260 C1060 360, 920 310, 750 480 C470 760, 210 470, -80 650 Z" fill="url(#ribbonA)"/>
+      <path d="M-60 190 C260 60, 460 360, 760 220 C970 120, 1110 420, 1280 350 L1280 480 C1080 560, 940 310, 720 380 C420 480, 220 210, -60 310 Z" fill="url(#ribbonB)"/>
+    </g>
+
+    <rect width="1200" height="784" fill="url(#dotGrid)"/>
+
+    <!-- SINGLE LIQUID GLASS TILE (contains the entire README intro) -->
+    <rect x="64" y="54" width="1072" height="676" rx="44" fill="#0A1228" fill-opacity="0.34" filter="url(#dropShadow)"/>
+
+    <g clip-path="url(#singleTileClip)">
+      <!-- Frosted optical surface -->
+      <rect x="64" y="54" width="1072" height="676" rx="44" fill="url(#tileFill)"/>
+      <!-- Diagonal specular glass reflection -->
+      <polygon points="64,54 670,54 430,730 64,730" fill="url(#tileSheen)"/>
+      <!-- Soft bottom caustic bounce -->
+      <rect x="64" y="54" width="1072" height="676" rx="44" fill="url(#tileCaustic)"/>
+      <!-- Soft fading top specular edge -->
+      <line x1="108" y1="56" x2="1092" y2="56" stroke="url(#topEdgeSheen)" stroke-width="1.5"/>
+    </g>
+
+    <!-- Crisp double optical rim -->
+    <rect x="64.75" y="54.75" width="1070.5" height="674.5" rx="43.25" stroke="url(#tileRimOuter)" stroke-width="1.5"/>
+    <rect x="68" y="58" width="1064" height="668" rx="40" stroke="url(#tileRimInner)" stroke-width="1"/>
+
+    <!-- Icon starburst glow + exact Atlas App Icon centered inside the tile -->
+    <circle cx="600" cy="156" r="96" fill="url(#iconAura)"/>
+    <g transform="translate(548 104) scale(0.8125)">
+      <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#atlasBg)"/>
+      <rect x="5" y="5" width="118" height="118" rx="33" stroke="url(#atlasRim)" stroke-width="2"/>
+      <rect x="26" y="24" width="54" height="72" rx="16" fill="url(#atlasBack)" stroke="#FFFFFF" stroke-opacity="0.54" stroke-width="2" transform="rotate(-8 53 60)"/>
+      <rect x="40" y="30" width="58" height="74" rx="16" fill="url(#atlasFront)" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2"/>
+      <rect x="52" y="48" width="34" height="6" rx="3" fill="#2563EB" fill-opacity="0.88"/>
+      <rect x="52" y="61" width="26" height="5" rx="2.5" fill="#4F46E5" fill-opacity="0.48"/>
+      <rect x="52" y="72" width="30" height="5" rx="2.5" fill="#0EA5E9" fill-opacity="0.48"/>
+    </g>
+
+    <!-- Main Brand Title -->
+    <text x="600" y="268" text-anchor="middle" fill="url(#titleGrad)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.6">Atlas &#xB7; אטלס</text>
+
+    <!-- Tagline -->
+    <text x="600" y="310" text-anchor="middle" fill="#BAE6FD" fill-opacity="0.95" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="-0.2">A calm, local-first reading &amp; study workspace crafted in Liquid Glass.</text>
+
+    <!-- Concise App Intro -->
+    <text x="600" y="352" text-anchor="middle" fill="#E2E8F0" fill-opacity="0.82" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Read PDF &amp; Word documents beside references and Tiktek, annotate with full Samsung S Pen support,</text>
+    <text x="600" y="376" text-anchor="middle" fill="#E2E8F0" fill-opacity="0.82" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="400">write rich notes in Docs Studio, and calculate with a floating Casio fx-991ES PLUS &#x2014; privately &amp; offline.</text>
+
+    <!-- Luminous internal hairline divider -->
+    <line x1="160" y1="412" x2="1040" y2="412" stroke="url(#dividerLine)" stroke-width="1"/>
+
+    <!-- Clean 2-column intro highlights directly inside the same single glass tile (no nested boxes) -->
+    <!-- Left column -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+      <circle cx="196" cy="454" r="4.5" fill="#60A5FA"/>
+      <text x="214" y="459" fill="#FFFFFF" font-size="16" font-weight="650">PDF &amp; Word Reader</text>
+      <text x="214" y="480" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Continuous, single &amp; spread views with 8 paper themes</text>
+
+      <circle cx="196" cy="516" r="4.5" fill="#818CF8"/>
+      <text x="214" y="521" fill="#FFFFFF" font-size="16" font-weight="650">Samsung S Pen Support</text>
+      <text x="214" y="542" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Pressure ink, palm rejection &amp; barrel-button eraser</text>
+
+      <circle cx="196" cy="578" r="4.5" fill="#38BDF8"/>
+      <text x="214" y="583" fill="#FFFFFF" font-size="16" font-weight="650">Docs Notes Studio</text>
+      <text x="214" y="604" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Fullscreen editor, tables, checklists, outline &amp; export</text>
+    </g>
+
+    <!-- Vertical subtle divider between the two text columns -->
+    <line x1="600" y1="440" x2="600" y2="608" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+
+    <!-- Right column -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+      <circle cx="642" cy="454" r="4.5" fill="#34D399"/>
+      <text x="660" y="459" fill="#FFFFFF" font-size="16" font-weight="650">Split References &amp; Tiktek</text>
+      <text x="660" y="480" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Formulas, geometry &amp; web helpers saved with zoom</text>
+
+      <circle cx="642" cy="516" r="4.5" fill="#C084FC"/>
+      <text x="660" y="521" fill="#FFFFFF" font-size="16" font-weight="650">Casio fx-991ES PLUS</text>
+      <text x="660" y="542" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Floating, resizable 8-mode scientific calculator</text>
+
+      <circle cx="642" cy="578" r="4.5" fill="#F472B6"/>
+      <text x="660" y="583" fill="#FFFFFF" font-size="16" font-weight="650">23 Themes &amp; Offline WebAPK</text>
+      <text x="660" y="604" fill="#CBD5E1" fill-opacity="0.82" font-size="13.5">Live glass tuning, in-app updates &amp; ZIP backups</text>
+    </g>
+
+    <!-- Bottom CTA pill + subtle metadata line inside the same single glass tile -->
+    <g filter="url(#ctaGlow)">
+      <rect x="492" y="636" width="216" height="44" rx="22" fill="url(#ctaFill)"/>
+      <rect x="492.75" y="636.75" width="214.5" height="42.5" rx="21.25" stroke="url(#ctaRim)" stroke-width="1.2"/>
+      <text x="600" y="664" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" letter-spacing="0.2">Open Atlas &#x2192;</text>
+    </g>
+
+    <text x="600" y="704" text-anchor="middle" fill="#94A3B8" fill-opacity="0.88" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" letter-spacing="0.9">100% LOCAL-FIRST &#xB7; ZERO CLOUD &#xB7; OFFLINE PWA &#xB7; HEBREW (RTL) &amp; ENGLISH (LTR)</text>
+  </g>
+</svg>
