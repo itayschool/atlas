@@ -88,7 +88,6 @@ Built from day one for both **Hebrew (RTL)** and **English (LTR)**, Atlas stores
 - **100% Local-First** — Books, highlights, ink strokes, Docs notes, progress, calculator state, themes, and uploaded assets live strictly in your browser's **IndexedDB**. Nothing is sent to a remote server.
 - **Installable Offline PWA** — Prompt installation straight from Settings to use Atlas like a native desktop, tablet, or mobile app with offline access.
 - **Full ZIP Backup & Restore** — Export your entire library (books, covers, tables of contents, notes, annotations, and settings) into a single `.zip` archive and restore or merge it anytime.
-- **Direct Launch Flag** — Append `?autostart=1` to skip the splash screen and jump straight into your workspace.
 
 <br />
 
