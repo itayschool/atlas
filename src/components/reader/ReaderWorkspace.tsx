@@ -2076,7 +2076,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         </div>
       )}
 
-      {isPdf && annotationMode !== 'select' && (
+      {isPdf &&
+        annotationMode !== 'select' &&
+        !(stylusButtonEraseActive && lastToolBeforeStylusEraseRef.current === 'select') && (
         <div
           className="glass-bar shrink-0 border-x-0 border-t-0 px-2.5 sm:px-5 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 text-xs daf-anim-fade"
         >

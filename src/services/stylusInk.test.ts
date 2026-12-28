@@ -5,18 +5,37 @@ import {
   getPressureWidthFactor,
   hasPressureVariation,
   isStylusEraserButton,
+  isStylusEraserButtonsHeld,
   normalizePressure,
   smoothPressure,
 } from './stylusInk';
 
-test('isStylusEraserButton detects S Pen barrel button, secondary button, and eraser pointer', () => {
+test('isStylusEraserButton detects S Pen barrel button, combined bitmasks, secondary stylus button, and eraser pointer', () => {
   assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 5, buttons: 0 }), true);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 5, buttons: 1 }), true);
   assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 0, buttons: 32 }), true);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: -1, buttons: 33 }), true);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 6, buttons: 0 }), true);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 0, buttons: 64 }), true);
   assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 2, buttons: 2 }), true);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 0, buttons: 3 }), true);
   assert.equal(isStylusEraserButton({ pointerType: 'eraser', button: 0, buttons: 1 }), true);
   assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 0, buttons: 1 }), false);
+  assert.equal(isStylusEraserButton({ pointerType: 'pen', button: 0, buttons: 0 }), false);
   assert.equal(isStylusEraserButton({ pointerType: 'touch', button: 0, buttons: 32 }), false);
   assert.equal(isStylusEraserButton({ pointerType: 'mouse', button: 2, buttons: 2 }), false);
+});
+
+test('isStylusEraserButtonsHeld relies on buttons bitmask for pointerup/cancel safety', () => {
+  // On pointerup when button 5 is released, e.button is 5 while e.buttons is 0
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 5, buttons: 0 }), false);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 32 }), true);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 33 }), true);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 64 }), true);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 2 }), true);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 1 }), false);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'eraser', button: 0, buttons: 0 }), true);
+  assert.equal(isStylusEraserButtonsHeld({ pointerType: 'touch', button: 0, buttons: 32 }), false);
 });
 
 test('normalizePressure and smoothPressure clamp safely and smooth digitizer spikes', () => {

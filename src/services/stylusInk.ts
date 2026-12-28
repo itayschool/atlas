@@ -8,9 +8,17 @@ export interface PointerLike {
 }
 
 /**
+ * Bitmask covering stylus eraser/barrel buttons across Android One UI, Chrome, and Windows Ink:
+ * - 32 (1 << 5): BUTTON_STYLUS_PRIMARY / eraser barrel button (Samsung S Pen primary)
+ * - 64 (1 << 6): BUTTON_STYLUS_SECONDARY
+ * - 2  (1 << 1): SECONDARY button (some Android WebViews / Windows Ink builds)
+ */
+const STYLUS_ERASER_BUTTONS_MASK = 32 | 64 | 2;
+
+/**
  * Detects whether a stylus/S Pen side barrel button or hardware eraser tip is active.
  * - Samsung S Pen side button typically reports `button === 5` or `(buttons & 32) !== 0`,
- *   and some Android WebViews / Windows Ink builds report secondary button (`buttons & 2`).
+ *   some builds report secondary stylus (`button === 6` / `buttons & 64`) or secondary (`button === 2` / `buttons & 2`).
  * - Hardware eraser pointerType (`'eraser'`) also matches.
  */
 export function isStylusEraserButton(e: PointerLike): boolean {
@@ -18,7 +26,22 @@ export function isStylusEraserButton(e: PointerLike): boolean {
   if (e.pointerType !== 'pen') return false;
   const button = e.button ?? -1;
   const buttons = e.buttons ?? 0;
-  return button === 5 || button === 2 || (buttons & 32) !== 0 || (buttons & 2) !== 0;
+  return (
+    button === 5 ||
+    button === 6 ||
+    button === 2 ||
+    (buttons & STYLUS_ERASER_BUTTONS_MASK) !== 0
+  );
+}
+
+/**
+ * Checks whether the stylus eraser/barrel button is currently held down based on `buttons` bitmask.
+ * Prefer this on `pointerup` / `pointercancel` where `e.button` reports which button was *released*.
+ */
+export function isStylusEraserButtonsHeld(e: PointerLike): boolean {
+  if (e.pointerType === 'eraser') return true;
+  if (e.pointerType !== 'pen') return false;
+  return ((e.buttons ?? 0) & STYLUS_ERASER_BUTTONS_MASK) !== 0;
 }
 
 /**
