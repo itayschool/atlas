@@ -6,6 +6,7 @@ import { CINEMA_EASE } from './components/glass/LiquidGlass';
 import { FloatingCalculatorWindow } from './components/calculator/FloatingCalculatorWindow';
 import { CommandPalette } from './components/common/CommandPalette';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { PWAUpdateBanner } from './components/common/PWAUpdateBanner';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { SplashScreen } from './components/common/SplashScreen';
 import { ToastHost } from './components/common/ToastHost';
@@ -177,6 +178,7 @@ const AppShell: React.FC = () => {
         wallpaperUrl={resolvedWallpaperUrl}
         onActiveChange={setSplashActive}
       />
+      <PWAUpdateBanner />
       <ToastHost />
     </div>
   );

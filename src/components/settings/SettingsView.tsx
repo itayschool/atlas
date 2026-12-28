@@ -53,6 +53,7 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { ModalDialog } from '../common/ModalDialog';
 import { ColorPicker } from '../common/ColorPicker';
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import { PWAUpdateRow } from '../common/PWAUpdateRow';
 import { ButtonEditorSection } from './ButtonEditorSection';
 import { motion } from 'framer-motion';
 import {
@@ -555,6 +556,9 @@ export const SettingsView: React.FC<{
                   </div>
                   <PWAInstallButton primary />
                 </div>
+
+                {/* In-Place PWA / WebAPK Update Row */}
+                <PWAUpdateRow />
 
                 {/* Language */}
                 <div className="lg-grouped-row">
