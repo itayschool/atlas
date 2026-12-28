@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://itayschool.github.io/atlas/">
-  <img src="./public/readme/hero-banner.svg" alt="Atlas · אטלס — Liquid Glass Study Workspace" width="100%" />
+  <img src="./public/readme/hero-banner.svg" alt="Atlas" width="100%" />
 </a>
 
 <br /><br />
@@ -100,41 +100,6 @@ Built from day one for both **Hebrew (RTL)** and **English (LTR)**, Atlas stores
 | `Ctrl` / `Cmd` + `F` | Search inside the document or open Find & Replace in Docs Studio |
 | `Ctrl` / `Cmd` + `K` | Open Quick Search across your library |
 | `Esc` | Close active popover, inline bar, or exit Fullscreen Docs |
-
-<br />
-
-## Setup & Deploy
-
-### Run locally
-
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000` in your browser.
-
-### Build for production
-
-```bash
-npm run build
-```
-
-### Deploy to GitHub Pages
-
-Atlas uses relative paths (`./`) and ships with `.github/workflows/deploy.yml`. Push to `main` or `master`, then enable **Settings &rarr; Pages &rarr; Source: GitHub Actions**.
-
-### Repository assets
-
-```text
-public/
-├── books/          # Bundled reference PDFs (formulas.pdf, geometry.pdf)
-├── icons/          # App icon and preset SVG icons
-├── readme/         # Liquid Glass SVG banners used in this README
-└── wallpapers/     # Bundled backgrounds served inside the app
-```
-
-> **Note:** Only commit PDFs and images intended to be publicly accessible when hosting a public repository.
 
 <br />
 
