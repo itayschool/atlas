@@ -9,6 +9,7 @@ import {
 } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { TocItem, TocSubItem } from '../types/library';
+import { getPdfPerformanceLimits } from './deviceProfile';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -170,12 +171,7 @@ interface QueuedTask {
 
 class BoundedRenderQueue {
   private activeCount = 0;
-  private readonly maxConcurrent =
-    typeof navigator !== 'undefined' &&
-    typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
-    ((navigator as Navigator & { deviceMemory?: number }).deviceMemory as number) <= 4
-      ? 1
-      : 2;
+  private readonly maxConcurrent = getPdfPerformanceLimits().concurrency;
   private queue: QueuedTask[] = [];
   private activeCancels = new Map<string, () => void>();
 
@@ -265,15 +261,16 @@ export function schedulePdfPageRender(params: {
     cancel,
     run: async () => {
       if (cancelled) return;
-      const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const perfLimits = getPdfPerformanceLimits();
+      const rawDpr = Math.min(window.devicePixelRatio || 1, perfLimits.dprCap);
       const rotation = (params.page.rotate + (params.rotationOffset || 0) + 360) % 360;
       const viewport = params.page.getViewport({ scale: params.scale, rotation });
       const canvas = params.canvas;
       const visibleCtx = canvas.getContext('2d', { alpha: false });
       if (!visibleCtx || cancelled) return;
 
-      // Cap maximum backing store side (~38% lower VRAM vs 2800px while staying razor sharp)
-      const maxDim = 2200;
+      // Adapt maximum backing store dimension to device RAM/core tier for smoother scrolling
+      const maxDim = perfLimits.maxCanvasDim;
       const dimLimitScale = Math.min(
         1,
         maxDim / Math.max(1, viewport.width * rawDpr, viewport.height * rawDpr)

@@ -27,11 +27,17 @@ import {
   CALCULATOR_COLOR_PRESETS,
   CURATED_ACCENTS,
   DEFAULT_CALCULATOR_COLOR,
+  GLASS_BLUR_PX,
   UI_FONTS,
   getFontsForLanguage,
   matchesThemeCategory,
 } from '../../services/glassTheme';
 import { DEFAULT_SPLASH_STYLE, SPLASH_STYLES } from '../../services/splashStyles';
+import {
+  detectDeviceProfile,
+  formatDeviceMemoryLabel,
+  getRecommendedDefaults,
+} from '../../services/deviceProfile';
 import { READER_PAPER_THEMES, getPaperTheme } from '../../services/paperThemes';
 import type {
   CornerStyle,
@@ -125,6 +131,9 @@ export const SettingsView: React.FC<{
     undefined
   );
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | undefined>(undefined);
+  const [userWallpapers, setUserWallpapers] = useState<
+    Array<{ id: string; name: string; previewUrl: string }>
+  >([]);
 
   // Storage estimate state
   const [storageEstimate, setStorageEstimate] = useState<{
@@ -156,6 +165,44 @@ export const SettingsView: React.FC<{
       if (uploadedPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(uploadedPreviewUrl);
     };
   }, [uploadedPreviewUrl]);
+
+  const userWallpaperUrlsRef = useRef<string[]>([]);
+  const loadUserWallpapers = React.useCallback(async () => {
+    try {
+      const assets = await libraryDb.assets.toArray();
+      const wpAssets = assets
+        .filter((a) => a.kind === 'wallpaper' && a.blob)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const next: Array<{ id: string; name: string; previewUrl: string }> = [];
+      for (const a of wpAssets) {
+        const previewUrl = await createDownscaledPreviewUrl(a.blob);
+        next.push({ id: a.id, name: a.name || a.id, previewUrl });
+      }
+      // Revoke old blob URLs
+      for (const old of userWallpaperUrlsRef.current) {
+        if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+      }
+      userWallpaperUrlsRef.current = next.map((w) => w.previewUrl);
+      setUserWallpapers(next);
+    } catch {
+      // Ignore DB read issues
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'appearance') {
+      void loadUserWallpapers();
+    }
+  }, [tab, loadUserWallpapers]);
+
+  useEffect(() => {
+    return () => {
+      for (const old of userWallpaperUrlsRef.current) {
+        if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+      }
+      userWallpaperUrlsRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     if (tab !== 'storage') return;
@@ -243,10 +290,16 @@ export const SettingsView: React.FC<{
       name: file.name,
       createdAt: Date.now(),
     });
-    const preview = await createDownscaledPreviewUrl(file);
+    const immediateUrl = URL.createObjectURL(file);
+    userWallpaperUrlsRef.current = [immediateUrl, ...userWallpaperUrlsRef.current];
+    setUserWallpapers((prev) => [
+      { id, name: file.name, previewUrl: immediateUrl },
+      ...prev.filter((w) => w.id !== id),
+    ]);
+    const studioPreview = URL.createObjectURL(file);
     setUploadedPreviewUrl((prev) => {
       if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
-      return preview;
+      return studioPreview;
     });
     setCustomWallpaperAssetId(id);
     setCustomWallpaper('');
@@ -256,6 +309,34 @@ export const SettingsView: React.FC<{
         wallpaperId: '',
       });
     }
+    pushToast(isHe ? 'הרקע נוסף לספריית הרקעים' : 'Wallpaper uploaded', 'success');
+  };
+
+  const handleDeleteUserWallpaper = async (assetId: string) => {
+    await libraryDb.assets.delete(assetId).catch(() => undefined);
+    setUserWallpapers((prev) => {
+      const removed = prev.find((w) => w.id === assetId);
+      if (removed?.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(removed.previewUrl);
+        userWallpaperUrlsRef.current = userWallpaperUrlsRef.current.filter(
+          (u) => u !== removed.previewUrl
+        );
+      }
+      return prev.filter((w) => w.id !== assetId);
+    });
+    const updatedCustomThemes = preferences.customThemes.map((ct) =>
+      ct.wallpaperAssetId === assetId ? { ...ct, wallpaperAssetId: undefined } : ct
+    );
+    const patch: Partial<typeof preferences> = { customThemes: updatedCustomThemes };
+    if (preferences.wallpaperAssetId === assetId) {
+      patch.wallpaperAssetId = undefined;
+      patch.wallpaperId = activeTheme.recommendedWallpaper || '';
+    }
+    if (customWallpaperAssetId === assetId) {
+      setCustomWallpaperAssetId(undefined);
+    }
+    updatePreferences(patch);
+    pushToast(isHe ? 'הרקע הוסר' : 'Wallpaper deleted', 'info');
   };
 
   const handleResetAppearance = () => {
@@ -433,6 +514,25 @@ export const SettingsView: React.FC<{
                         ? 'מכבה אפקטי זכוכית, רקעים כבדים ומסך פתיחה לחוויה נקייה ופשוטה'
                         : 'Turns off glass effects, heavy backdrops, splash screen, and extra clutter'}
                     </span>
+                    {(() => {
+                      const prof = detectDeviceProfile();
+                      const rec = getRecommendedDefaults(prof);
+                      if (prof.memoryGb === null && prof.cpuCores === null) return null;
+                      const specText =
+                        prof.memoryGb !== null
+                          ? formatDeviceMemoryLabel(prof.memoryGb, isHe)
+                          : `${prof.cpuCores} ${isHe ? 'ליבות' : 'cores'}`;
+                      return (
+                        <span
+                          className="text-[11px] block mt-1 font-medium"
+                          style={{ color: 'var(--accent-primary)' }}
+                        >
+                          {isHe
+                            ? `זיהוי מכשיר · ${specText} — מומלץ: ${rec.simpleMode ? 'מצב פשוט לחיסכון במשאבים' : 'מצב מלא עם זכוכית'}`
+                            : `Device detected · ${specText} — recommended: ${rec.simpleMode ? 'Simple Mode for smoothness' : 'Full Liquid Glass mode'}`}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <NativeSwitch
                     checked={preferences.simpleMode}
@@ -695,7 +795,12 @@ export const SettingsView: React.FC<{
                             <button
                               key={opt.id}
                               type="button"
-                              onClick={() => updatePreferences({ glassIntensity: opt.id })}
+                              onClick={() =>
+                                updatePreferences({
+                                  glassIntensity: opt.id,
+                                  buttonBlur: GLASS_BLUR_PX[opt.id],
+                                })
+                              }
                               aria-pressed={active}
                               className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
                                 active ? 'lg-seg-active font-semibold' : ''
@@ -987,17 +1092,49 @@ export const SettingsView: React.FC<{
                                 }`}
                               >
                                 <div
-                                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
+                                  className="relative w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
                                   style={{
                                     background: `linear-gradient(135deg, ${st.accentFrom}, ${st.accentTo})`,
                                   }}
                                 >
+                                  {st.previewBadge === 'rays' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-0 opacity-75"
+                                      style={{
+                                        background:
+                                          'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.6) 0deg 10deg, transparent 10deg 30deg)',
+                                      }}
+                                    />
+                                  )}
+                                  {st.previewBadge === 'spot' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-0"
+                                      style={{
+                                        background:
+                                          'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.72), transparent 72%)',
+                                      }}
+                                    />
+                                  )}
+                                  {st.previewBadge === 'flare' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[3px] bg-white/90 shadow-[0_0_8px_#fff]"
+                                    />
+                                  )}
                                   <img
                                     src="./icons/app-icon.svg"
                                     alt=""
                                     draggable={false}
-                                    className="w-6.5 h-6.5 rounded-[6px]"
+                                    className="relative z-10 w-6.5 h-6.5 rounded-[6px] shadow-sm"
                                   />
+                                  {st.previewBadge === 'shine' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-y-0 left-1/3 w-2.5 z-20 -skew-x-12 bg-white/55 blur-[1px]"
+                                    />
+                                  )}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="text-xs font-semibold truncate text-[var(--text-primary)]">
@@ -1032,8 +1169,8 @@ export const SettingsView: React.FC<{
             <section className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 px-2">
                 <h2
-                  className="text-[12.5px] font-medium tracking-wide"
-                  style={{ color: 'var(--text-muted)' }}
+                  className="text-[12.5px] font-semibold tracking-wide px-2.5 py-0.5 rounded-full glass-surface inline-flex items-center"
+                  style={{ color: 'var(--text-primary)' }}
                 >
                   {copy.themesTitle}
                 </h2>
@@ -1071,7 +1208,7 @@ export const SettingsView: React.FC<{
                     return (
                       <div
                         key={t.id}
-                        className="rounded-[16px] border p-2.5 flex flex-col gap-2 transition-colors"
+                        className="relative group rounded-[16px] border p-2.5 flex flex-col gap-2 transition-colors overflow-hidden"
                         style={{
                           backgroundColor: t.tokens.bgCanvas,
                           borderColor: selected
@@ -1083,28 +1220,47 @@ export const SettingsView: React.FC<{
                       >
                         <button
                           type="button"
-                          onClick={() => updatePreferences({ themeId: t.id })}
+                          onClick={() =>
+                            updatePreferences({
+                              themeId: t.id,
+                              wallpaperId: t.recommendedWallpaper ?? preferences.wallpaperId,
+                              wallpaperAssetId: t.recommendedWallpaper ? undefined : preferences.wallpaperAssetId,
+                            })
+                          }
                           className="text-start cursor-pointer space-y-2"
                         >
                           <div
-                            className="h-10 rounded-[10px] border p-2 flex items-center justify-between"
+                            className="relative h-12 rounded-[10px] border p-2 flex items-center justify-between overflow-hidden"
                             style={{
                               backgroundColor: t.tokens.bgSurface,
-                              borderColor: 'rgba(128,128,128,0.16)',
+                              borderColor: 'rgba(128,128,128,0.18)',
                             }}
                           >
-                            <div className="space-y-1">
+                            {t.recommendedWallpaper && !preferences.simpleMode && (
+                              <img
+                                src={encodeURI(
+                                  getWallpaperThumbPath(
+                                    t.recommendedWallpaper.replace(/^\.\/wallpapers\//, '')
+                                  )
+                                )}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
+                              />
+                            )}
+                            <div className="relative z-10 space-y-1">
                               <span
-                                className="block w-9 h-1.5 rounded-full"
-                                style={{ backgroundColor: t.tokens.textPrimary, opacity: 0.75 }}
+                                className="block w-9 h-1.5 rounded-full shadow-sm"
+                                style={{ backgroundColor: t.tokens.textPrimary, opacity: 0.9 }}
                               />
                               <span
-                                className="block w-5 h-1 rounded-full"
-                                style={{ backgroundColor: t.tokens.textSecondary, opacity: 0.45 }}
+                                className="block w-5 h-1 rounded-full shadow-sm"
+                                style={{ backgroundColor: t.tokens.textSecondary, opacity: 0.7 }}
                               />
                             </div>
                             <span
-                              className="w-4 h-4 rounded-full shrink-0"
+                              className="relative z-10 w-4 h-4 rounded-full shrink-0 border border-white/60 shadow-sm"
                               style={{ backgroundColor: t.tokens.accentPrimary }}
                             />
                           </div>
@@ -1122,42 +1278,37 @@ export const SettingsView: React.FC<{
                           </div>
                         </button>
 
-                        {t.recommendedWallpaper && selected && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updatePreferences({
-                                wallpaperId: t.recommendedWallpaper!,
-                                wallpaperAssetId: undefined,
-                              })
-                            }
-                            className="text-[11px] font-medium text-start hover:underline cursor-pointer px-0.5"
-                            style={{ color: t.tokens.accentPrimary }}
-                          >
-                            {copy.recommendedWallpaperBtn}
-                          </button>
-                        )}
-
                         {t.isCustom && (
                           <button
                             type="button"
                             onClick={async () => {
-                              if (t.wallpaperAssetId) {
+                              const remaining = preferences.customThemes.filter(
+                                (ct) => ct.id !== t.id
+                              );
+                              if (
+                                t.wallpaperAssetId &&
+                                !remaining.some((ct) => ct.wallpaperAssetId === t.wallpaperAssetId) &&
+                                preferences.wallpaperAssetId !== t.wallpaperAssetId
+                              ) {
                                 await libraryDb.assets
                                   .delete(t.wallpaperAssetId)
                                   .catch(() => undefined);
                               }
-                              const remaining = preferences.customThemes.filter(
-                                (ct) => ct.id !== t.id
-                              );
                               updatePreferences({
                                 customThemes: remaining,
-                                themeId: activeTheme.id === t.id ? 'liquid-frost' : activeTheme.id,
+                                themeId: activeTheme.id === t.id ? 'obsidian-glass' : activeTheme.id,
                               });
+                              pushToast(
+                                isHe ? 'ערכת הנושא נמחקה' : 'Custom theme deleted',
+                                'info'
+                              );
                             }}
-                            className="text-[11px] text-red-500 text-start hover:underline cursor-pointer px-0.5"
+                            aria-label={copy.deleteTheme}
+                            title={copy.deleteTheme}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors"
                           >
-                            {copy.deleteTheme}
+                            <Trash2 className="w-3 h-3" />
+                            <span>{copy.deleteTheme}</span>
                           </button>
                         )}
                       </div>
@@ -1204,6 +1355,7 @@ export const SettingsView: React.FC<{
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) void handleWallpaperUpload(f, true);
+                      e.target.value = '';
                     }}
                     className="hidden"
                   />
@@ -1229,30 +1381,55 @@ export const SettingsView: React.FC<{
                       <span>{copy.noWallpaper}</span>
                     </button>
 
-                    {uploadedPreviewUrl &&
-                      (preferences.wallpaperAssetId || customWallpaperAssetId) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (customWallpaperAssetId) {
+                    {userWallpapers.map((uw) => {
+                      const selected = preferences.wallpaperAssetId === uw.id;
+                      return (
+                        <div
+                          key={uw.id}
+                          className="group relative aspect-[16/10] rounded-[12px] overflow-hidden border"
+                          style={{
+                            borderColor: selected
+                              ? 'var(--accent-primary)'
+                              : 'rgba(128,128,128,0.22)',
+                            boxShadow: selected ? '0 0 0 1.5px var(--accent-primary)' : undefined,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
                               updatePreferences({
-                                wallpaperAssetId: customWallpaperAssetId,
+                                wallpaperAssetId: uw.id,
                                 wallpaperId: '',
                               });
-                            }
-                          }}
-                          className="relative aspect-[16/10] rounded-[12px] border-2 overflow-hidden cursor-pointer"
-                          style={{ borderColor: 'var(--accent-primary)' }}
-                        >
-                          <img
-                            src={uploadedPreviewUrl}
-                            alt="Custom wallpaper"
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      )}
+                              setCustomWallpaperAssetId(uw.id);
+                              setCustomWallpaper('');
+                            }}
+                            title={uw.name}
+                            className="w-full h-full cursor-pointer block"
+                          >
+                            <img
+                              src={uw.previewUrl}
+                              alt={uw.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteUserWallpaper(uw.id);
+                            }}
+                            aria-label={isHe ? `מחק רקע ${uw.name}` : `Delete wallpaper ${uw.name}`}
+                            title={isHe ? 'מחק רקע' : 'Delete wallpaper'}
+                            className="absolute top-1 end-1 w-6 h-6 rounded-full bg-black/70 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer shadow-md transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
 
                     {BUNDLED_WALLPAPERS.map((wp) => {
                       const wpPath = getWallpaperFullPath(wp);

@@ -147,6 +147,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'נייר (Paper)',
     nameEn: 'Paper',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Edubloom Light.png',
     tokens: {
       bgCanvas: '#F1EAE0',
       bgSurface: '#FFFBF4',
@@ -169,6 +170,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'בהיר (Light)',
     nameEn: 'Light',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Blue and Purple Light.png',
     tokens: {
       bgCanvas: '#EBF0F7',
       bgSurface: '#FFFFFF',
@@ -191,6 +193,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'כהה (Dark)',
     nameEn: 'Dark',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Edubloom Dark.png',
     tokens: {
       bgCanvas: '#141925',
       bgSurface: '#21283B',
@@ -213,6 +216,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'חצות (Midnight)',
     nameEn: 'Midnight',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Blue and Purple Dark.png',
     tokens: {
       bgCanvas: '#0C0F1D',
       bgSurface: '#1B2136',
@@ -235,6 +239,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'ספיה (Sepia)',
     nameEn: 'Sepia',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Orange Light.png',
     tokens: {
       bgCanvas: '#E8DAC2',
       bgSurface: '#F8EFE0',
@@ -257,6 +262,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'יער (Forest)',
     nameEn: 'Forest',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Yellow and Green Dark.png',
     tokens: {
       bgCanvas: '#111E18',
       bgSurface: '#1E3128',
@@ -279,6 +285,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'אוקיינוס (Ocean)',
     nameEn: 'Ocean',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Green and Blue Dark.png',
     tokens: {
       bgCanvas: '#0B1D29',
       bgSurface: '#163140',
@@ -301,6 +308,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'ורד (Rose)',
     nameEn: 'Rose',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Pink and Orange Light.png',
     tokens: {
       bgCanvas: '#F2E5EC',
       bgSurface: '#FFF8FB',
@@ -323,6 +331,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'לבנדר (Lavender)',
     nameEn: 'Lavender',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Pink and Blue Dark.png',
     tokens: {
       bgCanvas: '#1D192E',
       bgSurface: '#312A4D',
@@ -345,6 +354,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'מנטה (Mint)',
     nameEn: 'Mint',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Green and Blue Light.png',
     tokens: {
       bgCanvas: '#E0F0E9',
       bgSurface: '#F7FFFB',
@@ -367,6 +377,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'ענבר (Amber)',
     nameEn: 'Amber',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Orange Dark.png',
     tokens: {
       bgCanvas: '#211B13',
       bgSurface: '#382E20',
@@ -389,6 +400,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'צפחה (Slate)',
     nameEn: 'Slate',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Edubloom Dark.png',
     tokens: {
       bgCanvas: '#171E27',
       bgSurface: '#283340',
@@ -411,6 +423,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'שזיף (Plum)',
     nameEn: 'Plum',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Pink and Blue Dark.png',
     tokens: {
       bgCanvas: '#211525',
       bgSurface: '#3A2641',
@@ -433,6 +446,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'ארגמן (Crimson)',
     nameEn: 'Crimson',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Pink and Orange Dark.png',
     tokens: {
       bgCanvas: '#231318',
       bgSurface: '#3E222B',
@@ -455,6 +469,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'סולארייזד (Solarized)',
     nameEn: 'Solarized',
     category: 'light',
+    recommendedWallpaper: './wallpapers/Yellow and Green Light.png',
     tokens: {
       bgCanvas: '#ECE5D0',
       bgSurface: '#FAF6E8',
@@ -477,6 +492,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'ניגודיות גבוהה',
     nameEn: 'High Contrast',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Monochrome.jpg',
     tokens: {
       bgCanvas: '#000000',
       bgSurface: '#121212',
@@ -499,6 +515,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'אובסידיאן OLED',
     nameEn: 'Obsidian OLED',
     category: 'dark',
+    recommendedWallpaper: './wallpapers/Blue and Purple Dark.png',
     tokens: {
       bgCanvas: '#030406',
       bgSurface: '#0F1117',

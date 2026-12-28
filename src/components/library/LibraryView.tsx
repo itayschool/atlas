@@ -913,12 +913,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                           : 'Frosted Glass'
                     }
                     subtitle={isHe ? 'סגנון משטח' : 'Surface Style'}
-                    onClick={() =>
+                    onClick={() => {
+                      const next = preferences.glassIntensity === 'clear' ? 'frosted' : 'clear';
                       updatePreferences({
-                        glassIntensity:
-                          preferences.glassIntensity === 'clear' ? 'frosted' : 'clear',
-                      })
-                    }
+                        glassIntensity: next,
+                        buttonBlur: next === 'clear' ? 6 : 34,
+                      });
+                    }}
                   />
                 </div>
 

@@ -1,28 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import DOMPurify from 'dompurify';
+import React, { useMemo, useState } from 'react';
 import {
-  Bold,
   Bookmark,
   Check,
   CheckCircle2,
   Copy,
   Download,
   FileText,
-  Heading1,
-  Heading2,
   Highlighter,
-  Italic,
-  List,
-  ListOrdered,
   MessageSquare,
   MessageSquarePlus,
   Pencil,
   PenTool,
-  Printer,
-  RemoveFormatting,
   Search,
   Trash2,
-  Underline,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -32,6 +22,7 @@ import {
   formatQuoteCitation,
   type AnnotationFilterKind,
 } from '../../services/readerUtils';
+import { DocsEditorPanel } from './DocsEditorPanel';
 import type { AnnotationRecord, BookMeta, HighlightColor } from '../../types/library';
 
 interface ReaderInspectorDrawerProps {
@@ -55,17 +46,6 @@ const COLOR_DOTS: Array<{ id: HighlightColor; hex: string }> = [
 ];
 
 type InspectorTab = 'annotations' | 'docs';
-
-function countWords(text: string): number {
-  const cleaned = text.trim();
-  if (!cleaned) return 0;
-  return cleaned.split(/\s+/).filter(Boolean).length;
-}
-
-function htmlToPlainText(html: string): string {
-  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS: [] });
-  return clean.replace(/\u00A0/g, ' ').trim();
-}
 
 export const ReaderInspectorDrawer: React.FC<ReaderInspectorDrawerProps> = ({
   book,
@@ -93,51 +73,6 @@ export const ReaderInspectorDrawer: React.FC<ReaderInspectorDrawerProps> = ({
   const [commentDraft, setCommentDraft] = useState('');
   const [addingComment, setAddingComment] = useState(false);
 
-  // Google Docs-inspired rich-text scratchpad state
-  const editorRef = useRef<HTMLDivElement>(null);
-  const saveTimerRef = useRef<number | null>(null);
-  const lastSavedHtmlRef = useRef<string>(book.scratchpadHtml || '');
-  const [scratchText, setScratchText] = useState(() => htmlToPlainText(book.scratchpadHtml || ''));
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
-
-  // Hydrate contentEditable safely when switching books or opening Docs tab
-  useEffect(() => {
-    const clean = DOMPurify.sanitize(book.scratchpadHtml || '');
-    lastSavedHtmlRef.current = clean;
-    setScratchText(htmlToPlainText(clean));
-    if (activeTab === 'docs' && editorRef.current && editorRef.current.innerHTML !== clean) {
-      editorRef.current.innerHTML = clean;
-    }
-  }, [book.id, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-    };
-  }, []);
-
-  const scheduleScratchpadSave = (rawHtml: string) => {
-    const clean = DOMPurify.sanitize(rawHtml);
-    setScratchText(htmlToPlainText(clean));
-    if (!onUpdateScratchpad || clean === lastSavedHtmlRef.current) return;
-    setSaveState('saving');
-    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(() => {
-      lastSavedHtmlRef.current = clean;
-      void onUpdateScratchpad(clean).then(() => {
-        setSaveState('saved');
-        window.setTimeout(() => setSaveState((s) => (s === 'saved' ? 'idle' : s)), 1400);
-      });
-    }, 500);
-  };
-
-  const execFormat = (command: string, value?: string) => {
-    if (!editorRef.current) return;
-    editorRef.current.focus();
-    document.execCommand(command, false, value);
-    scheduleScratchpadSave(editorRef.current.innerHTML);
-  };
-
   const sortedAll = useMemo(
     () => [...annotations].sort((a, b) => a.page - b.page || a.createdAt - b.createdAt),
     [annotations]
@@ -157,21 +92,6 @@ export const ReaderInspectorDrawer: React.FC<ReaderInspectorDrawerProps> = ({
     const md = buildAnnotationsMarkdown(book, sortedAll);
     const safeName = (book.displayName || book.title).replace(/[^\w\u0590-\u05FF-]+/g, '_');
     triggerTextDownload(`${safeName}-notes.md`, md);
-  };
-
-  const handleExportScratchpad = (ext: 'txt' | 'md') => {
-    const text = htmlToPlainText(editorRef.current?.innerHTML ?? book.scratchpadHtml ?? '');
-    if (!text) {
-      pushToast(isHe ? 'אין טקסט לייצוא' : 'Nothing to export yet', 'info');
-      return;
-    }
-    const safeName = (book.displayName || book.title).replace(/[^\w\u0590-\u05FF-]+/g, '_');
-    const content = ext === 'md' ? `# ${book.displayName || book.title}\n\n${text}\n` : text;
-    triggerTextDownload(`${safeName}-scratchpad.${ext}`, content);
-    pushToast(
-      isHe ? `המסמך יוצא כ-.${ext}` : `Exported notes as .${ext}`,
-      'success'
-    );
   };
 
   const handleCopyAllMarkdown = async () => {
@@ -203,9 +123,6 @@ export const ReaderInspectorDrawer: React.FC<ReaderInspectorDrawerProps> = ({
       pushToast(copy.importError, 'error');
     }
   };
-
-  const scratchWords = countWords(scratchText);
-  const scratchChars = scratchText.length;
 
   return (
     <div className="glass-surface flex flex-col h-full min-w-0 overflow-hidden border-y-0 border-e-0">
@@ -731,145 +648,13 @@ export const ReaderInspectorDrawer: React.FC<ReaderInspectorDrawerProps> = ({
         </>
       )}
 
-      {/* ═══ TAB 2: GOOGLE DOCS–INSPIRED RICH-TEXT SCRATCHPAD ═══ */}
+      {/* ═══ TAB 2: GOOGLE DOCS–INSPIRED STUDIO ═══ */}
       {activeTab === 'docs' && (
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* Compact Formatting Toolbar */}
-          <div
-            className="flex flex-wrap items-center gap-0.5 px-2.5 py-1.5 border-b shrink-0"
-            style={{ borderColor: 'var(--border-hairline)' }}
-          >
-            {[
-              { icon: Bold, title: 'Bold (Ctrl+B)', run: () => execFormat('bold') },
-              { icon: Italic, title: 'Italic (Ctrl+I)', run: () => execFormat('italic') },
-              { icon: Underline, title: 'Underline (Ctrl+U)', run: () => execFormat('underline') },
-              {
-                icon: Heading1,
-                title: isHe ? 'כותרת 1' : 'Heading 1',
-                run: () => execFormat('formatBlock', 'h1'),
-              },
-              {
-                icon: Heading2,
-                title: isHe ? 'כותרת 2' : 'Heading 2',
-                run: () => execFormat('formatBlock', 'h2'),
-              },
-              {
-                icon: List,
-                title: isHe ? 'רשימת תבליטים' : 'Bullet List',
-                run: () => execFormat('insertUnorderedList'),
-              },
-              {
-                icon: ListOrdered,
-                title: isHe ? 'רשימה ממוספרת' : 'Numbered List',
-                run: () => execFormat('insertOrderedList'),
-              },
-              {
-                icon: RemoveFormatting,
-                title: isHe ? 'נקה עיצוב' : 'Clear Formatting',
-                run: () => execFormat('removeFormat'),
-              },
-            ].map(({ icon: Icon, title, run }) => (
-              <button
-                key={title}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  run();
-                }}
-                title={title}
-                aria-label={title}
-                className="w-7.5 h-7.5 flex items-center justify-center rounded-md hover:bg-[var(--fill-hover)] cursor-pointer"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                <Icon className="w-3.5 h-3.5" />
-              </button>
-            ))}
-
-            <div className="w-px h-4 mx-1 opacity-40" style={{ backgroundColor: 'var(--border-hairline)' }} />
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              title={isHe ? 'הדפסה' : 'Print'}
-              aria-label={isHe ? 'הדפסה' : 'Print'}
-              className="w-7.5 h-7.5 flex items-center justify-center rounded-md hover:bg-[var(--fill-hover)] cursor-pointer"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <Printer className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Editable Docs Sheet */}
-          <div className="flex-1 overflow-y-auto p-3">
-            <div
-              ref={editorRef}
-              contentEditable
-              suppressContentEditableWarning
-              dir="auto"
-              role="textbox"
-              aria-multiline="true"
-              aria-label={isHe ? 'מסמך הערות' : 'Notes document'}
-              data-placeholder={
-                isHe
-                  ? 'כתוב סיכומים, הערות ורשימות לספר זה... (נשמר אוטומטית)'
-                  : 'Write summaries, outlines, and study notes here... (auto-saved)'
-              }
-              onInput={(e) => scheduleScratchpadSave(e.currentTarget.innerHTML)}
-              onBlur={(e) => scheduleScratchpadSave(e.currentTarget.innerHTML)}
-              className="min-h-full rounded-xl border p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] [&_h1]:text-xl [&_h1]:font-bold [&_h1]:mb-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-1.5 [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-0.5 empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--text-muted)]"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-primary)',
-              }}
-            />
-          </div>
-
-          {/* Footer: Word Count + Auto-Save + Export .txt / .md */}
-          <div
-            className="flex items-center justify-between gap-2 px-3 py-2 border-t text-[11px] shrink-0"
-            style={{
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <div className="flex items-center gap-2 font-mono-num tabular-nums">
-              <span>{isHe ? `${scratchWords} מילים` : `${scratchWords} words`}</span>
-              <span>·</span>
-              <span>{isHe ? `${scratchChars} תווים` : `${scratchChars} chars`}</span>
-              {saveState !== 'idle' && (
-                <span className="text-emerald-500 font-semibold">
-                  {saveState === 'saving'
-                    ? isHe
-                      ? 'שומר...'
-                      : 'Saving...'
-                    : isHe
-                      ? 'נשמר'
-                      : 'Saved'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => handleExportScratchpad('txt')}
-                className="rounded-md border px-2 py-0.5 font-semibold cursor-pointer hover:opacity-80"
-                style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }}
-              >
-                .txt
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExportScratchpad('md')}
-                className="rounded-md border px-2 py-0.5 font-semibold cursor-pointer hover:opacity-80"
-                style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }}
-              >
-                .md
-              </button>
-            </div>
-          </div>
-        </div>
+        <DocsEditorPanel
+          book={book}
+          currentPage={currentPage}
+          onUpdateScratchpad={onUpdateScratchpad}
+        />
       )}
     </div>
   );

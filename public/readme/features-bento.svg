@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050814"/>
+      <stop offset="50%" stop-color="#0B1229"/>
+      <stop offset="100%" stop-color="#070B1A"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 120) scale(480 280)">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1030 160) scale(440 280)">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow3" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(600 460) scale(620 240)">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="tileBg" x1="0" y1="0" x2="360" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.13"/>
+      <stop offset="55%" stop-color="#DBEAFE" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+    </linearGradient>
+    <linearGradient id="tileRim" x1="0" y1="0" x2="360" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+      <stop offset="45%" stop-color="#93C5FD" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <linearGradient id="icBlue" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="icViolet" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="icEmerald" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="icAmber" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="icPink" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="icCyan" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+
+    <clipPath id="bentoClip">
+      <rect x="0" y="0" width="1200" height="500" rx="28"/>
+    </clipPath>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#E0F2FE" fill-opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#bentoClip)">
+    <rect width="1200" height="500" fill="url(#bg)"/>
+    <rect width="1200" height="500" fill="url(#glow1)"/>
+    <rect width="1200" height="500" fill="url(#glow2)"/>
+    <rect width="1200" height="500" fill="url(#glow3)"/>
+    <rect width="1200" height="500" fill="url(#grid)"/>
+
+    <!-- Header bar label -->
+    <text x="48" y="48" fill="#7DD3FC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.8">BUILT FOR DEEP, DISTRACTION-FREE STUDY</text>
+    <line x1="354" y1="44" x2="1152" y2="44" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
+
+    <!-- Card 1: Precision Document Reader -->
+    <g transform="translate(44, 72)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icBlue)"/>
+      <path d="M40 38 H56 L61 43 V60 H40 Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="45" y1="49" x2="56" y2="49" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <line x1="45" y1="54" x2="53" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">Precision Reader</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">PDF &amp; Word (.docx) with continuous or</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">spread view, anchored zoom, paper</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">filters, search, rotation &amp; PNG export.</text>
+    </g>
+
+    <!-- Card 2: Stylus & Freehand Ink -->
+    <g transform="translate(422, 72)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icViolet)"/>
+      <path d="M40 59 L42 51 L56 37 L62 43 L48 57 Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="53" y1="40" x2="59" y2="46" stroke="#FFFFFF" stroke-width="2"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">S Pen &amp; Freehand Ink</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">Pressure-sensitive ribbons, palm</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">rejection, and barrel-button hold-to-erase</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">with custom color picker &amp; Ctrl+Z undo.</text>
+    </g>
+
+    <!-- Card 3: Built-In Docs Studio -->
+    <g transform="translate(800, 72)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icEmerald)"/>
+      <rect x="38" y="37" width="22" height="24" rx="4" stroke="#FFFFFF" stroke-width="2"/>
+      <line x1="43" y1="44" x2="55" y2="44" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <line x1="43" y1="49.5" x2="55" y2="49.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <line x1="43" y1="55" x2="51" y2="55" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">Docs Notes Studio</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">Fullscreen rich-text editor with templates,</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">tables, interactive checklists, callouts,</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">outline, find &amp; replace, .html/.md/.txt.</text>
+    </g>
+
+    <!-- Card 4: Split References & Tiktek -->
+    <g transform="translate(44, 280)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icAmber)"/>
+      <rect x="37" y="39" width="24" height="20" rx="3" stroke="#FFFFFF" stroke-width="2"/>
+      <line x1="49" y1="39" x2="49" y2="59" stroke="#FFFFFF" stroke-width="2"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">Split References &amp; Tiktek</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">Study alongside formulas, geometry, or</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">any linked book—plus zoomable Tiktek</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">with saved page &amp; zoom per reference.</text>
+    </g>
+
+    <!-- Card 5: Casio fx-991ES PLUS -->
+    <g transform="translate(422, 280)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icPink)"/>
+      <rect x="39" y="36" width="20" height="26" rx="3.5" stroke="#FFFFFF" stroke-width="2"/>
+      <rect x="43" y="40" width="12" height="6" rx="1.5" fill="#FFFFFF" fill-opacity="0.85"/>
+      <circle cx="44" cy="52" r="1.7" fill="#FFFFFF"/>
+      <circle cx="49" cy="52" r="1.7" fill="#FFFFFF"/>
+      <circle cx="54" cy="52" r="1.7" fill="#FFFFFF"/>
+      <circle cx="44" cy="57" r="1.7" fill="#FFFFFF"/>
+      <circle cx="49" cy="57" r="1.7" fill="#FFFFFF"/>
+      <circle cx="54" cy="57" r="1.7" fill="#FFFFFF"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">Casio fx-991ES PLUS</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">Floating resizable 8-mode scientific</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">calculator with COMP, CMPLX, STAT,</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">EQN, MATRIX, VECTOR &amp; custom casing.</text>
+    </g>
+
+    <!-- Card 6: Adaptive Liquid Glass -->
+    <g transform="translate(800, 280)">
+      <rect width="356" height="190" rx="24" fill="url(#tileBg)" stroke="url(#tileRim)" stroke-width="1.2"/>
+      <rect x="26" y="26" width="46" height="46" rx="14" fill="url(#icCyan)"/>
+      <circle cx="49" cy="49" r="11" stroke="#FFFFFF" stroke-width="2"/>
+      <path d="M49 38 A11 11 0 0 1 60 49 L49 49 Z" fill="#FFFFFF" fill-opacity="0.72"/>
+      <text x="26" y="106" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700">Adaptive Liquid Glass</text>
+      <text x="26" y="132" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">Independent blur, glass intensity, opacity</text>
+      <text x="26" y="152" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5">&amp; dim sliders, 23 themes, Simple Mode,</text>
+      <text x="26" y="172" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5">and cinema-style logo splash screens.</text>
+    </g>
+
+    <rect x="0.75" y="0.75" width="1198.5" height="498.5" rx="27.25" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+  </g>
+</svg>

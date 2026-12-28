@@ -383,6 +383,38 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                     </div>
                   </div>
 
+                  {/* Glass Intensity Quick Selector */}
+                  <div className="glass-segmented rounded-full grid grid-cols-4 gap-0.5 text-[11px] p-0.5">
+                    {(
+                      [
+                        { id: 'clear', label: isHe ? 'שקופה' : 'Clear', blur: 6 },
+                        { id: 'subtle', label: isHe ? 'עדינה' : 'Subtle', blur: 14 },
+                        { id: 'balanced', label: isHe ? 'מאוזנת' : 'Balanced', blur: 22 },
+                        { id: 'frosted', label: isHe ? 'חלבית' : 'Frosted', blur: 34 },
+                      ] as const
+                    ).map((opt) => {
+                      const active = preferences.glassIntensity === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updatePreferences({
+                              glassIntensity: opt.id,
+                              buttonBlur: opt.blur,
+                            })
+                          }
+                          aria-pressed={active}
+                          className={`rounded-full py-1.5 font-semibold cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active' : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* Signature White-Filled Liquid Glass Sliders (affect buttons/controls) */}
                   <LiquidSlider
                     compact

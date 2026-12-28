@@ -102,6 +102,24 @@ test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and l
   assert.ok(parseRgba(lightHigh.barTintBg).r < parseRgba(lightLow.barTintBg).r - 100);
 });
 
+test('computeGlassVars glassIntensity visibly changes saturation, panel translucency, and popover frost', () => {
+  const darkTheme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
+  const base = {
+    surfaceOpacity: 64,
+    cornerStyle: 'squircle' as const,
+    tileStyle: 'glass' as const,
+    accentOverride: '',
+    fontScale: 'default' as const,
+    buttonBlur: 18,
+    buttonDim: 20,
+  };
+  const clear = computeGlassVars(darkTheme, { ...base, glassIntensity: 'clear' });
+  const frosted = computeGlassVars(darkTheme, { ...base, glassIntensity: 'frosted' });
+  assert.notEqual(clear.glassSaturate, frosted.glassSaturate);
+  assert.notEqual(clear.glassSurfaceBg, frosted.glassSurfaceBg);
+  assert.notEqual(clear.glassPopoverBg, frosted.glassPopoverBg);
+});
+
 test('computeCalculatorPalette adapts text contrast for dark and light casings', () => {
   const dark = computeCalculatorPalette('#1E222A');
   assert.equal(dark.isLight, false);

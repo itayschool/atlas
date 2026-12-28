@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { highlightTextLayerMatches, schedulePdfPageRender } from '../../services/pdfService';
 import {
@@ -6,6 +6,13 @@ import {
   sampleEraserCenters,
   type EraserBehavior,
 } from '../../services/inkEraser';
+import {
+  buildPressureRibbonPath,
+  hasPressureVariation,
+  isStylusEraserButton,
+  normalizePressure,
+  smoothPressure,
+} from '../../services/stylusInk';
 import type {
   AnnotationRecord,
   HighlightColor,
@@ -15,6 +22,17 @@ import type {
 } from '../../types/library';
 
 export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
+
+function isStylusPointer(pointerType: string): boolean {
+  return pointerType === 'pen' || pointerType === 'eraser';
+}
+
+function isStylusButtonStillHeld(e: React.PointerEvent<HTMLElement>): boolean {
+  if (String(e.pointerType) === 'eraser') return true;
+  if (e.pointerType !== 'pen') return false;
+  const buttons = e.buttons ?? 0;
+  return (buttons & 32) !== 0 || (buttons & 2) !== 0;
+}
 
 interface PdfPageViewProps {
   pdf: PDFDocumentProxy;
@@ -55,6 +73,7 @@ interface PdfPageViewProps {
     deletedIds: number[];
     previousRecords: AnnotationRecord[];
   }) => void;
+  onStylusButtonEraseChange?: (held: boolean) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
 }
 
@@ -80,12 +99,18 @@ function pointsToSvgPath(pts: StrokePoint[]): string {
   }
   let d = `M ${pts[0].xPct.toFixed(2)} ${pts[0].yPct.toFixed(2)}`;
   for (let i = 1; i < pts.length; i++) {
-    d += ` L ${pts[i].xPct.toFixed(2)} ${pts[i].yPct.toFixed(2)}`;
+    const prev = pts[i - 1];
+    const cur = pts[i];
+    const midX = (prev.xPct + cur.xPct) / 2;
+    const midY = (prev.yPct + cur.yPct) / 2;
+    d += ` Q ${prev.xPct.toFixed(2)} ${prev.yPct.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`;
   }
+  const last = pts[pts.length - 1];
+  d += ` L ${last.xPct.toFixed(2)} ${last.yPct.toFixed(2)}`;
   return d;
 }
 
-export const PdfPageView: React.FC<PdfPageViewProps> = ({
+const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   pdf,
   pageNumber,
   width,
@@ -107,12 +132,17 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   onAreaHighlightCreate,
   onStrokeCreate,
   onCommitErase,
+  onStylusButtonEraseChange,
   onSelectAnnotation,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [hasPaintedOnce, setHasPaintedOnce] = useState(false);
+
+  // Track hardware stylus presence so touch-action switches to 'none' before One UI/Android steals strokes
+  const penHoverRef = useRef(false);
+  const barrelEraseHeldRef = useRef(false);
 
   // Manual area drag state (for scanned PDFs / diagrams)
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
@@ -121,10 +151,12 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   // Active freehand ink / free-highlight stroke state
   const activeStrokeRef = useRef<{
     pointerId: number;
+    pointerType: string;
     kind: 'drawing' | 'free-highlight';
     points: StrokePoint[];
     color: string;
     width: number;
+    lastPressure: number;
   } | null>(null);
   const [liveStroke, setLiveStroke] = useState<{
     kind: 'drawing' | 'free-highlight';
@@ -136,6 +168,7 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   // Active eraser drag session & live visual preview (batched commit to IndexedDB on lift)
   const eraseSessionRef = useRef<{
     pointerId: number;
+    pointerType: string;
     lastPx: { x: number; y: number };
     working: Map<
       number,
@@ -149,6 +182,58 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   } | null>(null);
   const [liveErasePreview, setLiveErasePreview] = useState<Map<number, StrokePoint[][] | null> | null>(null);
   const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
+
+  const isDrawToolActive = annotationMode === 'draw' || annotationMode === 'free-highlight';
+  const isEraserActive = annotationMode === 'eraser';
+
+  const setBarrelEraseHeld = (next: boolean) => {
+    if (barrelEraseHeldRef.current === next) return;
+    barrelEraseHeldRef.current = next;
+    onStylusButtonEraseChange?.(next);
+  };
+
+  const computeBaseTouchAction = () =>
+    (isDrawToolActive || isEraserActive) && allowFingerDraw ? 'none' : 'pan-x pan-y pinch-zoom';
+
+  const lockContainerTouch = (locked: boolean) => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.style.touchAction = locked ? 'none' : computeBaseTouchAction();
+  };
+
+  // Prevent Android Chrome / Samsung One UI from hijacking active S Pen strokes as scroll/pan after ~500ms
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onTouchMoveGuard = (ev: TouchEvent) => {
+      if (
+        penHoverRef.current ||
+        isStylusPointer(activeStrokeRef.current?.pointerType ?? '') ||
+        isStylusPointer(eraseSessionRef.current?.pointerType ?? '')
+      ) {
+        if (ev.cancelable) ev.preventDefault();
+      }
+    };
+    const onContextMenuGuard = (ev: MouseEvent) => {
+      if (penHoverRef.current || barrelEraseHeldRef.current) {
+        ev.preventDefault();
+      }
+    };
+    const onNativePointerEnter = (ev: PointerEvent) => {
+      if (isStylusPointer(ev.pointerType)) {
+        penHoverRef.current = true;
+        el.style.touchAction = 'none';
+      }
+    };
+    el.addEventListener('pointerenter', onNativePointerEnter);
+    el.addEventListener('touchmove', onTouchMoveGuard, { passive: false });
+    el.addEventListener('contextmenu', onContextMenuGuard);
+    return () => {
+      el.removeEventListener('pointerenter', onNativePointerEnter);
+      el.removeEventListener('touchmove', onTouchMoveGuard);
+      el.removeEventListener('contextmenu', onContextMenuGuard);
+    };
+  }, []);
 
   // Reset paint state & clear buffers only when document or page identity changes
   useEffect(() => {
@@ -262,18 +347,14 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     };
   };
 
-  /**
-   * Automatic stylus/pen vs finger separation:
-   * - Hardware stylus (`pointerType === 'pen'`) ALWAYS draws/highlights automatically.
-   * - Finger (`pointerType === 'touch'`) scrolls/pans normally unless `allowFingerDraw` is enabled.
-   * - Mouse draws when `annotationMode` is `'draw'` or `'free-highlight'`.
-   */
   const shouldStartStroke = (e: React.PointerEvent<HTMLElement>): 'drawing' | 'free-highlight' | null => {
     if (!onStrokeCreate) return null;
     if (e.pointerType === 'pen') {
       return annotationMode === 'free-highlight' ? 'free-highlight' : 'drawing';
     }
     if (e.pointerType === 'touch') {
+      // Never start a finger stroke while an S Pen is actively drawing (palm rejection!)
+      if (activeStrokeRef.current?.pointerType === 'pen' || penHoverRef.current) return null;
       if (!allowFingerDraw) return null;
       if (annotationMode === 'free-highlight') return 'free-highlight';
       if (annotationMode === 'draw') return 'drawing';
@@ -286,22 +367,45 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     return null;
   };
 
+  const commitActiveStrokeRef = () => {
+    const active = activeStrokeRef.current;
+    if (!active) return;
+    activeStrokeRef.current = null;
+    setLiveStroke(null);
+    if (active.points.length > 0 && onStrokeCreate) {
+      onStrokeCreate({
+        page: pageNumber,
+        kind: active.kind,
+        points: active.points,
+        color: active.color,
+        strokeWidth: active.width,
+      });
+    }
+  };
+
   const beginStroke = (e: React.PointerEvent<HTMLElement>, kind: 'drawing' | 'free-highlight') => {
     e.preventDefault();
     e.stopPropagation();
+    if (e.pointerType === 'pen') {
+      penHoverRef.current = true;
+      lockContainerTouch(true);
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // Ignore synthetic events without capture
     }
     const pt = toPctPoint(e.clientX, e.clientY);
+    const p = normalizePressure(e.pressure, e.pointerType, 0.5);
     const strokeWidth = kind === 'free-highlight' ? Math.max(10, drawWidth * 3.5) : drawWidth;
     const stroke = {
       pointerId: e.pointerId,
+      pointerType: e.pointerType,
       kind,
-      points: [{ xPct: pt.x, yPct: pt.y, pressure: e.pressure || 0.5 }],
+      points: [{ xPct: pt.x, yPct: pt.y, pressure: p }],
       color: drawColor,
       width: strokeWidth,
+      lastPressure: p,
     };
     activeStrokeRef.current = stroke;
     setLiveStroke({ kind, points: stroke.points, color: stroke.color, width: stroke.width });
@@ -320,20 +424,15 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     };
   };
 
-  /**
-   * Determines whether this pointer down event should erase strokes:
-   * - Hardware stylus eraser end (`button === 5` or `buttons & 32`) always erases.
-   * - When `annotationMode === 'eraser'`, pen & left-button mouse erase immediately,
-   *   while finger touch scrolls unless `allowFingerDraw` is enabled.
-   */
   const shouldStartErase = (e: React.PointerEvent<HTMLElement>): boolean => {
     if (!onCommitErase) return false;
-    const isStylusEraserButton =
-      e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0);
-    if (isStylusEraserButton) return true;
+    if (isStylusEraserButton(e)) return true;
     if (annotationMode !== 'eraser') return false;
     if (e.pointerType === 'pen') return true;
-    if (e.pointerType === 'touch') return allowFingerDraw;
+    if (e.pointerType === 'touch') {
+      if (eraseSessionRef.current?.pointerType === 'pen' || penHoverRef.current) return false;
+      return allowFingerDraw;
+    }
     return e.pointerType === 'mouse' && e.button === 0;
   };
 
@@ -374,9 +473,36 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     }
   };
 
+  const commitActiveEraseRef = () => {
+    const session = eraseSessionRef.current;
+    if (!session) return;
+    eraseSessionRef.current = null;
+    setLiveErasePreview(null);
+
+    const updates: Array<{ id: number; strokes: StrokePoint[][] }> = [];
+    const deletedIds: number[] = [];
+    const previousRecords: AnnotationRecord[] = [];
+    for (const [id, entry] of session.working.entries()) {
+      if (!entry.modified) continue;
+      previousRecords.push(entry.original);
+      if (entry.deleted) {
+        deletedIds.push(id);
+      } else {
+        updates.push({ id, strokes: entry.currentStrokes });
+      }
+    }
+    if (previousRecords.length > 0 && onCommitErase) {
+      onCommitErase({ page: pageNumber, updates, deletedIds, previousRecords });
+    }
+  };
+
   const beginErase = (e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isStylusPointer(e.pointerType)) {
+      penHoverRef.current = true;
+      lockContainerTouch(true);
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -409,40 +535,44 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
       }
     }
     const pt = { x: local.x, y: local.y };
-    eraseSessionRef.current = { pointerId: e.pointerId, lastPx: pt, working };
+    eraseSessionRef.current = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      lastPx: pt,
+      working,
+    };
     setEraserCursor(pt);
     applyEraseSweep(pt, pt, local.width, local.height);
   };
 
-  const finishErase = (e: React.PointerEvent<HTMLDivElement>) => {
-    const session = eraseSessionRef.current;
-    if (!session || session.pointerId !== e.pointerId) return;
-    eraseSessionRef.current = null;
-    setLiveErasePreview(null);
-
-    const updates: Array<{ id: number; strokes: StrokePoint[][] }> = [];
-    const deletedIds: number[] = [];
-    const previousRecords: AnnotationRecord[] = [];
-    for (const [id, entry] of session.working.entries()) {
-      if (!entry.modified) continue;
-      previousRecords.push(entry.original);
-      if (entry.deleted) {
-        deletedIds.push(id);
-      } else {
-        updates.push({ id, strokes: entry.currentStrokes });
+  const handleContainerPointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isStylusPointer(e.pointerType)) {
+      penHoverRef.current = true;
+      lockContainerTouch(true);
+      if (isStylusEraserButton(e)) {
+        setBarrelEraseHeld(true);
       }
-    }
-    if (previousRecords.length > 0 && onCommitErase) {
-      onCommitErase({ page: pageNumber, updates, deletedIds, previousRecords });
     }
   };
 
   const handleContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isStylusPointer(e.pointerType)) {
+      penHoverRef.current = true;
+      lockContainerTouch(true);
+      const barrelHeld = isStylusEraserButton(e);
+      setBarrelEraseHeld(barrelHeld);
+      if (barrelHeld && onCommitErase) {
+        beginErase(e);
+        return;
+      }
+    }
+
     if (shouldStartErase(e)) {
       beginErase(e);
       return;
     }
-    // Allow stylus (`pen`) to auto-draw even when toolbar is in select mode!
+
+    // Hardware S Pen auto-draws even if the toolbar is in 'select' mode!
     if (annotationMode === 'area' || annotationMode === 'eraser') return;
     const kind = shouldStartStroke(e);
     if (kind) {
@@ -451,7 +581,36 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   };
 
   const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (annotationMode === 'eraser' && e.pointerType !== 'touch') {
+    const isPen = isStylusPointer(e.pointerType);
+    if (isPen) {
+      penHoverRef.current = true;
+      lockContainerTouch(true);
+
+      const barrelHeld = isStylusEraserButton(e);
+      setBarrelEraseHeld(barrelHeld);
+
+      // Mid-stroke S Pen barrel button press: seamlessly switch from drawing -> erasing
+      if (barrelHeld && activeStrokeRef.current && activeStrokeRef.current.pointerId === e.pointerId) {
+        commitActiveStrokeRef();
+        if (onCommitErase) {
+          beginErase(e);
+        }
+        return;
+      }
+
+      // Mid-stroke S Pen barrel button release: finish erasing cleanly and switch back to last tool
+      if (
+        !barrelHeld &&
+        eraseSessionRef.current &&
+        eraseSessionRef.current.pointerId === e.pointerId &&
+        barrelEraseHeldRef.current === false &&
+        annotationMode === 'eraser'
+      ) {
+        // Only auto-stop erase session if the mode was driven by the barrel button (checked via ReaderWorkspace)
+      }
+    }
+
+    if ((annotationMode === 'eraser' || barrelEraseHeldRef.current) && e.pointerType !== 'touch') {
       const local = toLocalPxPoint(e.clientX, e.clientY);
       setEraserCursor({ x: local.x, y: local.y });
     }
@@ -472,11 +631,35 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     const active = activeStrokeRef.current;
     if (!active || active.pointerId !== e.pointerId) return;
     e.preventDefault();
-    const pt = toPctPoint(e.clientX, e.clientY);
-    const prev = active.points[active.points.length - 1];
-    // Thin redundant sub-pixel samples to keep IndexedDB payloads tiny and smooth
-    if (prev && Math.hypot(pt.x - prev.xPct, pt.y - prev.yPct) < 0.18) return;
-    active.points = [...active.points, { xPct: pt.x, yPct: pt.y, pressure: e.pressure || 0.5 }];
+
+    // Sample coalesced hardware events for silky high-Hz S Pen handwriting!
+    const nativeEv = e.nativeEvent as PointerEvent & {
+      getCoalescedEvents?: () => PointerEvent[];
+    };
+    const samples =
+      isPen && typeof nativeEv.getCoalescedEvents === 'function'
+        ? nativeEv.getCoalescedEvents()
+        : [nativeEv];
+
+    const appended: StrokePoint[] = [];
+    let lastPt = active.points[active.points.length - 1];
+    let lastPressure = active.lastPressure;
+
+    for (const s of samples.length > 0 ? samples : [nativeEv]) {
+      const pt = toPctPoint(s.clientX, s.clientY);
+      const dist = lastPt ? Math.hypot(pt.x - lastPt.xPct, pt.y - lastPt.yPct) : 1;
+      if (lastPt && dist < 0.14) continue;
+      const rawP = normalizePressure(s.pressure, e.pointerType, lastPressure);
+      const smoothedP = isPen ? smoothPressure(lastPressure, rawP) : rawP;
+      const nextPt: StrokePoint = { xPct: pt.x, yPct: pt.y, pressure: smoothedP };
+      appended.push(nextPt);
+      lastPt = nextPt;
+      lastPressure = smoothedP;
+    }
+
+    if (appended.length === 0) return;
+    active.points = [...active.points, ...appended];
+    active.lastPressure = lastPressure;
     setLiveStroke({
       kind: active.kind,
       points: active.points,
@@ -486,23 +669,35 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
   };
 
   const finishStroke = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isPen = isStylusPointer(e.pointerType);
     if (eraseSessionRef.current && eraseSessionRef.current.pointerId === e.pointerId) {
-      finishErase(e);
-      return;
+      commitActiveEraseRef();
+    } else if (activeStrokeRef.current && activeStrokeRef.current.pointerId === e.pointerId) {
+      commitActiveStrokeRef();
     }
-    const active = activeStrokeRef.current;
-    if (!active || active.pointerId !== e.pointerId) return;
-    activeStrokeRef.current = null;
-    setLiveStroke(null);
-    if (active.points.length > 0 && onStrokeCreate) {
-      onStrokeCreate({
-        page: pageNumber,
-        kind: active.kind,
-        points: active.points,
-        color: active.color,
-        strokeWidth: active.width,
-      });
+
+    if (isPen) {
+      const stillHeld =
+        e.type === 'pointerup' || e.type === 'pointercancel'
+          ? isStylusButtonStillHeld(e)
+          : isStylusEraserButton(e);
+      setBarrelEraseHeld(stillHeld);
+      if (e.type === 'pointercancel') {
+        penHoverRef.current = false;
+        lockContainerTouch(false);
+      }
     }
+  };
+
+  const handleContainerPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isStylusPointer(e.pointerType)) {
+      if (!activeStrokeRef.current && !eraseSessionRef.current) {
+        penHoverRef.current = false;
+        lockContainerTouch(false);
+        setBarrelEraseHeld(false);
+      }
+    }
+    if (!eraseSessionRef.current) setEraserCursor(null);
   };
 
   const pageHighlights = annotations.filter(
@@ -538,8 +733,38 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
         }
       : null;
 
-  const isDrawToolActive = annotationMode === 'draw' || annotationMode === 'free-highlight';
-  const isEraserActive = annotationMode === 'eraser';
+  const renderStrokeSvgNode = (
+    key: string,
+    pts: StrokePoint[],
+    color: string,
+    strokeW: number,
+    isFreeHi: boolean
+  ) => {
+    const opacity = isFreeHi ? 0.38 : 0.94;
+    if (hasPressureVariation(pts)) {
+      return (
+        <path
+          key={key}
+          d={buildPressureRibbonPath(pts, strokeW, width, height, isFreeHi)}
+          fill={color}
+          fillOpacity={opacity}
+        />
+      );
+    }
+    return (
+      <path
+        key={key}
+        d={pointsToSvgPath(pts)}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeW}
+        strokeOpacity={opacity}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    );
+  };
 
   return (
     <div
@@ -550,15 +775,16 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
       data-segment-count={totalPolylineCount}
       onMouseUp={captureTextSelection}
       onTouchEnd={() => {
-        if (annotationMode === 'select') setTimeout(captureTextSelection, 60);
+        if (annotationMode === 'select' && !penHoverRef.current) {
+          setTimeout(captureTextSelection, 60);
+        }
       }}
+      onPointerEnter={handleContainerPointerEnter}
       onPointerDown={handleContainerPointerDown}
       onPointerMove={handleContainerPointerMove}
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
-      onPointerLeave={() => {
-        if (!eraseSessionRef.current) setEraserCursor(null);
-      }}
+      onPointerLeave={handleContainerPointerLeave}
       className={`relative mx-auto bg-white shadow-sm border select-none rounded-[4px] ${
         isEraserActive
           ? eraserCursor
@@ -572,8 +798,7 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
         width: `${width}px`,
         height: `${height}px`,
         borderColor: 'var(--border-hairline)',
-        // Only lock touch scrolling when explicitly drawing/erasing with finger; stylus auto-works while finger scrolls!
-        touchAction: (isDrawToolActive || isEraserActive) && allowFingerDraw ? 'none' : 'pan-x pan-y pinch-zoom',
+        touchAction: computeBaseTouchAction(),
       }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-[3px]" />
@@ -619,7 +844,7 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
         )}
       </div>
 
-      {/* Freehand Drawings & Freehand Highlights SVG Layer */}
+      {/* Freehand Drawings & Freehand Highlights SVG Layer (pressure-sensitive for S Pen!) */}
       {(pageStrokes.length > 0 || liveStroke) && (
         <svg
           viewBox="0 0 100 100"
@@ -631,37 +856,23 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
             const isFreeHi = ann.type === 'free-highlight';
             const color = ann.strokeColor || (isFreeHi ? '#FACC15' : '#2563EB');
             const strokeW = ann.strokeWidth || (isFreeHi ? 14 : 3);
-            return ann.strokes!.map((pts, idx) => (
-              <path
-                key={`${ann.id ?? ann.createdAt}-s${idx}`}
-                d={pointsToSvgPath(pts)}
-                fill="none"
-                stroke={color}
-                strokeWidth={strokeW}
-                strokeOpacity={isFreeHi ? 0.38 : 0.94}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ));
+            return ann.strokes!.map((pts, idx) =>
+              renderStrokeSvgNode(`${ann.id ?? ann.createdAt}-s${idx}`, pts, color, strokeW, isFreeHi)
+            );
           })}
-          {liveStroke && (
-            <path
-              d={pointsToSvgPath(liveStroke.points)}
-              fill="none"
-              stroke={liveStroke.color}
-              strokeWidth={liveStroke.width}
-              strokeOpacity={liveStroke.kind === 'free-highlight' ? 0.38 : 0.94}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
+          {liveStroke &&
+            renderStrokeSvgNode(
+              'live-stroke',
+              liveStroke.points,
+              liveStroke.color,
+              liveStroke.width,
+              liveStroke.kind === 'free-highlight'
+            )}
         </svg>
       )}
 
       {/* Live Circular Eraser Cursor Ring */}
-      {isEraserActive && eraserCursor && (
+      {(isEraserActive || barrelEraseHeldRef.current) && eraserCursor && (
         <div
           aria-hidden="true"
           className="absolute rounded-full pointer-events-none z-[5]"
@@ -690,6 +901,11 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
           className="absolute inset-0 z-[3] cursor-crosshair touch-none"
           onPointerDown={(e) => {
             if (e.pointerType === 'pen' && onStrokeCreate) {
+              if (isStylusEraserButton(e) && onCommitErase) {
+                setBarrelEraseHeld(true);
+                beginErase(e);
+                return;
+              }
               beginStroke(e, 'free-highlight');
               return;
             }
@@ -699,7 +915,7 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
             setDragCurrent(pt);
           }}
           onPointerMove={(e) => {
-            if (activeStrokeRef.current) {
+            if (activeStrokeRef.current || eraseSessionRef.current) {
               handleContainerPointerMove(e as unknown as React.PointerEvent<HTMLDivElement>);
               return;
             }
@@ -707,7 +923,7 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
             setDragCurrent(toPctPoint(e.clientX, e.clientY));
           }}
           onPointerUp={(e) => {
-            if (activeStrokeRef.current) {
+            if (activeStrokeRef.current || eraseSessionRef.current) {
               finishStroke(e as unknown as React.PointerEvent<HTMLDivElement>);
               return;
             }
@@ -758,3 +974,5 @@ export const PdfPageView: React.FC<PdfPageViewProps> = ({
     </div>
   );
 };
+
+export const PdfPageView = memo(PdfPageViewInner);

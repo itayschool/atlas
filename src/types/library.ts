@@ -292,6 +292,11 @@ export type FontScale = 'compact' | 'default' | 'comfortable';
 export type WallpaperResolution = '720p' | '1080p' | '1440p' | '4k';
 
 export type SplashStyleId =
+  | 'columbia-shine'
+  | 'prism-sweep'
+  | 'logo-spotlight'
+  | 'emblem-snap'
+  | 'horizon-flare'
   | 'glass-fold'
   | 'aurora-rise'
   | 'orbit-ring'

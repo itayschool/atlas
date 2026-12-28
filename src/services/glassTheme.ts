@@ -9,17 +9,24 @@ import type {
 } from '../types/library';
 
 export const GLASS_BLUR_PX: Record<GlassIntensity, number> = {
-  clear: 10,
-  subtle: 16,
+  clear: 6,
+  subtle: 14,
   balanced: 22,
-  frosted: 32,
+  frosted: 34,
 };
 
 export const GLASS_SATURATE_PCT: Record<GlassIntensity, number> = {
-  clear: 125,
-  subtle: 150,
-  balanced: 185,
-  frosted: 215,
+  clear: 120,
+  subtle: 155,
+  balanced: 195,
+  frosted: 240,
+};
+
+const GLASS_FROST_ALPHA_DELTA: Record<GlassIntensity, number> = {
+  clear: -0.22,
+  subtle: -0.09,
+  balanced: 0,
+  frosted: 0.16,
 };
 
 export const CORNER_RADII: Record<
@@ -377,6 +384,7 @@ export interface ComputedGlassVars {
   btnDimBg: string;
   btnDimStrength: string;
   glassSurfaceBg: string;
+  glassPopoverBg: string;
   barTintBg: string;
   barBlur: string;
   surfaceAlpha: string;
@@ -427,18 +435,21 @@ export function computeGlassVars(
   const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 24 : 18);
   const dimRatio = Math.max(0, Math.min(1, dim / 85));
   const opacityAlpha = Math.max(0.18, Math.min(0.98, opacity / 100));
+  const frostDelta = GLASS_FROST_ALPHA_DELTA[prefs.glassIntensity] ?? 0;
+  const effectivePanelAlpha = Math.max(0.14, Math.min(0.98, opacityAlpha + frostDelta));
+  const popoverAlpha = Math.max(0.38, Math.min(0.97, 0.72 + frostDelta * 0.85));
   const tintOn = Boolean(prefs.tintGlassWithTheme);
 
   // True darkening scrim: dark mode deepens obsidian opacity; light mode smoothly darkens white glass toward smoky slate
   let baseGlassBg: string;
   if (t.isDark) {
-    const darkAlpha = Math.max(0.12, Math.min(0.96, opacityAlpha * 0.28 + dimRatio * 0.78));
+    const darkAlpha = Math.max(0.10, Math.min(0.96, effectivePanelAlpha * 0.34 + dimRatio * 0.74));
     baseGlassBg = `rgba(4, 7, 16, ${darkAlpha.toFixed(2)})`;
   } else {
     const r = Math.round(255 - dimRatio * 222);
     const g = Math.round(255 - dimRatio * 214);
     const b = Math.round(255 - dimRatio * 195);
-    const lightAlpha = Math.max(0.28, Math.min(0.92, opacityAlpha * 0.62 + dimRatio * 0.34));
+    const lightAlpha = Math.max(0.18, Math.min(0.92, effectivePanelAlpha * 0.62 + dimRatio * 0.34));
     baseGlassBg = `rgba(${r}, ${g}, ${b}, ${lightAlpha.toFixed(2)})`;
   }
 
@@ -447,22 +458,29 @@ export function computeGlassVars(
     : baseGlassBg;
 
   const panelSurfaceBase = t.isDark
-    ? `rgba(12, 18, 32, ${opacityAlpha.toFixed(2)})`
-    : `rgba(255, 255, 255, ${opacityAlpha.toFixed(2)})`;
+    ? `rgba(12, 18, 32, ${effectivePanelAlpha.toFixed(2)})`
+    : `rgba(255, 255, 255, ${effectivePanelAlpha.toFixed(2)})`;
   const glassSurfaceBg = tintOn
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '11%' : '6%'}, ${panelSurfaceBase})`
     : panelSurfaceBase;
 
+  const glassPopoverBase = t.isDark
+    ? `rgba(10, 15, 28, ${popoverAlpha.toFixed(2)})`
+    : `rgba(250, 252, 255, ${popoverAlpha.toFixed(2)})`;
+  const glassPopoverBg = tintOn
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '10%' : '5%'}, ${glassPopoverBase})`
+    : glassPopoverBase;
+
   // Taskbars and toolbars always keep a minimum readable tint & respond clearly to buttonDim and buttonBlur
   let barBaseBg: string;
   if (t.isDark) {
-    const barAlpha = Math.max(0.38, Math.min(0.95, opacityAlpha * 0.45 + dimRatio * 0.56));
+    const barAlpha = Math.max(0.22, Math.min(0.95, effectivePanelAlpha * 0.48 + dimRatio * 0.52));
     barBaseBg = `rgba(5, 8, 18, ${barAlpha.toFixed(2)})`;
   } else {
     const br = Math.round(248 - dimRatio * 204);
     const bg = Math.round(251 - dimRatio * 198);
     const bb = Math.round(255 - dimRatio * 182);
-    const barAlpha = Math.max(0.54, Math.min(0.94, opacityAlpha * 0.68 + dimRatio * 0.28));
+    const barAlpha = Math.max(0.32, Math.min(0.94, effectivePanelAlpha * 0.70 + dimRatio * 0.28));
     barBaseBg = `rgba(${br}, ${bg}, ${bb}, ${barAlpha.toFixed(2)})`;
   }
   const barTintBg = tintOn
@@ -475,12 +493,18 @@ export function computeGlassVars(
   const borderAlpha = t.isDark
     ? prefs.tileStyle === 'outlined'
       ? '26%'
-      : '16%'
+      : prefs.glassIntensity === 'clear'
+        ? '26%'
+        : '16%'
     : prefs.tileStyle === 'outlined'
     ? '18%'
     : '58%';
 
-  const specularAlpha = t.isDark ? '22%' : '82%';
+  const specularAlpha = t.isDark
+    ? prefs.glassIntensity === 'clear'
+      ? '34%'
+      : '22%'
+    : '82%';
 
   return {
     accentPrimary,
@@ -492,6 +516,7 @@ export function computeGlassVars(
     btnDimBg,
     btnDimStrength: `${Math.round(dim)}%`,
     glassSurfaceBg,
+    glassPopoverBg,
     barTintBg,
     barBlur,
     surfaceAlpha: `${Math.round(opacity)}%`,

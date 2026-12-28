@@ -31,6 +31,7 @@ import {
   SunMoon,
   Trash2,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -214,8 +215,29 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   // Annotations, Area Highlight & Freehand Drawing / Stylus modes
   const [annotations, setAnnotations] = useState<AnnotationRecord[]>([]);
   const [annotationMode, setAnnotationMode] = useState<PdfAnnotationMode>('select');
+  const [stylusButtonEraseActive, setStylusButtonEraseActive] = useState(false);
+  const lastToolBeforeStylusEraseRef = useRef<PdfAnnotationMode>('draw');
+  const stylusTempEraseRef = useRef(false);
   const [activeAreaColor, setActiveAreaColor] = useState<HighlightColor>('amber');
   const [drawColor, setDrawColor] = useState('#2563EB');
+
+  const handleStylusButtonEraseChange = useCallback((held: boolean) => {
+    setStylusButtonEraseActive(held);
+    if (held) {
+      if (!stylusTempEraseRef.current) {
+        stylusTempEraseRef.current = true;
+        setAnnotationMode((current) => {
+          if (current !== 'eraser') {
+            lastToolBeforeStylusEraseRef.current = current;
+          }
+          return 'eraser';
+        });
+      }
+    } else if (stylusTempEraseRef.current) {
+      stylusTempEraseRef.current = false;
+      setAnnotationMode(lastToolBeforeStylusEraseRef.current || 'draw');
+    }
+  }, []);
   const [freeHighlightColor, setFreeHighlightColor] = useState('#FACC15');
   const [drawWidth, setDrawWidth] = useState(3);
   const [freeHighlightWidth, setFreeHighlightWidth] = useState(14);
@@ -1230,7 +1252,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       btn.id === 'rdr_inspector' ||
       btn.id === 'rdr_calculator' ||
       btn.id === 'rdr_download_page' ||
-      btn.id === 'rdr_fullscreen'
+      btn.id === 'rdr_fullscreen' ||
+      btn.id === 'rdr_bookmark' ||
+      btn.id === 'rdr_area_highlight' ||
+      btn.id === 'rdr_tiktek'
         ? 'hidden sm:inline-flex'
         : btn.id === 'rdr_references'
         ? 'hidden md:inline-flex'
@@ -1304,15 +1329,15 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       {/* Frosted Liquid Glass Reader Top Toolbar — Balanced 3-Cluster Layout */}
       {!focusMode && (
       <header
-        className="relative z-40 glass-bar lg-bar-tint min-h-[58px] shrink-0 border-x-0 border-t-0 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
+        className="relative z-40 glass-bar lg-bar-tint min-h-[54px] sm:min-h-[58px] shrink-0 border-x-0 border-t-0 px-2.5 sm:px-5 py-1.5 sm:py-2 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
       >
         {/* START CLUSTER: Navigation, Contents, Search & Title */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-start">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-start overflow-hidden">
           <button
             type="button"
             onClick={handleBackToLibrary}
             aria-label={copy.backToLibrary}
-            className="glass-tile rounded-full inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold min-h-[38px] min-w-[38px] cursor-pointer shrink-0 whitespace-nowrap"
+            className="glass-tile rounded-full inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] cursor-pointer shrink-0 whitespace-nowrap"
           >
             {preferences.language === 'he' ? (
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1326,7 +1351,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             .filter((b) => b.id === 'rdr_toc' || b.id === 'rdr_search')
             .map(renderBuiltinToolbarButton)}
 
-          <h1 className="text-xs sm:text-sm font-semibold truncate min-w-0 max-w-[140px] sm:max-w-[200px] xl:max-w-[260px] ps-1">
+          <h1 className="text-[13px] sm:text-sm font-semibold truncate min-w-0 flex-1 ps-0.5 sm:ps-1">
             {bookMeta ? bookMeta.displayName || bookMeta.title : '...'}
           </h1>
         </div>
@@ -1534,7 +1559,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         </div>
 
         {/* END CLUSTER: Bookmark, Tools, Calc, Tiktek, References & Overflow */}
-        <div className="flex items-center justify-end gap-1 sm:gap-1.5 flex-1 min-w-0 shrink-0">
+        <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
           {isPdf && pdf && (
             <form
               dir="ltr"
@@ -1542,7 +1567,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 e.preventDefault();
                 jumpToPage(Number(pageInput) || currentPage);
               }}
-              className="flex md:hidden items-center gap-1 text-xs font-mono-num shrink-0"
+              className="flex md:hidden items-center gap-1 text-[11px] font-mono-num shrink-0 bg-[var(--fill-tertiary)] border border-[var(--separator)] rounded-full px-1.5 py-0.5"
             >
               <input
                 type="text"
@@ -1551,9 +1576,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 onChange={(e) => setPageInput(e.target.value)}
                 onBlur={() => jumpToPage(Number(pageInput) || currentPage)}
                 aria-label="Page number"
-                className="glass-input w-11 text-center py-1 text-xs font-semibold min-h-[34px]"
+                className="w-8 bg-transparent text-center py-0.5 text-[11px] font-bold focus:outline-none"
               />
-              <span style={{ color: 'var(--text-muted)' }}>/ {totalPages}</span>
+              <span className="pe-1 opacity-70" style={{ color: 'var(--text-muted)' }}>
+                /{totalPages}
+              </span>
             </form>
           )}
 
@@ -1566,7 +1593,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             )
             .map(renderBuiltinToolbarButton)}
 
-          <StudyTimerPopover />
+          <div className="hidden sm:inline-flex">
+            <StudyTimerPopover />
+          </div>
 
           {customToolbarButtons.map((btn) => (
             <div key={btn.id} className="hidden sm:inline-flex">
@@ -2037,19 +2066,30 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       )}
 
       {/* Manual Area Highlight & Freehand Drawing / Highlighter Controls Bar */}
+      {/* Subtle S Pen Side-Button Active Indicator */}
+      {stylusButtonEraseActive && (
+        <div className="fixed bottom-18 sm:bottom-5 start-1/2 -translate-x-1/2 z-50 pointer-events-none daf-anim-pop">
+          <div className="lg-popover rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs font-semibold shadow-lg">
+            <Eraser className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>{isHe ? 'מחק S Pen פעיל (שחרר לחזרה לעט)' : 'S Pen Eraser active (release to return)'}</span>
+          </div>
+        </div>
+      )}
+
       {isPdf && annotationMode !== 'select' && (
         <div
-          className="glass-bar shrink-0 border-x-0 border-t-0 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs daf-anim-fade"
+          className="glass-bar shrink-0 border-x-0 border-t-0 px-2.5 sm:px-5 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 text-xs daf-anim-fade"
         >
-          {/* Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Mode Switcher — fits cleanly on 390px mobile without clipped edges */}
+          <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar flex-nowrap shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
             {(
               [
                 { id: 'select' as const, icon: MousePointer2, label: preferences.language === 'he' ? 'בחירה' : 'Select' },
                 { id: 'area' as const, icon: Scan, label: preferences.language === 'he' ? 'אזור' : 'Area' },
-                { id: 'draw' as const, icon: PenTool, label: preferences.language === 'he' ? 'עט חופשי' : 'Pen' },
-                { id: 'free-highlight' as const, icon: Highlighter, label: preferences.language === 'he' ? 'מרקר חופשי' : 'Highlight' },
-                { id: 'eraser' as const, icon: Eraser, label: preferences.language === 'he' ? 'מחק' : 'Eraser' },
+                { id: 'draw' as const, icon: PenTool, label: preferences.language === 'he' ? 'עט' : 'Pen' },
+                { id: 'free-highlight' as const, icon: Highlighter, label: preferences.language === 'he' ? 'מרקר' : 'Mark' },
+                { id: 'eraser' as const, icon: Eraser, label: preferences.language === 'he' ? 'מחק' : 'Erase' },
               ]
             ).map((m) => {
               const Icon = m.icon;
@@ -2060,15 +2100,24 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   type="button"
                   onClick={() => setAnnotationMode(m.id)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold cursor-pointer transition-all ${
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                     active ? 'glass-tile-active' : 'glass-tile'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{m.label}</span>
                 </button>
               );
             })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAnnotationMode('select')}
+              aria-label={copy.close}
+              className="sm:hidden glass-tile rounded-full w-7.5 h-7.5 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           {/* Active Tool Controls */}
@@ -2159,7 +2208,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 }`}
               >
                 <Hand className="w-3.5 h-3.5" />
-                <span>
+                <span className="hidden sm:inline">
                   {allowFingerDraw
                     ? isHe
                       ? 'מחיקה באצבע: פעיל'
@@ -2167,6 +2216,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                     : isHe
                       ? 'עט בלבד (אצבע גוללת)'
                       : 'Pen only (finger scrolls)'}
+                </span>
+                <span className="sm:hidden">
+                  {allowFingerDraw ? (isHe ? 'אצבע' : 'Touch') : isHe ? 'עט' : 'Pen'}
                 </span>
               </button>
 
@@ -2298,7 +2350,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 }`}
               >
                 <Hand className="w-3.5 h-3.5" />
-                <span>
+                <span className="hidden sm:inline">
                   {allowFingerDraw
                     ? preferences.language === 'he'
                       ? 'ציור באצבע: פעיל'
@@ -2306,6 +2358,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                     : preferences.language === 'he'
                       ? 'עט בלבד (אצבע גוללת)'
                       : 'Pen only (finger scrolls)'}
+                </span>
+                <span className="sm:hidden">
+                  {allowFingerDraw ? (isHe ? 'אצבע' : 'Touch') : isHe ? 'עט' : 'Pen'}
                 </span>
               </button>
 
@@ -2338,7 +2393,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setAnnotationMode('select')}
-            className="glass-tile rounded-full px-3 py-1 text-xs font-semibold cursor-pointer"
+            className="hidden sm:inline-flex glass-tile rounded-full px-3 py-1 text-xs font-semibold cursor-pointer"
           >
             {copy.close}
           </button>
@@ -2516,6 +2571,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               onCommitErase={(payload) => {
                 void handleCommitErase(payload);
               }}
+              onStylusButtonEraseChange={handleStylusButtonEraseChange}
               onSelectAnnotation={(ann) => {
                 setSelectedAnnotationId(ann.id ?? null);
                 setRightTool('inspector');
@@ -2626,7 +2682,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             borderColor: 'var(--border-hairline)',
           }}
         >
-          {isPdf ? (
+          {isPdf && (
             <button
               type="button"
               onClick={() => {
@@ -2634,18 +2690,33 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 setLeftDrawerOpen(true);
               }}
               aria-label={copy.searchInBook}
-              className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+              className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Search className="w-[18px] h-[18px]" />
               <span className="text-[10px] font-medium">{isHe ? 'חיפוש' : 'Find'}</span>
+            </button>
+          )}
+          {isPdf ? (
+            <button
+              type="button"
+              onClick={() => setAnnotationMode((m) => (m === 'select' ? 'draw' : 'select'))}
+              aria-label={isHe ? 'כלי ציור' : 'Draw tools'}
+              aria-pressed={annotationMode !== 'select'}
+              className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer transition-colors"
+              style={{
+                color: annotationMode !== 'select' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+              }}
+            >
+              <PenTool className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-semibold">{isHe ? 'עט' : 'Draw'}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={cyclePaperFilter}
               aria-label={copy.paperFilter}
-              className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+              className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
               style={{
                 color:
                   preferences.paperFilter !== 'original'
@@ -2661,7 +2732,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             type="button"
             onClick={() => setRightTool('inspector')}
             aria-label={copy.inspector}
-            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+            className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
             <Highlighter className="w-[18px] h-[18px]" />
@@ -2671,7 +2742,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             type="button"
             onClick={toggleCalculator}
             aria-label={copy.calculator}
-            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+            className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{
               color:
                 calculatorWindow.open && !calculatorWindow.minimized
@@ -2684,19 +2755,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleOpenTiktek()}
-            aria-label={copy.tiktek}
-            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <span className="font-bold text-[15px] leading-none">T</span>
-            <span className="text-[10px] font-medium">{isHe ? 'תיקתק' : 'Tiktek'}</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setRightTool('reference')}
             aria-label={copy.references}
-            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+            className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
             <BookOpen className="w-[18px] h-[18px]" />

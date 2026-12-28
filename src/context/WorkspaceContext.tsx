@@ -33,6 +33,7 @@ import {
   resolveUiFontId,
 } from '../services/glassTheme';
 import { DEFAULT_SPLASH_STYLE, resolveSplashStyleId } from '../services/splashStyles';
+import { detectDeviceProfile, getRecommendedDefaults } from '../services/deviceProfile';
 import { inspectPdfMetadata } from '../services/pdfService';
 import { isValidPaperFilter } from '../services/paperThemes';
 import { computeNextAssociatedIds, isSafeHttpUrl } from '../services/referenceIsolation';
@@ -118,7 +119,15 @@ const DEFAULT_CALC_WINDOW: FloatingCalculatorWindowState = {
 function loadPreferences(): WorkspacePreferences {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_PREFERENCES;
+    if (!raw) {
+      const recommended = getRecommendedDefaults(detectDeviceProfile());
+      return {
+        ...DEFAULT_PREFERENCES,
+        simpleMode: recommended.simpleMode,
+        wallpaperResolution: recommended.wallpaperResolution,
+        glassIntensity: recommended.glassIntensity,
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<WorkspacePreferences>;
     return {
       ...DEFAULT_PREFERENCES,
@@ -556,6 +565,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--glass-saturate', g.glassSaturate);
     html.style.setProperty('--btn-dim-bg', g.btnDimBg);
     html.style.setProperty('--glass-surface-bg', g.glassSurfaceBg);
+    html.style.setProperty('--glass-popover-bg', g.glassPopoverBg);
     html.style.setProperty('--bar-tint-bg', g.barTintBg);
     html.style.setProperty('--bar-blur', g.barBlur);
     html.style.setProperty('--surface-alpha', g.surfaceAlpha);

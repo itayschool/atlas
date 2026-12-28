@@ -72,6 +72,7 @@ interface PdfVirtualCanvasProps {
     deletedIds: number[];
     previousRecords: AnnotationRecord[];
   }) => void;
+  onStylusButtonEraseChange?: (held: boolean) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
   onPinchZoom?: (nextScale: number) => void;
 }
@@ -108,6 +109,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   onAreaHighlightCreate,
   onStrokeCreate,
   onCommitErase,
+  onStylusButtonEraseChange,
   onSelectAnnotation,
   onPinchZoom,
 }) => {
@@ -589,6 +591,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                     onAreaHighlightCreate={onAreaHighlightCreate}
                     onStrokeCreate={onStrokeCreate}
                     onCommitErase={onCommitErase}
+                    onStylusButtonEraseChange={onStylusButtonEraseChange}
                     onSelectAnnotation={onSelectAnnotation}
                   />
                 </div>
@@ -688,6 +691,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                   onAreaHighlightCreate={onAreaHighlightCreate}
                   onStrokeCreate={onStrokeCreate}
                   onCommitErase={onCommitErase}
+                  onStylusButtonEraseChange={onStylusButtonEraseChange}
                   onSelectAnnotation={onSelectAnnotation}
                 />
               </div>

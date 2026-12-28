@@ -1,135 +1,147 @@
 <div align="center">
 
-<br />
-
-<img src="./public/icons/app-icon.svg" alt="Atlas Logo" width="112" height="112" />
-
-<br />
-
-# ATLAS &middot; אטלס
-
-**A brand new library experience**
-
-<sub>`NOW IN BETA`</sub>
-
-<br />
-
 <a href="https://itayschool.github.io/atlas/">
-
-  <img src="https://img.shields.io/badge/OPEN%20ATLAS%20%E2%86%92-3B82F6?style=for-the-badge&logoColor=white&labelColor=0F172A" alt="Open Atlas" height="44" />
+  <img src="./public/readme/hero-banner.svg" alt="Atlas · אטלס — Liquid Glass Study Workspace" width="100%" />
 </a>
 
 <br /><br />
 
-<img src="https://img.shields.io/badge/PDF%20%26%20Word-0F172A?style=flat-square&logoColor=white" alt="PDF and Word" />
-<img src="https://img.shields.io/badge/Casio%20fx--991ES%20PLUS-1E3A8A?style=flat-square&logoColor=white" alt="Casio fx-991ES PLUS" />
-<img src="https://img.shields.io/badge/Freehand%20Ink%20%26%20Stylus-312E81?style=flat-square&logoColor=white" alt="Freehand Ink and Stylus" />
-<img src="https://img.shields.io/badge/RTL%20%2F%20LTR-0F172A?style=flat-square&logoColor=white" alt="RTL and LTR" />
-<img src="https://img.shields.io/badge/Offline%20PWA-1E293B?style=flat-square&logoColor=white" alt="Offline PWA" />
+<a href="https://itayschool.github.io/atlas/">
+  <img src="https://img.shields.io/badge/OPEN%20ATLAS%20%E2%86%92-2563EB?style=for-the-badge&logoColor=white&labelColor=0A1026" alt="Open Atlas" height="44" />
+</a>
+&nbsp;
+<a href="#features">
+  <img src="https://img.shields.io/badge/EXPLORE%20FEATURES-0F172A?style=for-the-badge&logoColor=white&labelColor=1E293B" alt="Explore Features" height="44" />
+</a>
 
 <br /><br />
 
-<br />
-
-<sub><b><a href="#about-atlas">About</a></b> &nbsp;&bull;&nbsp; <b><a href="#features">Features</a></b> &nbsp;&bull;&nbsp; <b><a href="#themes--wallpapers">Themes</a></b> &nbsp;&bull;&nbsp; <b><a href="#privacy--offline">Privacy &amp; Offline</a></b> &nbsp;&bull;&nbsp; <b><a href="#local-setup--github-pages">Deploy</a></b></sub>
+<sub>
+  <b><a href="#about">About</a></b> &nbsp;&bull;&nbsp;
+  <b><a href="#features">Features</a></b> &nbsp;&bull;&nbsp;
+  <b><a href="#personalization--performance">Personalization</a></b> &nbsp;&bull;&nbsp;
+  <b><a href="#privacy--offline">Privacy &amp; Offline</a></b> &nbsp;&bull;&nbsp;
+  <b><a href="#shortcuts">Shortcuts</a></b> &nbsp;&bull;&nbsp;
+  <b><a href="#setup--deploy">Setup &amp; Deploy</a></b>
+</sub>
 
 </div>
 
 <br />
 
----
+## About
 
-## About Atlas
+**Atlas (אטלס)** is a calm, local-first reading and study workspace wrapped in an adaptive **liquid glass** interface. Read PDFs and Word documents side by side with reference sheets, annotate directly with a stylus or mouse, write structured notes in the built-in Docs Studio, and calculate with a floating **Casio fx-991ES PLUS**—all privately in your browser.
 
-**Atlas** is a modern, distraction-free study and reading workspace built around a frosted **liquid glass** interface. Open PDFs and Word documents side by side with reference sheets, annotate freely with a pen or mouse, solve equations in a floating scientific calculator, and tailor the look of every control to fit the way you study.
+Built from day one for both **Hebrew (RTL)** and **English (LTR)**, Atlas stores your entire library, drawings, notes, themes, and preferences on your device—even completely offline.
 
-Designed for both **Hebrew (RTL)** and **English (LTR)** from the ground up, Atlas runs directly in your browser and keeps your entire library, annotations, themes, and preferences stored privately on your device—even when you are offline.
-
----
+<br />
 
 ## Features
+
+<div align="center">
+  <img src="./public/readme/features-bento.svg" alt="Atlas Liquid Glass Feature Bento" width="100%" />
+</div>
+
+<br />
+
+| Area | What you get |
+| :--- | :--- |
+| **Document Reader** | PDF & Word (`.docx`) with continuous scroll, single-page, or two-page spread layouts, anchored zoom, search, rotation, reading ruler, focus mode, 8 paper themes, and PNG page export. |
+| **Stylus & Freehand Ink** | Smooth drawing and highlighting with a built-in Liquid Glass color picker, pixel width control, `Ctrl+Z` undo, and full **Samsung S Pen** support (pressure ribbons, palm rejection, and barrel-button hold-to-erase). |
+| **Docs Notes Studio** | Expandable fullscreen rich-text notes per book with templates, tables, interactive checklists, callout boxes, links, images, page citations, collapsible outline, find & replace, RTL/LTR toggle, live stats, and `.html` / `.md` / `.txt` export. |
+| **Split References & Tiktek** | Pin `formulas.pdf`, `geometry.pdf`, any book from your library, or **Tiktek** right beside your document—each remembering its own scroll position and zoom level. |
+| **Scientific Calculator** | Draggable, resizable **Casio fx-991ES PLUS** window with 8 modes (`COMP`, `CMPLX`, `STAT`, `BASE-N`, `EQN`, `MATRIX`, `TABLE`, `VECTOR`), keyboard input, history, and custom color casing. |
+| **Table of Contents & Covers** | Native PDF outlines, custom chapter entries, `.txt` ToC import/export, and custom book cover images reflected across the library and Control Center. |
+
+<br />
+
+## Personalization & Performance
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>Precision Document Reader</h3>
-      <p>Read <b>PDF</b> and <b>Word (<code>.docx</code>)</b> documents with smooth continuous scroll, single-page, or two-page spread layouts. Includes full-text search, page rotation, focus mode, reading ruler, zoom controls, paper filters (<i>Original</i>, <i>Warm</i>, <i>Dark</i>), and sharp single-page <b>PNG export</b>.</p>
+      <h3>Liquid Glass Controls</h3>
+      <p>Tune <b>Glass Intensity</b> (<i>Clear</i>, <i>Subtle</i>, <i>Balanced</i>, <i>Frosted</i>), <b>Button Blur</b>, <b>Surface Opacity</b>, and <b>Button Dim</b> independently—right from the Control Center or Settings. Every control uses a built-in Liquid Glass color picker rather than the OS default.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>Freehand Ink &amp; Highlighting</h3>
-      <p>Draw shapes and highlight freely directly on PDF pages. Choose from ready-made swatches or a full color picker, adjust stroke width in pixels, and undo or clear strokes per page. On iPad and S Pen devices, Atlas automatically distinguishes <b>stylus input</b> (draws) from <b>finger touch</b> (scrolls).</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Split-Screen References &amp; Tiktek</h3>
-      <p>Open built-in reference PDFs (<code>formulas.pdf</code>, <code>geometry.pdf</code>), link any book from your own library, or view <b>Tiktek</b> alongside the page you are reading. Linked helper books stay easy to switch between and can be unlinked at any time—even while viewing Tiktek.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Casio fx-991ES PLUS Calculator</h3>
-      <p>A floating, draggable, resizable scientific calculator window with 8 calculation modes (<code>COMP</code>, <code>CMPLX</code>, <code>STAT</code>, <code>BASE-N</code>, <code>EQN</code>, <code>MATRIX</code>, <code>TABLE</code>, <code>VECTOR</code>), physical keyboard support, history, and persistent state across documents. Customize the casing with presets or a color wheel.</p>
+      <h3>Themes &amp; Custom Studio</h3>
+      <p>Choose from <b>23 built-in themes</b> with matched surfaces and backgrounds, pick language-aware UI fonts (keeping PDF text untouched), customize toolbar buttons in the <b>Button Editor</b>, create custom themes, and upload or delete your own backgrounds and themes anytime.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Table of Contents &amp; Quick Import</h3>
-      <p>Navigate native PDF outlines, add chapters manually, or bulk-import a full table of contents using the compact <code>["Chapter" page:12]</code> format—complete with a built-in copyable formatting template to save time.</p>
+      <h3>Simple Mode &amp; Device Tuning</h3>
+      <p>Toggle <b>Simple Mode</b> for a clean, zero-blur layout without visual clutter. Atlas also detects device memory (reporting <code>8GB+ RAM</code> where browsers cap values) to recommend the best default profile while keeping full manual control.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>Liquid Glass Personalization</h3>
-      <p>Fine-tune <b>button blur</b> and <b>button dim</b> independently without blurring your wallpaper. Pick a global UI font (keeping PDF document text untouched), customize or create toolbar actions in the <b>Button Editor</b>, and toggle or time the opening Atlas splash screen.</p>
+      <h3>Cinema Splash Animations</h3>
+      <p>Choose from multiple logo-centered opening animations—including starburst shine, horizon flare, prism sweep, spotlight, and kinetic typography—or adjust duration / disable the splash screen completely in Settings.</p>
     </td>
   </tr>
 </table>
 
 <br />
 
-## Themes &amp; Wallpapers
+## Privacy & Offline
 
-Atlas ships with 15 curated light and dark wallpapers and adaptive glass surfaces. Choose the wallpaper resolution that fits your device and connection—**720p**, **1080p**, **1440p**, or full **4K**—or upload your own images and SVG icons inside Settings.
+- **100% Local-First** — Books, highlights, ink strokes, Docs notes, progress, calculator state, themes, and uploaded assets live strictly in your browser's **IndexedDB**. Nothing is sent to a remote server.
+- **Installable Offline PWA** — Prompt installation straight from Settings to use Atlas like a native desktop, tablet, or mobile app with offline access.
+- **Full ZIP Backup & Restore** — Export your entire library (books, covers, tables of contents, notes, annotations, and settings) into a single `.zip` archive and restore or merge it anytime.
+- **Direct Launch Flag** — Append `?autostart=1` to skip the splash screen and jump straight into your workspace.
 
-<table>
-  <tr>
-    <td width="33%" align="center">
-      <img src="./public/wallpapers/res/720p/Blue%20and%20Purple%20Dark.jpg" alt="Blue and Purple Dark" width="100%" /><br />
-      <sub><b>Blue &amp; Purple Dark</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <img src="./public/wallpapers/res/720p/Green%20and%20Blue%20Dark.jpg" alt="Green and Blue Dark" width="100%" /><br />
-      <sub><b>Green &amp; Blue Dark</b></sub>
-    </td>
-    <td width="33%" align="center">
-      <img src="./public/wallpapers/res/720p/Pink%20and%20Orange%20Dark.jpg" alt="Pink and Orange Dark" width="100%" /><br />
-      <sub><b>Pink &amp; Orange Dark</b></sub>
-    </td>
-  </tr>
-</table>
+<br />
 
----
+## Shortcuts
 
-## Privacy &amp; Offline
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl` / `Cmd` + `Z` | Undo the last drawing stroke, highlight, or action |
+| `Ctrl` / `Cmd` + `F` | Search inside the document or open Find & Replace in Docs Studio |
+| `Ctrl` / `Cmd` + `K` | Open Quick Search across your library |
+| `Esc` | Close active popover, inline bar, or exit Fullscreen Docs |
 
-- **Local-first storage** — Books, reading progress, bookmarks, freehand drawings, area highlights, notes, themes, calculator state, and custom wallpapers/icons live inside your browser's IndexedDB on your device. Nothing is uploaded to a remote server.
-- **Installable Offline PWA** — Install Atlas on desktop, tablet, or phone. Cached documents and your active wallpaper stay available offline; resolution switching pauses automatically when no internet connection is detected.
-- **Backup &amp; Restore** — Export your library data and settings as a single ZIP archive anytime, export page notes to Markdown, or restore deleted books from Settings.
-- **Opening splash control** — Atlas greets you with a brief animated splash screen on launch, which can be adjusted or turned off in Settings.
-  
----
+<br />
+
+## Setup & Deploy
+
+### Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` in your browser.
+
+### Build for production
+
+```bash
+npm run build
+```
+
+### Deploy to GitHub Pages
+
+Atlas uses relative paths (`./`) and ships with `.github/workflows/deploy.yml`. Push to `main` or `master`, then enable **Settings &rarr; Pages &rarr; Source: GitHub Actions**.
+
+### Repository assets
+
+```text
+public/
+├── books/          # Bundled reference PDFs (formulas.pdf, geometry.pdf)
+├── icons/          # App icon and preset SVG icons
+├── readme/         # Liquid Glass SVG banners used in this README
+└── wallpapers/     # Bundled backgrounds served inside the app
+```
+
+> **Note:** Only commit PDFs and images intended to be publicly accessible when hosting a public repository.
 
 <br />
 
 <div align="center">
 
-<img src="./public/icons/app-icon.svg" alt="Atlas" width="44" height="44" />
-
-**ATLAS &middot; אטלס**
-
-<sub>A brand new library experience &middot; now in beta!</sub>
-
-<br /><br />
-
 <a href="https://itayschool.github.io/atlas/">
-  <img src="https://img.shields.io/badge/LAUNCH%20ATLAS%20%E2%86%92-3B82F6?style=for-the-badge&logoColor=white&labelColor=0F172A" alt="Launch Atlas" height="38" />
+  <img src="./public/readme/footer-banner.svg" alt="Atlas · אטלס — Offline PWA, Zero Cloud, RTL & LTR" width="100%" />
 </a>
 
 </div>
