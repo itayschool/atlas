@@ -118,6 +118,7 @@ body,
   min-height: 100dvh;
   margin: 0;
   padding: 0;
+  overscroll-behavior-y: none;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -125,9 +126,10 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Prevent horizontal overflow on full-bleed sections without breaking sticky positioning */
+/* Prevent horizontal overflow and mobile pull-to-refresh without breaking sticky positioning */
 body {
   overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 .font-display {

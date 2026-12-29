@@ -7,6 +7,7 @@ import {
   isStylusEraserButton,
   isStylusEraserButtonsHeld,
   normalizePressure,
+  resolveStylusDownAction,
   smoothPressure,
 } from './stylusInk';
 
@@ -36,6 +37,80 @@ test('isStylusEraserButtonsHeld relies on buttons bitmask for pointerup/cancel s
   assert.equal(isStylusEraserButtonsHeld({ pointerType: 'pen', button: 0, buttons: 1 }), false);
   assert.equal(isStylusEraserButtonsHeld({ pointerType: 'eraser', button: 0, buttons: 0 }), true);
   assert.equal(isStylusEraserButtonsHeld({ pointerType: 'touch', button: 0, buttons: 32 }), false);
+});
+
+test('resolveStylusDownAction honors hover barrel latch when Chrome Android strips bit 32 on contact', () => {
+  // Direct barrel press on pointerdown
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 5, buttons: 33 },
+      annotationMode: 'draw',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 0,
+      now: 1000,
+    }),
+    'barrel-erase'
+  );
+
+  // Android Chrome stripped bit 32 right on pointerdown after hover saw buttons: 32
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'draw',
+      hoverBarrelLatched: true,
+      lastBarrelSeenAt: 920,
+      now: 1000,
+    }),
+    'barrel-erase'
+  );
+
+  // Stray single drop within latch window
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'select',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 850,
+      now: 1000,
+    }),
+    'barrel-erase'
+  );
+
+  // Expired latch & not held -> normal draw
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'draw',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 100,
+      now: 1000,
+    }),
+    'draw'
+  );
+
+  // Explicit toolbar eraser mode
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'eraser',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 0,
+      now: 1000,
+    }),
+    'tool-erase'
+  );
+
+  // Normal area mode with no barrel button
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'area',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 0,
+      now: 1000,
+    }),
+    'area-ignore'
+  );
 });
 
 test('normalizePressure and smoothPressure clamp safely and smooth digitizer spikes', () => {

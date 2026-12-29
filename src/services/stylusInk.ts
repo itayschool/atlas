@@ -45,6 +45,44 @@ export function isStylusEraserButtonsHeld(e: PointerLike): boolean {
 }
 
 /**
+ * Time window (ms) during which a barrel-button press observed while hovering stays latched
+ * on tip contact. Works around Chromium Android / Samsung One UI stripping `buttons: 32`
+ * down to `buttons: 1` on `pointerdown`.
+ */
+export const STYLUS_BARREL_LATCH_MS = 450;
+
+export type StylusDownAction = 'barrel-erase' | 'tool-erase' | 'area-ignore' | 'draw';
+
+/**
+ * Decides what a stylus `pointerdown` event should do across standard W3C devices and
+ * Samsung S24 Ultra / Chrome Android hardware quirks.
+ */
+export function resolveStylusDownAction(options: {
+  event: PointerLike;
+  annotationMode: 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
+  hoverBarrelLatched: boolean;
+  lastBarrelSeenAt: number;
+  now: number;
+  latchWindowMs?: number;
+}): StylusDownAction {
+  const { event, annotationMode, hoverBarrelLatched, lastBarrelSeenAt, now } = options;
+  const latchMs = options.latchWindowMs ?? STYLUS_BARREL_LATCH_MS;
+
+  if (isStylusEraserButton(event)) {
+    return 'barrel-erase';
+  }
+
+  const withinLatch = lastBarrelSeenAt > 0 && now - lastBarrelSeenAt <= latchMs;
+  if (hoverBarrelLatched || withinLatch) {
+    return 'barrel-erase';
+  }
+
+  if (annotationMode === 'eraser') return 'tool-erase';
+  if (annotationMode === 'area') return 'area-ignore';
+  return 'draw';
+}
+
+/**
  * Normalizes raw PointerEvent pressure into a safe [0.08, 1.0] range.
  */
 export function normalizePressure(raw: unknown, pointerType: string, fallback = 0.5): number {
@@ -144,7 +182,10 @@ export function buildPressureRibbonPath(
 
     const nx = -dy;
     const ny = dx;
-    const halfW = Math.max(0.4, (baseWidthPx * getPressureWidthFactor(cur.p, isHighlighter)) / 2);
+    const halfW = Math.max(
+      0.4,
+      (baseWidthPx * getPressureWidthFactor(cur.p, isHighlighter)) / 2
+    );
 
     leftSide.push({ x: cur.x + nx * halfW, y: cur.y + ny * halfW });
     rightSide.push({ x: cur.x - nx * halfW, y: cur.y - ny * halfW });

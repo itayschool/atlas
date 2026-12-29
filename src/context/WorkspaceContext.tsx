@@ -1031,7 +1031,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (target?.closest('[data-casio-capture="true"]')) return;
+      if (target instanceof Element && target.closest('[data-casio-capture="true"]')) return;
 
       for (const btn of preferences.customButtons) {
         if (!btn.hidden && btn.shortcut && matchesShortcutEvent(e, btn.shortcut)) {

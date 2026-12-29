@@ -443,7 +443,7 @@ export const SettingsView: React.FC<{
         </div>
 
         {/* Animated Liquid Glass Capsule Tab Bar */}
-        <div className={`glass-segmented lg-bar-tint rounded-[22px] sm:rounded-full grid ${preferences.simpleMode ? 'grid-cols-3' : 'grid-cols-2 sm:inline-flex'} sm:inline-flex gap-1 sm:gap-0.5 w-full sm:w-auto max-w-full p-1.5 sm:p-1`}>
+        <div className={`glass-segmented lg-bar-tint !rounded-[26px] sm:!rounded-full grid ${preferences.simpleMode ? 'grid-cols-2' : 'grid-cols-2 sm:inline-flex'} sm:inline-flex gap-1.5 sm:gap-0.5 w-full sm:w-auto max-w-full !p-2 sm:!p-1`}>
           {(
             [
               { id: 'appearance', label: copy.appearanceTab, Icon: Palette },
@@ -1858,6 +1858,7 @@ export const SettingsView: React.FC<{
             </div>
           </section>
         )}
+
       </div>
 
       {/* Confirm Empty Trash Modal */}

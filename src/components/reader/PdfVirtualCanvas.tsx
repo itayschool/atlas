@@ -537,7 +537,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
       onTouchEnd={() => {
         pinchStartDistRef.current = null;
       }}
-      className={`relative flex-1 h-full overflow-y-auto overflow-x-auto px-2 sm:px-6 py-4 sm:py-5 ${filterClass}`}
+      className={`relative flex-1 h-full overflow-y-auto overflow-x-auto overscroll-y-contain px-2 sm:px-6 py-4 sm:py-5 ${filterClass}`}
       style={{ backgroundColor: transparentBackdrop ? 'transparent' : 'var(--bg-canvas)' }}
     >
       {showZoomBadge && (

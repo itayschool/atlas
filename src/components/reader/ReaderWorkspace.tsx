@@ -238,6 +238,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       setAnnotationMode(lastToolBeforeStylusEraseRef.current || 'draw');
     }
   }, []);
+
   const [freeHighlightColor, setFreeHighlightColor] = useState('#FACC15');
   const [drawWidth, setDrawWidth] = useState(3);
   const [freeHighlightWidth, setFreeHighlightWidth] = useState(14);
@@ -437,7 +438,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
-      if (target?.closest('[data-casio-capture="true"]')) return;
+      if (target instanceof Element && target.closest('[data-casio-capture="true"]')) return;
 
       const mod = e.metaKey || e.ctrlKey;
       const lower = e.key.toLowerCase();

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { useContainerLayout } from './hooks/useContainerLayout';
@@ -10,6 +10,7 @@ import { PWAUpdateBanner } from './components/common/PWAUpdateBanner';
 import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { SplashScreen } from './components/common/SplashScreen';
 import { ToastHost } from './components/common/ToastHost';
+import { installPullToRefreshGuard } from './services/pullToRefreshGuard';
 import { NavigationRail } from './components/layout/NavigationRail';
 import { TopBar } from './components/layout/TopBar';
 import { LibraryView } from './components/library/LibraryView';
@@ -41,6 +42,8 @@ const AppShell: React.FC = () => {
   });
 
   const isReader = route.view === 'reader';
+
+  useEffect(() => installPullToRefreshGuard(), []);
 
   return (
     <div
