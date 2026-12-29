@@ -28,14 +28,19 @@ export function clampHelperPage(value: unknown, maxPages?: number): number {
   return clampedMin;
 }
 
+export const MIN_PDF_SCALE = 0.2;
+export const MAX_PDF_SCALE = 5.0;
+export const MIN_WEB_ZOOM = 0.35;
+export const MAX_WEB_ZOOM = 3.5;
+
 export function clampHelperScale(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
-  return Number(Math.max(0.45, Math.min(2.5, value)).toFixed(3));
+  return Number(Math.max(MIN_PDF_SCALE, Math.min(MAX_PDF_SCALE, value)).toFixed(3));
 }
 
 export function clampWebZoom(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
-  return Number(Math.max(0.5, Math.min(2.2, value)).toFixed(2));
+  return Number(Math.max(MIN_WEB_ZOOM, Math.min(MAX_WEB_ZOOM, value)).toFixed(2));
 }
 
 export function stepWebZoom(current: number, delta: number): number {

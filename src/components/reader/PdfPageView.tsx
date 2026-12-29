@@ -7,14 +7,19 @@ import {
   type EraserBehavior,
 } from '../../services/inkEraser';
 import {
+  anyEventHasStylusEraserButton,
   buildPressureRibbonPath,
   hasPressureVariation,
   isStylusEraserButton,
   isStylusEraserButtonsHeld,
+  isStylusPointerType,
   normalizePressure,
+  resolveBarrelEraseMove,
   resolveStylusDownAction,
+  shouldDiscardStrokeOnBarrelSwitch,
   smoothPressure,
 } from '../../services/stylusInk';
+import { stylusBarrelTracker } from '../../services/stylusBarrelTracker';
 import type {
   AnnotationRecord,
   HighlightColor,
@@ -26,11 +31,10 @@ import type {
 export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
 
 function isStylusPointer(pointerType: string): boolean {
-  return pointerType === 'pen' || pointerType === 'eraser';
+  return isStylusPointerType(pointerType);
 }
 
-const PEN_HOVER_UNLOCK_MS = 450;
-const BARREL_HOVER_EXPIRE_MS = 650;
+const PEN_HOVER_UNLOCK_MS = 750;
 
 interface PdfPageViewProps {
   pdf: PDFDocumentProxy;
@@ -140,13 +144,22 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
 
   // Track hardware stylus presence so touch-action switches to 'none' while the pen is hovering or drawing,
   // with auto-expiring timers so finger scrolling can never stay permanently locked on Android/S24 Ultra.
+  const ownerIdRef = useRef<symbol>(Symbol('pdf-page-view'));
   const penHoverRef = useRef(false);
   const penHoverTimerRef = useRef<number | null>(null);
-  const barrelEraseHeldRef = useRef(false);
-  const barrelEraseTimerRef = useRef<number | null>(null);
-  const lastBarrelSeenAtRef = useRef(0);
-  const hoverZeroButtonsStreakRef = useRef(0);
-  const [barrelEraseUi, setBarrelEraseUi] = useState(false);
+  const [barrelEraseUi, setBarrelEraseUi] = useState(() => stylusBarrelTracker.isBarrelActive());
+  const onStylusButtonEraseChangeRef = useRef(onStylusButtonEraseChange);
+  onStylusButtonEraseChangeRef.current = onStylusButtonEraseChange;
+  const onCommitEraseRef = useRef(onCommitErase);
+  onCommitEraseRef.current = onCommitErase;
+  const onStrokeCreateRef = useRef(onStrokeCreate);
+  onStrokeCreateRef.current = onStrokeCreate;
+  const annotationsRef = useRef(annotations);
+  annotationsRef.current = annotations;
+  const eraserSizeRef = useRef(eraserSize);
+  eraserSizeRef.current = eraserSize;
+  const eraserBehaviorRef = useRef(eraserBehavior);
+  eraserBehaviorRef.current = eraserBehavior;
 
   // Manual area drag state (for scanned PDFs / diagrams)
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
@@ -161,6 +174,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     color: string;
     width: number;
     lastPressure: number;
+    startedAt: number;
   } | null>(null);
   const [liveStroke, setLiveStroke] = useState<{
     kind: 'drawing' | 'free-highlight';
@@ -212,16 +226,9 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     }
   };
 
-  const clearBarrelEraseTimer = () => {
-    if (barrelEraseTimerRef.current !== null) {
-      window.clearTimeout(barrelEraseTimerRef.current);
-      barrelEraseTimerRef.current = null;
-    }
-  };
-
   const computeBaseTouchAction = () =>
     barrelEraseUi ||
-    barrelEraseHeldRef.current ||
+    stylusBarrelTracker.isBarrelActive() ||
     ((isDrawToolActive || isEraserActive) && allowFingerDraw)
       ? 'none'
       : 'pan-x pan-y pinch-zoom';
@@ -235,7 +242,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   const clearPenHoverAndUnlock = () => {
     clearPenHoverTimer();
     penHoverRef.current = false;
-    if (!isStylusSessionActive()) {
+    if (!isStylusSessionActive() && !stylusBarrelTracker.isBarrelActive()) {
       lockContainerTouch(false);
     }
   };
@@ -246,105 +253,114 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     clearPenHoverTimer();
     penHoverTimerRef.current = window.setTimeout(() => {
       penHoverTimerRef.current = null;
-      if (!isStylusSessionActive()) {
+      if (!isStylusSessionActive() && !stylusBarrelTracker.isBarrelActive()) {
         penHoverRef.current = false;
         lockContainerTouch(false);
       }
     }, PEN_HOVER_UNLOCK_MS);
   };
 
-  const setBarrelEraseHeld = (next: boolean, autoExpire = false) => {
-    clearBarrelEraseTimer();
-    if (barrelEraseHeldRef.current !== next) {
-      barrelEraseHeldRef.current = next;
-      setBarrelEraseUi(next);
-      onStylusButtonEraseChange?.(next);
-    }
-    if (next) {
-      lockContainerTouch(true);
-    }
-    if (next && autoExpire) {
-      barrelEraseTimerRef.current = window.setTimeout(() => {
-        barrelEraseTimerRef.current = null;
-        if (!eraseSessionRef.current?.startedByBarrel && barrelEraseHeldRef.current) {
-          barrelEraseHeldRef.current = false;
-          setBarrelEraseUi(false);
-          onStylusButtonEraseChange?.(false);
-          if (!isStylusSessionActive() && !penHoverRef.current) {
-            lockContainerTouch(false);
-          }
-        }
-      }, BARREL_HOVER_EXPIRE_MS);
-    }
-  };
-
   // Keep touch-action synced whenever tool or finger-draw preference changes,
   // without wiping touch-action: none while an S Pen is hovering or holding its barrel button.
   useEffect(() => {
-    if (!isStylusSessionActive() && !penHoverRef.current && !barrelEraseHeldRef.current) {
+    if (!isStylusSessionActive() && !penHoverRef.current && !stylusBarrelTracker.isBarrelActive()) {
       lockContainerTouch(false);
     }
   }, [annotationMode, allowFingerDraw]);
 
-  // Prevent Android Chrome / Samsung One UI from hijacking active S Pen strokes as scroll/pan,
-  // WITHOUT ever locking finger scrolling after the S Pen is lifted.
+  // Attach to the single global ref-counted S Pen barrel-button tracker so hover/barrel/contextmenu
+  // events over toolbars, page gaps, or child elements never drop barrel-erase state.
   useEffect(() => {
+    const detach = stylusBarrelTracker.attach();
+    const unsubState = stylusBarrelTracker.subscribeState((active) => {
+      setBarrelEraseUi(active);
+      onStylusButtonEraseChangeRef.current?.(active);
+      if (active) {
+        lockContainerTouch(true);
+      } else if (!isStylusSessionActive() && !penHoverRef.current) {
+        lockContainerTouch(false);
+      }
+    });
+    const unsubSignal = stylusBarrelTracker.subscribeSignal((payload) => {
+      const el = containerRef.current;
+      if (!el) return;
+
+      // If this page currently owns an active stylus stroke and a delayed barrel signal
+      // (contextmenu / auxclick / buttons: 32) arrives, convert straight to erasing.
+      const activeStroke = activeStrokeRef.current;
+      if (activeStroke && isStylusPointer(activeStroke.pointerType) && onCommitEraseRef.current) {
+        const strokeAgeMs = payload.now - activeStroke.startedAt;
+        if (
+          shouldDiscardStrokeOnBarrelSwitch({
+            strokeAgeMs,
+            pointCount: activeStroke.points.length,
+          })
+        ) {
+          activeStrokeRef.current = null;
+          setLiveStroke(null);
+        } else {
+          commitActiveStrokeRef();
+        }
+        stylusBarrelTracker.setEraseOwner(ownerIdRef.current, true);
+        beginEraseAtClient(
+          activeStroke.pointerId,
+          activeStroke.pointerType,
+          payload.clientX,
+          payload.clientY,
+          true,
+          payload.source === 'pointer' || payload.source === 'pointerrawupdate'
+        );
+        return;
+      }
+
+      // Show circular eraser cursor while hovering over this page with barrel held
+      if (!eraseSessionRef.current && !activeStrokeRef.current) {
+        const rect = el.getBoundingClientRect();
+        if (
+          payload.clientX >= rect.left &&
+          payload.clientX <= rect.right &&
+          payload.clientY >= rect.top &&
+          payload.clientY <= rect.bottom
+        ) {
+          markPenHover();
+          setEraserCursor({
+            x: payload.clientX - rect.left,
+            y: payload.clientY - rect.top,
+          });
+        }
+      }
+    });
+
     const el = containerRef.current;
-    if (!el) return;
     const onTouchMoveGuard = (ev: TouchEvent) => {
       if (isStylusSessionActive()) {
         if (ev.cancelable) ev.preventDefault();
       }
     };
     const onContextMenuGuard = (ev: MouseEvent) => {
-      const recentBarrel =
-        lastBarrelSeenAtRef.current > 0 && performance.now() - lastBarrelSeenAtRef.current < 900;
-      if (isStylusSessionActive() || penHoverRef.current || barrelEraseHeldRef.current || recentBarrel) {
+      if (
+        isStylusSessionActive() ||
+        penHoverRef.current ||
+        stylusBarrelTracker.isBarrelActive() ||
+        stylusBarrelTracker.isRecentPen()
+      ) {
         ev.preventDefault();
         ev.stopPropagation();
       }
     };
-    const onSelectStartGuard = (ev: Event) => {
-      if (isStylusSessionActive() || barrelEraseHeldRef.current) {
-        ev.preventDefault();
-      }
-    };
-    const onNativePointerEnter = (ev: PointerEvent) => {
-      if (isStylusPointer(ev.pointerType)) {
-        markPenHover();
-        if (isStylusEraserButton(ev)) {
-          hoverZeroButtonsStreakRef.current = 0;
-          lastBarrelSeenAtRef.current = performance.now();
-          setBarrelEraseHeld(true, true);
-        }
-      }
-    };
-    const onPointerRawUpdate = (ev: Event) => {
-      const pe = ev as PointerEvent;
-      if (!isStylusPointer(pe.pointerType)) return;
-      if (isStylusEraserButton(pe)) {
-        hoverZeroButtonsStreakRef.current = 0;
-        lastBarrelSeenAtRef.current = performance.now();
-        setBarrelEraseHeld(true, !isStylusSessionActive());
-      }
-    };
-    el.addEventListener('pointerenter', onNativePointerEnter);
-    el.addEventListener('pointerrawupdate', onPointerRawUpdate, { capture: true });
-    el.addEventListener('touchmove', onTouchMoveGuard, { passive: false });
-    el.addEventListener('contextmenu', onContextMenuGuard, { capture: true });
-    el.addEventListener('auxclick', onContextMenuGuard, { capture: true });
-    el.addEventListener('selectstart', onSelectStartGuard, { capture: true });
-    window.addEventListener('contextmenu', onContextMenuGuard, { capture: true });
+    el?.addEventListener('touchmove', onTouchMoveGuard, { passive: false });
+    el?.addEventListener('contextmenu', onContextMenuGuard, { capture: true });
+    el?.addEventListener('auxclick', onContextMenuGuard, { capture: true });
+
     return () => {
-      el.removeEventListener('pointerenter', onNativePointerEnter);
-      el.removeEventListener('pointerrawupdate', onPointerRawUpdate, { capture: true });
-      el.removeEventListener('touchmove', onTouchMoveGuard);
-      el.removeEventListener('contextmenu', onContextMenuGuard, { capture: true });
-      el.removeEventListener('auxclick', onContextMenuGuard, { capture: true });
-      el.removeEventListener('selectstart', onSelectStartGuard, { capture: true });
-      window.removeEventListener('contextmenu', onContextMenuGuard, { capture: true });
+      el?.removeEventListener('touchmove', onTouchMoveGuard);
+      el?.removeEventListener('contextmenu', onContextMenuGuard, { capture: true });
+      el?.removeEventListener('auxclick', onContextMenuGuard, { capture: true });
+      unsubSignal();
+      unsubState();
+      stylusBarrelTracker.setEraseOwner(ownerIdRef.current, false);
+      detach();
       clearPenHoverTimer();
-      clearBarrelEraseTimer();
     };
   }, []);
 
@@ -485,8 +501,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     if (!active) return;
     activeStrokeRef.current = null;
     setLiveStroke(null);
-    if (active.points.length > 0 && onStrokeCreate) {
-      onStrokeCreate({
+    if (active.points.length > 0 && onStrokeCreateRef.current) {
+      onStrokeCreateRef.current({
         page: pageNumber,
         kind: active.kind,
         points: active.points,
@@ -520,6 +536,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       color: drawColor,
       width: strokeWidth,
       lastPressure: p,
+      startedAt: performance.now(),
     };
     activeStrokeRef.current = stroke;
     setLiveStroke({ kind, points: stroke.points, color: stroke.color, width: stroke.width });
@@ -553,7 +570,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   const applyEraseSweep = (fromPx: { x: number; y: number }, toPx: { x: number; y: number }, pageW: number, pageH: number) => {
     const session = eraseSessionRef.current;
     if (!session) return;
-    const radiusPx = Math.max(4, eraserSize / 2);
+    const radiusPx = Math.max(4, eraserSizeRef.current / 2);
     const centersPx = sampleEraserCenters(fromPx, toPx, Math.max(4, radiusPx * 0.45));
     let anyChanged = false;
 
@@ -561,7 +578,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       if (entry.deleted) continue;
       const defaultW = entry.original.type === 'free-highlight' ? 14 : 3;
       const res = eraseFromAnnotationStrokes(entry.currentStrokes, {
-        behavior: eraserBehavior,
+        behavior: eraserBehaviorRef.current,
         pageWidth: pageW,
         pageHeight: pageH,
         eraserRadiusPx: radiusPx,
@@ -605,25 +622,25 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         updates.push({ id, strokes: entry.currentStrokes });
       }
     }
-    if (previousRecords.length > 0 && onCommitErase) {
-      onCommitErase({ page: pageNumber, updates, deletedIds, previousRecords });
+    if (previousRecords.length > 0 && onCommitEraseRef.current) {
+      onCommitEraseRef.current({ page: pageNumber, updates, deletedIds, previousRecords });
     }
   };
 
-  const beginErase = (e: React.PointerEvent<HTMLElement>, startedByBarrel = false) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isStylusPointer(e.pointerType)) {
+  const beginEraseAtClient = (
+    pointerId: number,
+    pointerType: string,
+    clientX: number,
+    clientY: number,
+    startedByBarrel: boolean,
+    sawBarrelBit: boolean
+  ) => {
+    if (isStylusPointer(pointerType)) {
       clearPenHoverTimer();
       penHoverRef.current = true;
       lockContainerTouch(true);
     }
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events without capture
-    }
-    const local = toLocalPxPoint(e.clientX, e.clientY);
+    const local = toLocalPxPoint(clientX, clientY);
     const working = new Map<
       number,
       {
@@ -633,7 +650,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         deleted: boolean;
       }
     >();
-    for (const ann of annotations) {
+    for (const ann of annotationsRef.current) {
       if (
         typeof ann.id === 'number' &&
         ann.page === pageNumber &&
@@ -651,10 +668,10 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     }
     const pt = { x: local.x, y: local.y };
     eraseSessionRef.current = {
-      pointerId: e.pointerId,
-      pointerType: e.pointerType,
+      pointerId,
+      pointerType,
       startedByBarrel,
-      sawBarrelBitDuringSession: isStylusEraserButtonsHeld(e),
+      sawBarrelBitDuringSession: sawBarrelBit,
       zeroBarrelFrames: 0,
       lastPx: pt,
       working,
@@ -663,11 +680,29 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     applyEraseSweep(pt, pt, local.width, local.height);
   };
 
+  const beginErase = (e: React.PointerEvent<HTMLElement>, startedByBarrel = false) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without capture
+    }
+    beginEraseAtClient(
+      e.pointerId,
+      e.pointerType,
+      e.clientX,
+      e.clientY,
+      startedByBarrel,
+      isStylusEraserButtonsHeld(e)
+    );
+  };
+
   const handleContainerPointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isStylusPointer(e.pointerType)) {
       markPenHover();
       if (isStylusEraserButton(e)) {
-        setBarrelEraseHeld(true, true);
+        stylusBarrelTracker.triggerBarrel(e.clientX, e.clientY, 'pointer', true);
       }
     }
   };
@@ -682,26 +717,26 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       clearPenHoverTimer();
       penHoverRef.current = true;
       lockContainerTouch(true);
+      stylusBarrelTracker.setStylusDown(true);
 
+      const now = performance.now();
       const action = resolveStylusDownAction({
         event: e,
         annotationMode,
-        hoverBarrelLatched: barrelEraseHeldRef.current,
-        lastBarrelSeenAt: lastBarrelSeenAtRef.current,
-        now: performance.now(),
+        hoverBarrelLatched: stylusBarrelTracker.isBarrelActive(now),
+        lastBarrelSeenAt: stylusBarrelTracker.getState().lastBarrelSeenAt,
+        now,
       });
 
       if (action === 'barrel-erase') {
-        lastBarrelSeenAtRef.current = performance.now();
-        hoverZeroButtonsStreakRef.current = 0;
-        setBarrelEraseHeld(true, false);
-        if (onCommitErase) {
+        stylusBarrelTracker.setEraseOwner(ownerIdRef.current, true);
+        if (onCommitEraseRef.current) {
           beginErase(e, true);
         }
         return;
       }
 
-      if (action === 'tool-erase' && onCommitErase) {
+      if (action === 'tool-erase' && onCommitEraseRef.current) {
         beginErase(e, false);
         return;
       }
@@ -732,6 +767,14 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     const activeErase = eraseSessionRef.current;
     const activeStroke = activeStrokeRef.current;
 
+    const nativeEv = e.nativeEvent as PointerEvent & {
+      getCoalescedEvents?: () => PointerEvent[];
+    };
+    const coalescedSamples =
+      isPen && typeof nativeEv.getCoalescedEvents === 'function'
+        ? nativeEv.getCoalescedEvents()
+        : [];
+
     if (isPen) {
       const hasThisPointerSession =
         activeStroke?.pointerId === e.pointerId || activeErase?.pointerId === e.pointerId;
@@ -739,68 +782,58 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         markPenHover();
       }
 
-      const barrelHeld = isStylusEraserButton(e);
+      const barrelHeld =
+        coalescedSamples.length > 0
+          ? anyEventHasStylusEraserButton([e, ...coalescedSamples])
+          : isStylusEraserButton(e);
 
       // Mid-stroke S Pen barrel button press: seamlessly switch from drawing -> erasing
       if (barrelHeld && activeStroke && activeStroke.pointerId === e.pointerId) {
-        commitActiveStrokeRef();
-        setBarrelEraseHeld(true, false);
-        if (onCommitErase) {
+        const strokeAgeMs = performance.now() - activeStroke.startedAt;
+        if (
+          shouldDiscardStrokeOnBarrelSwitch({
+            strokeAgeMs,
+            pointCount: activeStroke.points.length,
+          })
+        ) {
+          activeStrokeRef.current = null;
+          setLiveStroke(null);
+        } else {
+          commitActiveStrokeRef();
+        }
+        stylusBarrelTracker.setEraseOwner(ownerIdRef.current, true);
+        if (onCommitEraseRef.current) {
           beginErase(e, true);
         }
         return;
       }
 
-      // While dragging with a barrel-initiated erase session:
-      // - If we actually saw the barrel bitmask (buttons & 32/64/2), releasing it mid-stroke
-      //   for 2 consecutive move frames (or an explicit button 5/6/2 release) switches seamlessly
-      //   back to drawing with the user's selected tool (just like Samsung Notes).
-      // - If Chrome Android stripped bit 32 on pointerdown and we entered via hover latch,
-      //   keep erasing for the full drag until pointerup.
-      if (activeErase && activeErase.pointerId === e.pointerId) {
-        if (activeErase.startedByBarrel) {
-          const barrelNowHeld = isStylusEraserButtonsHeld(e);
-          if (barrelNowHeld) {
-            activeErase.sawBarrelBitDuringSession = true;
-            activeErase.zeroBarrelFrames = 0;
-            lastBarrelSeenAtRef.current = performance.now();
-          } else {
-            const explicitRelease = e.button === 5 || e.button === 6 || e.button === 2;
-            if (activeErase.sawBarrelBitDuringSession || explicitRelease) {
-              activeErase.zeroBarrelFrames += 1;
-              if (explicitRelease || activeErase.zeroBarrelFrames >= 2) {
-                commitActiveEraseRef();
-                lastBarrelSeenAtRef.current = 0;
-                setBarrelEraseHeld(false, false);
-                setEraserCursor(null);
-                if ((e.buttons & 1) !== 0 && onStrokeCreate) {
-                  beginStroke(e, lastUserToolRef.current);
-                }
-                return;
-              }
-            }
+      // While dragging with a barrel-initiated erase session, use pure transition logic
+      if (activeErase && activeErase.pointerId === e.pointerId && activeErase.startedByBarrel) {
+        const res = resolveBarrelEraseMove({
+          event: e,
+          sawBarrelBitDuringSession: activeErase.sawBarrelBitDuringSession,
+          zeroBarrelFrames: activeErase.zeroBarrelFrames,
+        });
+        activeErase.sawBarrelBitDuringSession = res.sawBarrelBitDuringSession;
+        activeErase.zeroBarrelFrames = res.zeroBarrelFrames;
+        if (res.transition === 'switch-back-to-draw' || res.transition === 'end-erase') {
+          commitActiveEraseRef();
+          stylusBarrelTracker.setEraseOwner(ownerIdRef.current, false);
+          stylusBarrelTracker.releaseBarrel(true);
+          setEraserCursor(null);
+          if (res.transition === 'switch-back-to-draw' && onStrokeCreateRef.current) {
+            beginStroke(e, lastUserToolRef.current);
           }
-        }
-      } else {
-        if (barrelHeld) {
-          hoverZeroButtonsStreakRef.current = 0;
-          lastBarrelSeenAtRef.current = performance.now();
-          setBarrelEraseHeld(true, true);
-        } else if ((e.buttons ?? 0) === 0 && (e.pressure ?? 0) === 0) {
-          // Only clear hover barrel latch after 2 clean zero-button/zero-pressure hover frames
-          // so a single stray One UI drop before pointerdown never kills erasing.
-          hoverZeroButtonsStreakRef.current += 1;
-          if (hoverZeroButtonsStreakRef.current >= 2) {
-            lastBarrelSeenAtRef.current = 0;
-            if (barrelEraseHeldRef.current) {
-              setBarrelEraseHeld(false, false);
-            }
-          }
+          return;
         }
       }
     }
 
-    if ((annotationMode === 'eraser' || barrelEraseHeldRef.current) && e.pointerType !== 'touch') {
+    if (
+      (annotationMode === 'eraser' || stylusBarrelTracker.isBarrelActive()) &&
+      e.pointerType !== 'touch'
+    ) {
       const local = toLocalPxPoint(e.clientX, e.clientY);
       setEraserCursor({ x: local.x, y: local.y });
     }
@@ -823,19 +856,13 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     e.preventDefault();
 
     // Sample coalesced hardware events for silky high-Hz S Pen handwriting!
-    const nativeEv = e.nativeEvent as PointerEvent & {
-      getCoalescedEvents?: () => PointerEvent[];
-    };
-    const samples =
-      isPen && typeof nativeEv.getCoalescedEvents === 'function'
-        ? nativeEv.getCoalescedEvents()
-        : [nativeEv];
+    const samples = coalescedSamples.length > 0 ? coalescedSamples : [nativeEv];
 
     const appended: StrokePoint[] = [];
     let lastPt = active.points[active.points.length - 1];
     let lastPressure = active.lastPressure;
 
-    for (const s of samples.length > 0 ? samples : [nativeEv]) {
+    for (const s of samples) {
       const pt = toPctPoint(s.clientX, s.clientY);
       const dist = lastPt ? Math.hypot(pt.x - lastPt.xPct, pt.y - lastPt.yPct) : 1;
       if (lastPt && dist < 0.14) continue;
@@ -883,24 +910,28 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       // Ignore synthetic events without capture
     }
 
-    // Clear barrel-erase state BEFORE unlocking touch-action so lifting the S Pen immediately
-    // restores finger scrolling on Samsung S24 Ultra (which often skips pointerleave).
+    // Clear barrel-erase ownership BEFORE unlocking touch-action so lifting the S Pen immediately
+    // restores finger scrolling on Samsung S24/S25 Ultra.
     if (isPen) {
       const wasBarrelHeld =
-        barrelEraseHeldRef.current || Boolean(wasEraseForPointer?.startedByBarrel);
-      hoverZeroButtonsStreakRef.current = 0;
+        stylusBarrelTracker.isBarrelActive() || Boolean(wasEraseForPointer?.startedByBarrel);
+      stylusBarrelTracker.setStylusDown(false);
+      stylusBarrelTracker.setEraseOwner(ownerIdRef.current, false);
+
       if (e.type === 'pointercancel') {
-        lastBarrelSeenAtRef.current = 0;
-        setBarrelEraseHeld(false, false);
-        setEraserCursor(null);
+        const recentContextMenu =
+          performance.now() - stylusBarrelTracker.getLastContextMenuAt() <= 200;
+        if (!isStylusEraserButtonsHeld(e) && !recentContextMenu) {
+          stylusBarrelTracker.releaseBarrel(true);
+          setEraserCursor(null);
+        }
       } else {
         const stillHeld = isStylusEraserButtonsHeld(e);
         if (!stillHeld) {
-          lastBarrelSeenAtRef.current = 0;
-        }
-        setBarrelEraseHeld(stillHeld, stillHeld);
-        if (!stillHeld && (wasBarrelHeld || annotationMode !== 'eraser')) {
-          setEraserCursor(null);
+          stylusBarrelTracker.releaseBarrel(true);
+          if (wasBarrelHeld || annotationMode !== 'eraser') {
+            setEraserCursor(null);
+          }
         }
       }
     }
@@ -911,11 +942,10 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   };
 
   const handleContainerPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Do NOT wipe the global barrel latch here — moving from toolbar/page-gap/child span
+    // onto this page must preserve S Pen barrel-button state.
     if (isStylusPointer(e.pointerType)) {
       if (!activeStrokeRef.current && !eraseSessionRef.current) {
-        hoverZeroButtonsStreakRef.current = 0;
-        lastBarrelSeenAtRef.current = 0;
-        setBarrelEraseHeld(false, false);
         clearPenHoverAndUnlock();
       }
     }
@@ -927,9 +957,6 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     const related = e.relatedTarget as Node | null;
     if (related && containerRef.current?.contains(related)) return;
     if (!activeStrokeRef.current && !eraseSessionRef.current) {
-      hoverZeroButtonsStreakRef.current = 0;
-      lastBarrelSeenAtRef.current = 0;
-      setBarrelEraseHeld(false, false);
       clearPenHoverAndUnlock();
       setEraserCursor(null);
     }
@@ -1027,7 +1054,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         if (
           isStylusSessionActive() ||
           penHoverRef.current ||
-          barrelEraseHeldRef.current ||
+          stylusBarrelTracker.isBarrelActive() ||
+          stylusBarrelTracker.isRecentPen() ||
           annotationMode !== 'select'
         ) {
           e.preventDefault();
@@ -1047,6 +1075,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         height: `${height}px`,
         borderColor: 'var(--border-hairline)',
         touchAction: computeBaseTouchAction(),
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
       }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-[3px]" />
@@ -1150,12 +1180,26 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => {
             if (isStylusPointer(e.pointerType)) {
-              if (isStylusEraserButton(e) && onCommitErase) {
-                setBarrelEraseHeld(true, false);
-                beginErase(e, true);
+              clearPenHoverTimer();
+              penHoverRef.current = true;
+              lockContainerTouch(true);
+              stylusBarrelTracker.setStylusDown(true);
+              const now = performance.now();
+              const action = resolveStylusDownAction({
+                event: e,
+                annotationMode,
+                hoverBarrelLatched: stylusBarrelTracker.isBarrelActive(now),
+                lastBarrelSeenAt: stylusBarrelTracker.getState().lastBarrelSeenAt,
+                now,
+              });
+              if (action === 'barrel-erase') {
+                stylusBarrelTracker.setEraseOwner(ownerIdRef.current, true);
+                if (onCommitEraseRef.current) {
+                  beginErase(e, true);
+                }
                 return;
               }
-              if (onStrokeCreate) {
+              if (onStrokeCreateRef.current) {
                 beginStroke(e, 'free-highlight');
                 return;
               }

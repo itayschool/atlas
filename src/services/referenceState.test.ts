@@ -31,12 +31,12 @@ test('clamp helpers enforce safe bounds for page, PDF scale, and Tiktek web zoom
   assert.equal(clampHelperPage(-3), 1);
   assert.equal(clampHelperPage(4.9), 4);
   assert.equal(clampHelperPage(99, 12), 12);
-  assert.equal(clampHelperScale(0.1), 0.45);
-  assert.equal(clampHelperScale(9), 2.5);
-  assert.equal(clampWebZoom(0.1), 0.5);
-  assert.equal(clampWebZoom(5), 2.2);
+  assert.equal(clampHelperScale(0.05), 0.2);
+  assert.equal(clampHelperScale(9), 5.0);
+  assert.equal(clampWebZoom(0.1), 0.35);
+  assert.equal(clampWebZoom(5), 3.5);
   assert.equal(stepWebZoom(1, 0.15), 1.15);
-  assert.equal(stepWebZoom(0.55, -0.2), 0.5);
+  assert.equal(stepWebZoom(0.4, -0.2), 0.35);
 });
 
 test('parseReferenceStateMap sanitizes corrupted JSON and invalid fields', () => {
@@ -58,8 +58,8 @@ test('parseReferenceStateMap sanitizes corrupted JSON and invalid fields', () =>
   assert.equal(parsed['builtin:BUILTIN_FORMULAS'].customScale, 1.4);
   assert.equal(parsed['bad-entry'].page, 1);
   assert.equal(parsed['bad-entry'].zoomMode, 'fit-width');
-  assert.equal(parsed['bad-entry'].customScale, 2.5);
-  assert.equal(parsed['bad-entry'].webZoom, 0.5);
+  assert.equal(parsed['bad-entry'].customScale, 5.0);
+  assert.equal(parsed['bad-entry'].webZoom, 0.35);
 });
 
 test('pruneReferenceStateMap retains most recently updated entries', () => {

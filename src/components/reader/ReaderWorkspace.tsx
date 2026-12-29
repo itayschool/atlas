@@ -67,6 +67,7 @@ import {
 import {
   computeReadingPercent,
   estimateReadingMinutes,
+  stepPdfScale,
   stepRotation,
 } from '../../services/readerUtils';
 import {
@@ -477,13 +478,13 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         if (e.key === '=' || e.key === '+') {
           e.preventDefault();
           setZoomMode('custom');
-          setCustomScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))));
+          setCustomScale((s) => stepPdfScale(s, 1));
           return;
         }
         if (e.key === '-') {
           e.preventDefault();
           setZoomMode('custom');
-          setCustomScale((s) => Math.max(0.45, Number((s - 0.15).toFixed(2))));
+          setCustomScale((s) => stepPdfScale(s, -1));
           return;
         }
         if (e.key === '0' && pdf) {
@@ -564,10 +565,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         }
       } else if (e.key === '=' || e.key === '+') {
         setZoomMode('custom');
-        setCustomScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))));
+        setCustomScale((s) => stepPdfScale(s, 1));
       } else if (e.key === '-') {
         setZoomMode('custom');
-        setCustomScale((s) => Math.max(0.45, Number((s - 0.15).toFixed(2))));
+        setCustomScale((s) => stepPdfScale(s, -1));
       }
     };
 
@@ -1080,11 +1081,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           break;
         case 'zoom-in':
           setZoomMode('custom');
-          setCustomScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))));
+          setCustomScale((s) => stepPdfScale(s, 1));
           break;
         case 'zoom-out':
           setZoomMode('custom');
-          setCustomScale((s) => Math.max(0.45, Number((s - 0.15).toFixed(2))));
+          setCustomScale((s) => stepPdfScale(s, -1));
           break;
         case 'cycle-paper-filter':
           cyclePaperFilter();
@@ -1390,7 +1391,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   type="button"
                   onClick={() => {
                     setZoomMode('custom');
-                    setCustomScale(Math.max(0.45, Number((effectiveScale - 0.15).toFixed(2))));
+                    setCustomScale(stepPdfScale(effectiveScale, -1));
                   }}
                   aria-label={copy.zoomOut}
                   className="min-w-[30px] min-h-[30px] flex items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
@@ -1415,7 +1416,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   type="button"
                   onClick={() => {
                     setZoomMode('custom');
-                    setCustomScale(Math.min(2.5, Number((effectiveScale + 0.15).toFixed(2))));
+                    setCustomScale(stepPdfScale(effectiveScale, 1));
                   }}
                   aria-label={copy.zoomIn}
                   className="min-w-[30px] min-h-[30px] flex items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
@@ -2069,7 +2070,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       {/* Manual Area Highlight & Freehand Drawing / Highlighter Controls Bar */}
       {/* Subtle S Pen Side-Button Active Indicator */}
       {stylusButtonEraseActive && (
-        <div className="fixed bottom-18 sm:bottom-5 start-1/2 -translate-x-1/2 z-50 pointer-events-none daf-anim-pop">
+        <div className="fixed bottom-18 sm:bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none daf-anim-pop">
           <div className="lg-popover rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs font-semibold shadow-lg">
             <Eraser className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>{isHe ? 'מחק S Pen פעיל (שחרר לחזרה לעט)' : 'S Pen Eraser active (release to return)'}</span>

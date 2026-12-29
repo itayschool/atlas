@@ -1005,6 +1005,7 @@ input[type="range"].glass-slider::-moz-range-thumb {
   z-index: 2;
   user-select: text;
   -webkit-user-select: text;
+  -webkit-touch-callout: none;
 }
 
 .daf-text-layer :is(span, br) {
@@ -1030,13 +1031,25 @@ input[type="range"].glass-slider::-moz-range-thumb {
   outline: 2px solid rgba(234, 88, 12, 0.8);
 }
 
-/* Reader paper filters (8 page modes) */
+/* Reader paper filters (16 page modes) */
+.paper-filter-cream canvas {
+  filter: sepia(0.10) brightness(0.985) contrast(0.96);
+}
+
 .paper-filter-warm canvas {
   filter: sepia(0.24) brightness(0.97) contrast(0.98);
 }
 
 .paper-filter-sepia canvas {
   filter: sepia(0.46) brightness(0.91) contrast(0.95);
+}
+
+.paper-filter-parchment canvas {
+  filter: sepia(0.58) brightness(0.89) contrast(0.94) saturate(1.06);
+}
+
+.paper-filter-blush canvas {
+  filter: sepia(0.16) hue-rotate(308deg) saturate(0.75) brightness(0.97) contrast(0.97);
 }
 
 .paper-filter-sage canvas {
@@ -1047,8 +1060,24 @@ input[type="range"].glass-slider::-moz-range-thumb {
   filter: sepia(0.12) hue-rotate(175deg) saturate(0.75) brightness(0.97) contrast(0.98);
 }
 
+.paper-filter-e-ink canvas {
+  filter: grayscale(1) contrast(1.08) brightness(0.95);
+}
+
 .paper-filter-charcoal canvas {
   filter: invert(0.84) contrast(0.90) brightness(0.96);
+}
+
+.paper-filter-forest-dark canvas {
+  filter: invert(0.90) hue-rotate(155deg) sepia(0.14) brightness(0.92) contrast(0.95);
+}
+
+.paper-filter-amber-night canvas {
+  filter: invert(0.90) sepia(0.45) hue-rotate(165deg) brightness(0.90) contrast(0.94);
+}
+
+.paper-filter-plum-night canvas {
+  filter: invert(0.90) hue-rotate(242deg) sepia(0.16) brightness(0.91) contrast(0.95);
 }
 
 .paper-filter-dark-invert canvas {
@@ -1057,6 +1086,10 @@ input[type="range"].glass-slider::-moz-range-thumb {
 
 .paper-filter-midnight canvas {
   filter: invert(0.90) hue-rotate(196deg) sepia(0.18) brightness(0.92) contrast(0.95);
+}
+
+.paper-filter-oled canvas {
+  filter: invert(1) hue-rotate(180deg) contrast(1.04) brightness(0.92);
 }
 
 /* Subtle custom scrollbars */

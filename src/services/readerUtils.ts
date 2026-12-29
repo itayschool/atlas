@@ -32,6 +32,27 @@ export function stepRotation(current: PdfRotation, delta: 90 | -90): PdfRotation
 }
 
 /**
+ * Steps PDF zoom smoothly across an enlarged range (20% to 500%):
+ * fine steps when zoomed far out, comfortable steps near 100%, and faster steps when deeply zoomed in.
+ */
+export function stepPdfScale(
+  current: number,
+  direction: 1 | -1,
+  min = 0.2,
+  max = 5.0
+): number {
+  const safe = Number.isFinite(current) ? current : 1;
+  let step: number;
+  if (direction > 0) {
+    step = safe < 0.59 ? 0.05 : safe < 1.99 ? 0.15 : safe < 3.49 ? 0.25 : 0.5;
+  } else {
+    step = safe <= 0.6 ? 0.05 : safe <= 2.0 ? 0.15 : safe <= 3.5 ? 0.25 : 0.5;
+  }
+  const next = safe + direction * step;
+  return Number(Math.max(min, Math.min(max, next)).toFixed(2));
+}
+
+/**
  * Groups page numbers into display spreads for single-page, continuous, or two-page spread view.
  */
 export function buildPageSpreads(

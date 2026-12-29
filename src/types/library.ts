@@ -128,13 +128,21 @@ export interface AssetRecord {
 
 export type ReaderPaperFilter =
   | 'original'
+  | 'cream'
   | 'warm'
   | 'sepia'
+  | 'parchment'
+  | 'blush'
   | 'sage'
   | 'sky'
+  | 'e-ink'
   | 'charcoal'
+  | 'forest-dark'
+  | 'amber-night'
+  | 'plum-night'
   | 'dark-invert'
-  | 'midnight';
+  | 'midnight'
+  | 'oled';
 
 export type ThemeCategory = 'glass' | 'light' | 'dark';
 

@@ -12,6 +12,7 @@ import {
   saveReferenceState,
   stepWebZoom,
 } from '../../services/referenceState';
+import { stepPdfScale } from '../../services/readerUtils';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 
 interface BuiltinPdfViewerProps {
@@ -216,7 +217,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => handleZoomChange('custom', Math.max(0.5, customScale - 0.15))}
+                onClick={() => handleZoomChange('custom', stepPdfScale(customScale, -1))}
                 aria-label={copy.zoomOut}
                 className="lg-glass-orb min-w-[36px] min-h-[36px] cursor-pointer"
               >
@@ -234,7 +235,7 @@ export const BuiltinPdfViewer: React.FC<BuiltinPdfViewerProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleZoomChange('custom', Math.min(2.4, customScale + 0.15))}
+                onClick={() => handleZoomChange('custom', stepPdfScale(customScale, 1))}
                 aria-label={copy.zoomIn}
                 className="lg-glass-orb min-w-[36px] min-h-[36px] cursor-pointer"
               >

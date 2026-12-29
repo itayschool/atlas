@@ -170,7 +170,7 @@ export const THEME_PRESETS: ThemePreset[] = [
     nameHe: 'בהיר (Light)',
     nameEn: 'Light',
     category: 'light',
-    recommendedWallpaper: './wallpapers/Blue and Purple Light.png',
+    recommendedWallpaper: './wallpapers/Pink and Blue Light.png',
     tokens: {
       bgCanvas: '#EBF0F7',
       bgSurface: '#FFFFFF',

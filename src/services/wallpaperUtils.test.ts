@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { BUNDLED_WALLPAPERS } from '../data/themes';
+import { BUNDLED_WALLPAPERS, THEME_PRESETS } from '../data/themes';
 import {
   computePreviewDimensions,
   getWallpaperFullPath,
@@ -73,4 +73,12 @@ test('every bundled wallpaper has matching thumbnail and multi-resolution files 
       assert.ok(fs.statSync(resFull).size > 0, `Empty ${res} wallpaper for ${wp}`);
     }
   }
+});
+
+test('every bundled wallpaper is assigned to at least one website theme preset', () => {
+  const used = new Set(
+    THEME_PRESETS.map((theme) => theme.recommendedWallpaper.replace(/^\.\/wallpapers\//, ''))
+  );
+  const unused = BUNDLED_WALLPAPERS.filter((wp) => !used.has(wp));
+  assert.deepEqual(unused, [], `Unused wallpapers without a theme: ${unused.join(', ')}`);
 });

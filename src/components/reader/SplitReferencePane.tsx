@@ -28,6 +28,7 @@ import {
   saveReferenceState,
   stepWebZoom,
 } from '../../services/referenceState';
+import { stepPdfScale } from '../../services/readerUtils';
 import type { BookMeta, ReaderPaperFilter } from '../../types/library';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 
@@ -345,7 +346,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
 
             <button
               type="button"
-              onClick={() => handleZoomChange('custom', Math.max(0.5, customScale - 0.15))}
+              onClick={() => handleZoomChange('custom', stepPdfScale(customScale, -1))}
               aria-label={copy.zoomOut}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >
@@ -353,7 +354,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => handleZoomChange('custom', Math.min(2.2, customScale + 0.15))}
+              onClick={() => handleZoomChange('custom', stepPdfScale(customScale, 1))}
               aria-label={copy.zoomIn}
               className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:opacity-75 cursor-pointer"
             >

@@ -11,6 +11,7 @@ import {
   normalizeRotation,
   resolveEffectiveLayoutMode,
   segmentBionicWord,
+  stepPdfScale,
   stepRotation,
 } from './readerUtils.ts';
 import type { AnnotationRecord } from '../types/library.ts';
@@ -150,5 +151,17 @@ test('formatQuoteCitation emits clean Zotero-style citation in Hebrew and Englis
     language: 'he',
   });
   assert.equal(he, '> כל סדרה חסומה\n— אנליזה מתמטית, עמ׳ 7');
+});
+
+test('stepPdfScale steps smoothly across the enlarged 20% to 500% zoom range', () => {
+  assert.equal(stepPdfScale(1, 1), 1.15);
+  assert.equal(stepPdfScale(1, -1), 0.85);
+  assert.equal(stepPdfScale(0.4, -1), 0.35);
+  assert.equal(stepPdfScale(0.22, -1), 0.2);
+  assert.equal(stepPdfScale(0.2, -1), 0.2);
+  assert.equal(stepPdfScale(2.5, 1), 2.75);
+  assert.equal(stepPdfScale(4.0, 1), 4.5);
+  assert.equal(stepPdfScale(4.8, 1), 5.0);
+  assert.equal(stepPdfScale(5.0, 1), 5.0);
 });
 

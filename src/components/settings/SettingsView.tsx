@@ -56,6 +56,7 @@ import { PWAInstallButton } from '../common/PWAInstallButton';
 import { PWAUpdateRow } from '../common/PWAUpdateRow';
 import { ButtonEditorSection } from './ButtonEditorSection';
 import { motion } from 'framer-motion';
+import { performFactoryReset } from '../../services/factoryReset';
 import {
   WALLPAPER_RESOLUTIONS,
   createDownscaledPreviewUrl,
@@ -149,6 +150,8 @@ export const SettingsView: React.FC<{
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [confirmFactoryResetOpen, setConfirmFactoryResetOpen] = useState(false);
+  const [isResettingApp, setIsResettingApp] = useState(false);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
   const customStudioRef = useRef<HTMLElement>(null);
   const customNameInputRef = useRef<HTMLInputElement>(null);
@@ -1859,6 +1862,38 @@ export const SettingsView: React.FC<{
           </section>
         )}
 
+        {/* ── Factory Reset (Danger Zone) at bottom of Settings ── */}
+        <section className="pt-2">
+          <div
+            className="lg-grouped-list"
+            style={{ borderColor: 'rgba(239, 68, 68, 0.32)' }}
+          >
+            <div className="lg-grouped-row !flex-col sm:!flex-row sm:!items-center gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                  <h2 className="text-[14.5px] font-bold text-red-500">
+                    {isHe ? 'איפוס מלא של האפליקציה' : 'Reset Everything'}
+                  </h2>
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  {isHe
+                    ? 'מוחק לצמיתות את כל הספרים, ההערות, הסימניות, הרקעים שהעלית, המדפים וכל ההגדרות — ומחזיר את Atlas למצב של כניסה ראשונה.'
+                    : 'Permanently deletes all books, annotations, bookmarks, uploaded wallpapers, shelves, and settings — returning Atlas to a fresh first visit.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmFactoryResetOpen(true)}
+                className="shrink-0 inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isHe ? 'איפוס הכל' : 'Reset Everything'}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
       </div>
 
       {/* Confirm Empty Trash Modal */}
@@ -1918,6 +1953,78 @@ export const SettingsView: React.FC<{
               className="rounded-full px-5 h-10 text-sm font-semibold bg-red-600 text-white cursor-pointer"
             >
               {copy.confirm}
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* Confirm Factory Reset Warning Modal */}
+      <ModalDialog
+        open={confirmFactoryResetOpen}
+        title={isHe ? 'אזהרה: איפוס מלא של Atlas' : 'Warning: Reset Everything'}
+        onClose={() => {
+          if (!isResettingApp) setConfirmFactoryResetOpen(false);
+        }}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5">
+            <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+            <div className="space-y-1.5 text-sm leading-relaxed">
+              <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {isHe
+                  ? 'האם אתם בטוחים שברצונכם להמשיך?'
+                  : 'Are you sure you want to continue?'}
+              </p>
+              <p style={{ color: 'var(--text-secondary)' }}>
+                {isHe
+                  ? 'פעולה זו תמחק לצמיתות את כל הספרים, ההדגשות, הציורים, ההערות, הסימניות, המדפים, הרקעים האישיים וההגדרות. האפליקציה תיפתח מחדש כאילו זו הפעם הראשונה. לא ניתן לבטל פעולה זו.'
+                  : 'This will permanently delete all your books, highlights, drawings, notes, bookmarks, shelves, custom wallpapers, and settings. The app will reload as if opened for the very first time. This action cannot be undone.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={isResettingApp}
+              onClick={() => setConfirmFactoryResetOpen(false)}
+              className="glass-tile rounded-full px-4 h-10 text-sm font-medium cursor-pointer"
+            >
+              {copy.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={isResettingApp}
+              onClick={async () => {
+                setIsResettingApp(true);
+                try {
+                  await performFactoryReset({
+                    clearDatabase: async () => {
+                      await Promise.all([
+                        libraryDb.bookMeta.clear(),
+                        libraryDb.books.clear(),
+                        libraryDb.annotations.clear(),
+                        libraryDb.shelves.clear(),
+                        libraryDb.assets.clear(),
+                      ]);
+                      libraryDb.close();
+                    },
+                  });
+                } finally {
+                  window.location.replace(window.location.pathname || './');
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-full px-5 h-10 text-sm font-semibold bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white cursor-pointer transition-colors"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>
+                {isResettingApp
+                  ? isHe
+                    ? 'מאפס...'
+                    : 'Resetting...'
+                  : isHe
+                    ? 'כן, אפס הכל'
+                    : 'Yes, Reset Everything'}
+              </span>
             </button>
           </div>
         </div>

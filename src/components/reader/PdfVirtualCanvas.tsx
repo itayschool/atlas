@@ -14,6 +14,7 @@ import {
   computeScrollTopForZoomAnchor,
   type ZoomAnchor,
 } from '../../services/pdfZoom';
+import { MAX_PDF_SCALE, MIN_PDF_SCALE } from '../../services/referenceState';
 import type { EraserBehavior } from '../../services/inkEraser';
 import type {
   AnnotationRecord,
@@ -211,14 +212,14 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     const referenceWidth = isTwoPageVisible ? baseSize.width * 2 + spreadGap : baseSize.width;
 
     if (zoomMode === 'fit-width') {
-      return Math.min(2.4, Math.max(0.35, availW / Math.max(1, referenceWidth)));
+      return Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, availW / Math.max(1, referenceWidth)));
     }
     if (zoomMode === 'fit-page') {
       const sW = availW / Math.max(1, referenceWidth);
       const sH = availH / Math.max(1, baseSize.height);
-      return Math.min(2.4, Math.max(0.35, Math.min(sW, sH)));
+      return Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, Math.min(sW, sH)));
     }
-    return Math.min(2.5, Math.max(0.45, customScale));
+    return Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, customScale));
   }, [containerSize, baseSize, zoomMode, customScale, isTwoPageVisible]);
 
   const [visualScale, setVisualScale] = useState(effectiveScale);
@@ -354,7 +355,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
         };
       }
       const factor = Math.exp(-e.deltaY * 0.0018);
-      const next = Math.min(2.5, Math.max(0.45, Number((effectiveScale * factor).toFixed(3))));
+      const next = Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, Number((effectiveScale * factor).toFixed(3))));
       onPinchZoom(next);
     };
 
@@ -367,8 +368,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
       const pageNum = index + 1;
       const raw = pageSizes[pageNum] ?? baseSize;
       return {
-        width: Math.max(120, Math.floor(raw.width * visualScale)),
-        height: Math.max(160, Math.floor(raw.height * visualScale)),
+        width: Math.max(80, Math.floor(raw.width * visualScale)),
+        height: Math.max(110, Math.floor(raw.height * visualScale)),
       };
     },
     [pageSizes, baseSize, visualScale]
@@ -530,7 +531,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
           const dy = e.touches[0].clientY - e.touches[1].clientY;
           const dist = Math.hypot(dx, dy);
           const ratio = dist / pinchStartDistRef.current;
-          const next = Math.min(2.5, Math.max(0.45, pinchStartScaleRef.current * ratio));
+          const next = Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, pinchStartScaleRef.current * ratio));
           onPinchZoom(next);
         }
       }}
