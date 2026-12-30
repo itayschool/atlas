@@ -99,7 +99,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           exit={{ opacity: 0, scale: rm ? 1 : 1.03 }}
           transition={{ duration: rm ? 0.14 : 0.44, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-center px-6 select-none cursor-pointer overflow-hidden"
+          className="fixed inset-0 z-[120] w-full h-dvh flex flex-col items-center justify-center safe-px select-none cursor-pointer overflow-hidden"
           style={{ backgroundColor: 'var(--bg-canvas)' }}
         >
           {/* Opaque current wallpaper layer so homepage never bleeds through */}

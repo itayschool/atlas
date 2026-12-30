@@ -159,16 +159,6 @@ export const BUILTIN_BUTTON_CATALOG: BuiltinButtonSpec[] = [
     defaultOrder: 40,
   },
   {
-    id: 'rdr_inspector',
-    zone: 'reader_toolbar',
-    defaultLabelHe: 'הערות וסימניות',
-    defaultLabelEn: 'Notes & Marks',
-    defaultIcon: { kind: 'lucide', name: 'Highlighter' },
-    defaultSize: 'md',
-    defaultShape: 'rounded',
-    defaultOrder: 50,
-  },
-  {
     id: 'rdr_calculator',
     zone: 'reader_toolbar',
     defaultLabelHe: 'מחשבון',

@@ -9,20 +9,14 @@ import {
   BookOpen,
   Calculator,
   Compass,
-  Contrast,
   ExternalLink,
   FilePlus2,
   FunctionSquare,
-  Keyboard,
-  Languages,
   LayoutGrid,
   List,
-  Moon,
   Palette,
   Plus,
   Search,
-  Sparkles,
-  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -45,9 +39,6 @@ import {
   CINEMA_EASE,
   CinemaReveal,
   LIQUID_SPRING,
-  LiquidFocusPill,
-  LiquidOrb,
-  LiquidSlider,
   LiquidSurface,
 } from '../glass/LiquidGlass';
 import { CustomButtonView } from '../common/CustomButtonRenderer';
@@ -77,9 +68,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
     setSearchQuery,
     preferences,
     updatePreferences,
-    toggleLanguage,
-    allThemes,
-    activeTheme,
     copy,
     openBookReader,
     importFiles,
@@ -92,8 +80,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
     setBuiltinRefModal,
     setRoute,
     setShortcutsModalOpen,
-    calculatorWindow,
-    toggleCalculator,
     openCalculator,
   } = useWorkspace();
 
@@ -169,29 +155,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
     });
   };
 
-  const cycleTheme = () => {
-    const idx = allThemes.findIndex((t) => t.id === activeTheme.id);
-    const next = allThemes[(idx + 1) % allThemes.length];
-    if (next) {
-      updatePreferences({
-        themeId: next.id,
-        wallpaperId: next.recommendedWallpaper || preferences.wallpaperId,
-      });
-    }
-  };
-
-  const toggleLightDark = () => {
-    const targetId = activeTheme.tokens.isDark ? 'liquid-frost' : 'obsidian-glass';
-    const target = allThemes.find((t) => t.id === targetId);
-    if (target) {
-      updatePreferences({
-        themeId: target.id,
-        wallpaperId: target.recommendedWallpaper || preferences.wallpaperId,
-        wallpaperDim: target.tokens.isDark ? 18 : 10,
-      });
-    }
-  };
-
   const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
@@ -200,7 +163,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
     }
   };
 
-  const calcActive = calculatorWindow.open && !calculatorWindow.minimized;
   const isFilteredView = filter.kind !== 'all' || Boolean(searchQuery.trim());
   const showEmptyFilterState = filteredBooks.length === 0 && isFilteredView;
 
@@ -802,205 +764,88 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
         )}
 
         {/* ══════════════════════════════════════════════════════════════
-            3. SPACIOUS ATMOSPHERE & DISPLAY CONTROL DECK
+            3. ATMOSPHERE BACKDROP STRIP
            ══════════════════════════════════════════════════════════════ */}
         {!isFilteredView && !preferences.simpleMode && (
           <CinemaReveal className="pt-6 border-t border-[var(--separator)]">
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(380px,1fr)] gap-6 lg:gap-7 items-stretch">
-              {/* Live Backdrops Showcase */}
-              <LiquidSurface
-                variant="panel"
-                className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-6 space-y-4 min-w-0 flex flex-col justify-between"
-              >
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                      {isHe ? 'אווירה ורקעים' : 'Atmosphere'}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-                      {isHe ? 'החלף רקע וערכת נושא בלחיצה אחת' : 'Switch wallpaper & theme in one click'}
-                    </p>
-                  </div>
-                  <motion.button
-                    whileHover={calm ? undefined : { scale: 1.03 }}
-                    whileTap={calm ? undefined : { scale: 0.96 }}
-                    type="button"
-                    onClick={() => setRoute({ view: 'settings', tab: 'appearance' })}
-                    className="lg-optical-pill h-9.5 px-4.5 rounded-full text-xs sm:text-[13px] font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 shrink-0 whitespace-nowrap"
-                  >
-                    {copy.viewAll}
-                  </motion.button>
+            <LiquidSurface
+              variant="panel"
+              className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-6 space-y-4 min-w-0"
+            >
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                    {isHe ? 'אווירה ורקעים' : 'Atmosphere'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                    {isHe ? 'בחרו רקע למרחב העבודה' : 'Choose a backdrop for your workspace'}
+                  </p>
                 </div>
-
-                <div
-                  className="overflow-hidden rounded-[22px]"
-                  style={{
-                    WebkitMaskImage: isHe
-                      ? 'linear-gradient(to right, transparent 0px, black 44px, black 100%)'
-                      : 'linear-gradient(to left, transparent 0px, black 44px, black 100%)',
-                    maskImage: isHe
-                      ? 'linear-gradient(to right, transparent 0px, black 44px, black 100%)'
-                      : 'linear-gradient(to left, transparent 0px, black 44px, black 100%)',
-                  }}
+                <motion.button
+                  whileHover={calm ? undefined : { scale: 1.03 }}
+                  whileTap={calm ? undefined : { scale: 0.96 }}
+                  type="button"
+                  onClick={() => setRoute({ view: 'settings', tab: 'appearance' })}
+                  className="lg-optical-pill h-9.5 px-4.5 rounded-full text-xs sm:text-[13px] font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 shrink-0 whitespace-nowrap"
                 >
-                  <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
-                    {BUNDLED_WALLPAPERS.slice(0, 10).map((fileName) => {
-                      const path = `./wallpapers/${fileName}`;
-                      const active = preferences.wallpaperId === path;
-                      const isLightWp = fileName.includes('Light') || fileName.includes('Monochrome');
-                      return (
-                        <motion.button
-                          key={fileName}
-                          type="button"
-                          whileHover={calm ? undefined : { scale: 1.035, y: -2 }}
-                          whileTap={calm ? undefined : { scale: 0.97 }}
-                          transition={LIQUID_SPRING}
-                          onClick={() =>
-                            updatePreferences({
-                              wallpaperId: path,
-                              wallpaperAssetId: undefined,
-                              themeId: isLightWp ? 'liquid-frost' : 'obsidian-glass',
-                              wallpaperDim: isLightWp ? 10 : 18,
-                            })
-                          }
-                          className={`group relative w-48 sm:w-56 lg:w-60 h-28 sm:h-34 rounded-[22px] overflow-hidden shrink-0 cursor-pointer border-2 transition-colors ${
-                            active
-                              ? 'border-white shadow-[0_0_24px_rgba(255,255,255,0.42)]'
-                              : 'border-white/25 hover:border-white/75'
-                          }`}
-                        >
-                          <img
-                            src={encodeURI(getWallpaperThumbPath(path))}
-                            alt={stripWallpaperExtension(fileName)}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-transparent" />
-                          <span className="absolute bottom-2.5 start-3 end-3 text-start text-xs font-semibold text-white truncate">
-                            {stripWallpaperExtension(fileName)}
-                          </span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </LiquidSurface>
+                  {copy.viewAll}
+                </motion.button>
+              </div>
 
-              {/* Spacious Quick Display & Utility Deck */}
-              <LiquidSurface
-                variant="panel"
-                className="rounded-[28px] sm:rounded-[32px] p-5 sm:p-6 space-y-4 flex flex-col justify-between"
+              <div
+                className="overflow-hidden rounded-[22px]"
+                style={{
+                  WebkitMaskImage: isHe
+                    ? 'linear-gradient(to right, transparent 0px, black 44px, black 100%)'
+                    : 'linear-gradient(to left, transparent 0px, black 44px, black 100%)',
+                  maskImage: isHe
+                    ? 'linear-gradient(to right, transparent 0px, black 44px, black 100%)'
+                    : 'linear-gradient(to left, transparent 0px, black 44px, black 100%)',
+                }}
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <LiquidFocusPill
-                    active
-                    icon={<Palette className="w-4.5 h-4.5" strokeWidth={2.2} />}
-                    title={isHe ? activeTheme.nameHe : activeTheme.nameEn}
-                    subtitle={isHe ? 'ערכת זכוכית' : 'Theme'}
-                    onClick={cycleTheme}
-                  />
-                  <LiquidFocusPill
-                    active={preferences.glassIntensity === 'clear'}
-                    icon={<Sparkles className="w-4.5 h-4.5" strokeWidth={2.1} />}
-                    title={
-                      preferences.glassIntensity === 'clear'
-                        ? isHe
-                          ? 'זכוכית שקופה'
-                          : 'Clear Glass'
-                        : isHe
-                          ? 'זכוכית חלבית'
-                          : 'Frosted Glass'
-                    }
-                    subtitle={isHe ? 'סגנון משטח' : 'Surface Style'}
-                    onClick={() => {
-                      const next = preferences.glassIntensity === 'clear' ? 'frosted' : 'clear';
-                      updatePreferences({
-                        glassIntensity: next,
-                        buttonBlur: next === 'clear' ? 6 : 34,
-                      });
-                    }}
-                  />
+                <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
+                  {BUNDLED_WALLPAPERS.slice(0, 10).map((fileName) => {
+                    const path = `./wallpapers/${fileName}`;
+                    const active = preferences.wallpaperId === path;
+                    const isLightWp = fileName.includes('Light') || fileName.includes('Monochrome');
+                    return (
+                      <motion.button
+                        key={fileName}
+                        type="button"
+                        whileHover={calm ? undefined : { scale: 1.035, y: -2 }}
+                        whileTap={calm ? undefined : { scale: 0.97 }}
+                        transition={LIQUID_SPRING}
+                        onClick={() =>
+                          updatePreferences({
+                            wallpaperId: path,
+                            wallpaperAssetId: undefined,
+                            themeId: isLightWp ? 'liquid-frost' : 'obsidian-glass',
+                            wallpaperDim: isLightWp ? 10 : 18,
+                          })
+                        }
+                        className={`group relative w-44 sm:w-52 lg:w-56 h-26 sm:h-30 rounded-[20px] overflow-hidden shrink-0 cursor-pointer border-2 transition-colors ${
+                          active
+                            ? 'border-white shadow-[0_0_24px_rgba(255,255,255,0.42)]'
+                            : 'border-white/25 hover:border-white/75'
+                        }`}
+                      >
+                        <img
+                          src={encodeURI(getWallpaperThumbPath(path))}
+                          alt={stripWallpaperExtension(fileName)}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-transparent" />
+                        <span className="absolute bottom-2.5 start-3 end-3 text-start text-xs font-semibold text-white truncate">
+                          {stripWallpaperExtension(fileName)}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <LiquidSlider
-                    label={isHe ? 'טשטוש כפתורים' : 'Button Blur'}
-                    valueLabel={`${preferences.buttonBlur}px`}
-                    value={preferences.buttonBlur}
-                    min={0}
-                    max={40}
-                    startIcon={<Sparkles className="w-3.5 h-3.5" />}
-                    endIcon={<Sun className="w-3.5 h-3.5" />}
-                    onChange={(v) => updatePreferences({ buttonBlur: v })}
-                  />
-                  <LiquidSlider
-                    label={isHe ? 'החשכת כפתורים' : 'Button Dim'}
-                    valueLabel={`${preferences.buttonDim}%`}
-                    value={preferences.buttonDim}
-                    min={0}
-                    max={85}
-                    startIcon={<Contrast className="w-3.5 h-3.5" />}
-                    endIcon={<Moon className="w-3.5 h-3.5" />}
-                    onChange={(v) => updatePreferences({ buttonDim: v })}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-                  <div className="flex items-center gap-2">
-                    <LiquidOrb
-                      size="sm"
-                      active={!activeTheme.tokens.isDark}
-                      label={isHe ? 'בהיר / כהה' : 'Light / Dark'}
-                      onClick={toggleLightDark}
-                      className="h-10 w-10"
-                    >
-                      {activeTheme.tokens.isDark ? (
-                        <Moon className="w-4 h-4" />
-                      ) : (
-                        <Sun className="w-4 h-4" />
-                      )}
-                    </LiquidOrb>
-                    <LiquidOrb
-                      size="sm"
-                      label={copy.languageLabel}
-                      onClick={toggleLanguage}
-                      className="h-10 w-10"
-                    >
-                      <Languages className="w-4 h-4" />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      size="sm"
-                      active={calcActive}
-                      label={copy.calculator}
-                      onClick={toggleCalculator}
-                      className="h-10 w-10"
-                    >
-                      <Calculator className="w-4 h-4" />
-                    </LiquidOrb>
-                    <LiquidOrb
-                      size="sm"
-                      label={copy.shortcutsTitle}
-                      onClick={() => setShortcutsModalOpen(true)}
-                      className="h-10 w-10"
-                    >
-                      <Keyboard className="w-4 h-4" />
-                    </LiquidOrb>
-                  </div>
-
-                  <motion.button
-                    whileHover={calm ? undefined : { scale: 1.03 }}
-                    whileTap={calm ? undefined : { scale: 0.96 }}
-                    type="button"
-                    onClick={() => setRoute({ view: 'settings', tab: 'buttons' })}
-                    className="lg-optical-pill h-10 px-4.5 rounded-full text-xs sm:text-[13px] font-semibold text-[var(--text-primary)] cursor-pointer hover:bg-white/20 inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <span>{isHe ? 'עריכת כפתורים' : 'Edit Controls'}</span>
-                    <ForwardArrow className="w-3.5 h-3.5" />
-                  </motion.button>
-                </div>
-              </LiquidSurface>
-            </div>
+              </div>
+            </LiquidSurface>
           </CinemaReveal>
         )}
 

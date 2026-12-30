@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   Bookmark,
   BookOpen,
   Calculator,
+  Check,
   ChevronDown,
   Columns2,
   Download,
@@ -92,11 +93,14 @@ import { ModalDialog } from '../common/ModalDialog';
 import { DocxReaderView } from './DocxReaderView';
 import type { PdfAnnotationMode } from './PdfPageView';
 import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
-import { ReaderInspectorDrawer } from './ReaderInspectorDrawer';
 import { ReaderLeftDrawer, type LeftDrawerTab } from './ReaderLeftDrawer';
 import { ReadingRulerOverlay } from './ReadingRulerOverlay';
 import { SplitReferencePane, type ReferenceSource } from './SplitReferencePane';
 import { StudyTimerPopover } from './StudyTimerPopover';
+
+const DocsEditorPanel = lazy(() =>
+  import('./DocsEditorPanel').then((m) => ({ default: m.DocsEditorPanel }))
+);
 
 interface ReaderWorkspaceProps {
   bookId: number;
@@ -197,9 +201,23 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   // Left drawer & Right tool pane
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftDrawerTab>('toc');
-  const [rightTool, setRightTool] = useState<'none' | 'inspector' | 'reference'>(
+  const [rightTool, setRightTool] = useState<'none' | 'reference' | 'docs'>(
     initialBuiltinRef ? 'reference' : 'none'
   );
+  const [pendingCommentPin, setPendingCommentPin] = useState<{
+    page: number;
+    xPct: number;
+    yPct: number;
+    anchorClientX: number;
+    anchorClientY: number;
+  } | null>(null);
+  const [commentPinDraft, setCommentPinDraft] = useState('');
+  const [activeCommentPin, setActiveCommentPin] = useState<{
+    annotation: AnnotationRecord;
+    anchorClientX: number;
+    anchorClientY: number;
+  } | null>(null);
+  const [editingCommentPinDraft, setEditingCommentPinDraft] = useState('');
   const [referenceSource, setReferenceSource] = useState<ReferenceSource>(
     initialBuiltinRef ?? {
       kind: 'builtin',
@@ -257,7 +275,6 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   const handleRedoRef = useRef<() => Promise<void>>(async () => undefined);
   const handleToggleBookmarkRef = useRef<() => Promise<void>>(async () => undefined);
   const [allowFingerDraw, setAllowFingerDraw] = useState(false);
-  const [selectedAnnotationId, setSelectedAnnotationId] = useState<number | null>(null);
 
   const [pendingSelection, setPendingSelection] = useState<{
     page: number;
@@ -686,18 +703,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     const saved = { ...record, id };
     setAnnotations((prev) => [...prev, saved]);
     pushUndo({ kind: 'create', page, record: saved });
-    setSelectedAnnotationId(id);
-    setRightTool('inspector');
   };
 
   const handleAddComment = useCallback(
-    async (page: number, note: string) => {
+    async (page: number, note: string, rects: NormalizedRect[] = []) => {
       const now = Date.now();
       const record: Omit<AnnotationRecord, 'id'> = {
         bookId,
         type: 'comment',
         page,
-        rects: [],
+        rects,
         text: '',
         color: 'sky',
         note,
@@ -1041,7 +1056,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           void handleToggleBookmark();
           break;
         case 'toggle-inspector':
-          setRightTool((t) => (t === 'inspector' ? 'none' : 'inspector'));
+          setAnnotationMode((m) => (m === 'comment' ? 'select' : 'comment'));
           break;
         case 'toggle-search':
           setLeftTab('search');
@@ -1111,6 +1126,12 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           break;
         case 'toggle-eraser-mode':
           setAnnotationMode((m) => (m === 'eraser' ? 'select' : 'eraser'));
+          break;
+        case 'toggle-comment-mode':
+          setAnnotationMode((m) => (m === 'comment' ? 'select' : 'comment'));
+          break;
+        case 'toggle-docs':
+          setRightTool((t) => (t === 'docs' ? 'none' : 'docs'));
           break;
         case 'toggle-references':
           setRightTool((t) => (t === 'reference' ? 'none' : 'reference'));
@@ -1190,7 +1211,6 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       (btn.id === 'rdr_toc' && leftDrawerOpen) ||
       (btn.id === 'rdr_area_highlight' && annotationMode === 'area') ||
       (btn.id === 'rdr_bookmark' && Boolean(currentPageBookmark)) ||
-      (btn.id === 'rdr_inspector' && rightTool === 'inspector') ||
       (btn.id === 'rdr_references' && rightTool === 'reference' && !isTiktekActive) ||
       (btn.id === 'rdr_fullscreen' && isFullscreen) ||
       isCalcActive ||
@@ -1210,9 +1230,6 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           break;
         case 'rdr_bookmark':
           void handleToggleBookmark();
-          break;
-        case 'rdr_inspector':
-          setRightTool((t) => (t === 'inspector' ? 'none' : 'inspector'));
           break;
         case 'rdr_calculator':
           toggleCalculator();
@@ -1251,7 +1268,6 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     const showTextPill = btn.id === 'rdr_references' || btn.id === 'rdr_tiktek';
     const hiddenResponsiveClass =
       btn.id === 'rdr_search' ||
-      btn.id === 'rdr_inspector' ||
       btn.id === 'rdr_calculator' ||
       btn.id === 'rdr_download_page' ||
       btn.id === 'rdr_fullscreen' ||
@@ -1331,37 +1347,45 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       {/* Frosted Liquid Glass Reader Top Toolbar — Balanced 3-Cluster Layout */}
       {!focusMode && (
       <header
-        className="relative z-40 glass-bar lg-bar-tint min-h-[54px] sm:min-h-[58px] shrink-0 border-x-0 border-t-0 px-2.5 sm:px-5 py-1.5 sm:py-2 flex items-center justify-between gap-2 sm:gap-3 safe-pt"
+        className={`relative z-40 glass-bar lg-bar-tint shrink-0 border-x-0 border-t-0 safe-pt safe-px flex items-center justify-between gap-1.5 sm:gap-3 ${
+          preferences.readerHeaderCompact
+            ? 'min-h-[44px] sm:min-h-[48px] py-1'
+            : 'min-h-[52px] sm:min-h-[58px] py-1.5 sm:py-2'
+        }`}
       >
         {/* START CLUSTER: Navigation, Contents, Search & Title */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 justify-start overflow-hidden">
+        <div className="relative z-10 flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[44%] lg:max-w-[24%] xl:max-w-[26%] overflow-hidden">
           <button
             type="button"
             onClick={handleBackToLibrary}
             aria-label={copy.backToLibrary}
-            className="glass-tile rounded-full inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] cursor-pointer shrink-0 whitespace-nowrap"
+            className={`glass-tile rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
+              preferences.readerHeaderCompact
+                ? 'px-2 py-1 min-h-[34px] min-w-[34px]'
+                : 'px-2.5 sm:px-3 py-1.5 min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px]'
+            }`}
           >
             {preferences.language === 'he' ? (
               <ArrowRight className="w-4 h-4 shrink-0" />
             ) : (
               <ArrowLeft className="w-4 h-4 shrink-0" />
             )}
-            <span className="hidden sm:inline">{copy.backToLibrary}</span>
+            <span className="hidden sm:inline reader-landscape-compact-hide">{copy.backToLibrary}</span>
           </button>
 
           {resolvedToolbarButtons
             .filter((b) => b.id === 'rdr_toc' || b.id === 'rdr_search')
             .map(renderBuiltinToolbarButton)}
 
-          <h1 className="text-[13px] sm:text-sm font-semibold truncate min-w-0 flex-1 ps-0.5 sm:ps-1">
+          <h1 className="hidden sm:block text-[13px] sm:text-sm font-semibold truncate min-w-0 flex-1 ps-0.5 sm:ps-1">
             {bookMeta ? bookMeta.displayName || bookMeta.title : '...'}
           </h1>
         </div>
 
         {/* CENTER CLUSTER: Page Navigator, Zoom & Annotation Tools Capsule */}
-        <div className="hidden md:flex items-center justify-center gap-2 shrink-0">
+        <div className="hidden lg:flex items-center justify-center gap-2 min-w-0 flex-1 px-1 overflow-hidden">
           {isPdf && pdf && (
-            <div className="lg-optical-pill rounded-full px-2 py-1 flex items-center gap-1.5">
+            <div className="lg-optical-pill rounded-full px-2 py-1 flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar">
               <form
                 dir="ltr"
                 onSubmit={(e) => {
@@ -1497,7 +1521,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   onClick={() => setRotationOffset((cur) => stepRotation(cur, 90))}
                   title={preferences.language === 'he' ? 'סיבוב עמוד 90°' : 'Rotate 90°'}
                   aria-label={preferences.language === 'he' ? 'סיבוב עמוד' : 'Rotate page'}
-                  className="hidden xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
+                  className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
                   style={{
                     color: rotationOffset !== 0 ? 'var(--accent-primary)' : 'var(--text-secondary)',
                   }}
@@ -1510,7 +1534,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   onClick={cyclePaperFilter}
                   title={preferences.language === 'he' ? 'מצב דף (מקורי/חם/כהה)' : 'Cycle paper filter'}
                   aria-label={preferences.language === 'he' ? 'מצב דף' : 'Paper filter'}
-                  className="hidden xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
+                  className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
                   style={{
                     color:
                       preferences.paperFilter !== 'original'
@@ -1526,7 +1550,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   onClick={() => void handleDownloadCurrentPage()}
                   title={preferences.language === 'he' ? 'הורדת עמוד כתמונה' : 'Download page PNG'}
                   aria-label={preferences.language === 'he' ? 'הורדת עמוד' : 'Download page'}
-                  className="hidden xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
+                  className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -1560,7 +1584,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           )}
         </div>
 
-        {/* END CLUSTER: Bookmark, Tools, Calc, Tiktek, References & Overflow */}
+        {/* END CLUSTER: Bookmark, Tools, Calc, Docs, References & Overflow */}
         <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
           {isPdf && pdf && (
             <form
@@ -1569,7 +1593,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 e.preventDefault();
                 jumpToPage(Number(pageInput) || currentPage);
               }}
-              className="flex md:hidden items-center gap-1 text-[11px] font-mono-num shrink-0 bg-[var(--fill-tertiary)] border border-[var(--separator)] rounded-full px-1.5 py-0.5"
+              className="flex lg:hidden items-center gap-1 text-[11px] font-mono-num shrink-0 bg-[var(--fill-tertiary)] border border-[var(--separator)] rounded-full px-1.5 py-0.5"
             >
               <input
                 type="text"
@@ -1595,7 +1619,27 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             )
             .map(renderBuiltinToolbarButton)}
 
-          <div className="hidden sm:inline-flex">
+          {/* Dedicated Docs Studio Toggle */}
+          <button
+            type="button"
+            onClick={() => setRightTool((t) => (t === 'docs' ? 'none' : 'docs'))}
+            aria-label={isHe ? 'עורך מסמכים' : 'Docs Studio'}
+            title={isHe ? 'עורך מסמכים' : 'Docs Studio'}
+            aria-pressed={rightTool === 'docs'}
+            data-testid="reader-docs-toggle"
+            className={`glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center cursor-pointer ${
+              rightTool === 'docs' ? 'glass-tile-active' : ''
+            }`}
+            style={
+              rightTool === 'docs'
+                ? { color: 'var(--accent-primary)' }
+                : { color: 'var(--text-secondary)' }
+            }
+          >
+            <FileText className="w-4 h-4" />
+          </button>
+
+          <div className="hidden sm:inline-flex reader-landscape-compact-hide">
             <StudyTimerPopover />
           </div>
 
@@ -1988,17 +2032,6 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   <Calculator className="w-4 h-4" />
                   <span>{copy.calculator}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRightTool('inspector');
-                    setOverflowOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
-                >
-                  <Highlighter className="w-4 h-4" />
-                  <span>{copy.inspector}</span>
-                </button>
 
                 {customMenuButtons.length > 0 && (
                   <>
@@ -2082,7 +2115,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         annotationMode !== 'select' &&
         !(stylusButtonEraseActive && lastToolBeforeStylusEraseRef.current === 'select') && (
         <div
-          className="glass-bar shrink-0 border-x-0 border-t-0 px-2.5 sm:px-5 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 text-xs daf-anim-fade"
+          className="glass-bar rounded-none shrink-0 border-x-0 border-t-0 safe-px py-1.5 sm:py-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 text-xs daf-anim-fade"
         >
           {/* Mode Switcher — fits cleanly on 390px mobile without clipped edges */}
           <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar flex-nowrap shrink-0">
@@ -2091,6 +2124,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               [
                 { id: 'select' as const, icon: MousePointer2, label: preferences.language === 'he' ? 'בחירה' : 'Select' },
                 { id: 'area' as const, icon: Scan, label: preferences.language === 'he' ? 'אזור' : 'Area' },
+                { id: 'comment' as const, icon: MessageSquarePlus, label: preferences.language === 'he' ? 'תגובה' : 'Comment' },
                 { id: 'draw' as const, icon: PenTool, label: preferences.language === 'he' ? 'עט' : 'Pen' },
                 { id: 'free-highlight' as const, icon: Highlighter, label: preferences.language === 'he' ? 'מרקר' : 'Mark' },
                 { id: 'eraser' as const, icon: Eraser, label: preferences.language === 'he' ? 'מחק' : 'Erase' },
@@ -2125,7 +2159,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           </div>
 
           {/* Active Tool Controls */}
-          {annotationMode === 'area' ? (
+          {annotationMode === 'comment' ? (
+            <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <span>
+                {isHe
+                  ? 'לחצו במקום כלשהו בעמוד להצמדת תגובה'
+                  : 'Click anywhere on the page to pin a comment'}
+              </span>
+            </div>
+          ) : annotationMode === 'area' ? (
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline opacity-75">{copy.areaHighlightHint}</span>
               {HIGHLIGHT_OPTIONS.map((opt) => (
@@ -2576,9 +2619,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 void handleCommitErase(payload);
               }}
               onStylusButtonEraseChange={handleStylusButtonEraseChange}
-              onSelectAnnotation={(ann) => {
-                setSelectedAnnotationId(ann.id ?? null);
-                setRightTool('inspector');
+              onSelectAnnotation={() => {}}
+              onPlaceCommentPin={(payload) => {
+                setActiveCommentPin(null);
+                setCommentPinDraft('');
+                setPendingCommentPin(payload);
+              }}
+              onOpenCommentPin={(payload) => {
+                setPendingCommentPin(null);
+                setEditingCommentPinDraft(payload.annotation.note || '');
+                setActiveCommentPin(payload);
               }}
               onPinchZoom={(nextScale) => {
                 setZoomMode('custom');
@@ -2613,19 +2663,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         {/* Right Split Pane (Desktop/Wide Tablet) */}
         {showSplitPane && (
           <div className="flex-1 min-w-[280px] min-h-0 flex flex-col overflow-hidden">
-            {rightTool === 'inspector' && bookMeta && (
-              <ReaderInspectorDrawer
-                book={bookMeta}
-                currentPage={currentPage}
-                annotations={annotations}
-                selectedAnnotationId={selectedAnnotationId}
-                onJumpToPage={jumpToPage}
-                onAddComment={handleAddComment}
-                onUpdateScratchpad={(html) => updateBookScratchpad(bookId, html)}
-                onUpdateAnnotation={handleUpdateAnnotationRecord}
-                onDeleteAnnotation={handleDeleteAnnotationRecord}
-                onClose={() => setRightTool('none')}
-              />
+
+            {rightTool === 'docs' && bookMeta && (
+              <Suspense fallback={null}>
+                <DocsEditorPanel
+                  book={bookMeta}
+                  currentPage={currentPage}
+                  onUpdateScratchpad={(html) => updateBookScratchpad(bookId, html)}
+                  onClose={() => setRightTool('none')}
+                />
+              </Suspense>
             )}
 
             {rightTool === 'reference' && (
@@ -2647,22 +2694,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             className="absolute inset-0 z-30 flex flex-col daf-anim-sheet"
             style={{ backgroundColor: 'var(--bg-surface)' }}
           >
-            {rightTool === 'inspector' && bookMeta && (
-              <ReaderInspectorDrawer
-                book={bookMeta}
-                currentPage={currentPage}
-                annotations={annotations}
-                selectedAnnotationId={selectedAnnotationId}
-                onJumpToPage={(page) => {
-                  jumpToPage(page);
-                  setRightTool('none');
-                }}
-                onAddComment={handleAddComment}
-                onUpdateScratchpad={(html) => updateBookScratchpad(bookId, html)}
-                onUpdateAnnotation={handleUpdateAnnotationRecord}
-                onDeleteAnnotation={handleDeleteAnnotationRecord}
-                onClose={() => setRightTool('none')}
-              />
+
+            {rightTool === 'docs' && bookMeta && (
+              <Suspense fallback={null}>
+                <DocsEditorPanel
+                  book={bookMeta}
+                  currentPage={currentPage}
+                  onUpdateScratchpad={(html) => updateBookScratchpad(bookId, html)}
+                  onClose={() => setRightTool('none')}
+                />
+              </Suspense>
             )}
 
             {rightTool === 'reference' && (
@@ -2734,19 +2775,21 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           )}
           <button
             type="button"
-            onClick={() => setRightTool('inspector')}
-            aria-label={copy.inspector}
-            className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
+            onClick={() => setRightTool((t) => (t === 'docs' ? 'none' : 'docs'))}
+            aria-label={isHe ? 'עורך מסמכים' : 'Docs Studio'}
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+            style={{
+              color: rightTool === 'docs' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            }}
           >
-            <Highlighter className="w-[18px] h-[18px]" />
-            <span className="text-[10px] font-medium">{isHe ? 'הערות' : 'Notes'}</span>
+            <FileText className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium">{isHe ? 'מסמך' : 'Docs'}</span>
           </button>
           <button
             type="button"
             onClick={toggleCalculator}
             aria-label={copy.calculator}
-            className="min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl cursor-pointer"
             style={{
               color:
                 calculatorWindow.open && !calculatorWindow.minimized
@@ -2864,6 +2907,166 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               </div>
             </form>
           )}
+        </div>
+      )}
+
+      {/* Anchored Pinned Comment Composer Popup */}
+      {pendingCommentPin && (
+        <div
+          data-testid="pdf-comment-composer"
+          className="fixed z-50 lg-popover rounded-[var(--radius-tile)] p-3 w-[272px] max-w-[calc(100vw-24px)] daf-anim-pop"
+          style={{
+            left: `${Math.min(window.innerWidth - 284, Math.max(12, pendingCommentPin.anchorClientX - 136))}px`,
+            top: `${Math.min(window.innerHeight - 190, Math.max(58, pendingCommentPin.anchorClientY + 10))}px`,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const text = commentPinDraft.trim();
+              if (!text) return;
+              const { page, xPct, yPct } = pendingCommentPin;
+              await handleAddComment(page, text, [{ xPct, yPct, wPct: 0, hPct: 0 }]);
+              setPendingCommentPin(null);
+              setCommentPinDraft('');
+              pushToast(isHe ? 'התגובה הוצמדה לעמוד' : 'Comment pinned', 'success');
+            }}
+            className="space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent-primary)' }}>
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                {isHe ? `תגובה · עמ׳ ${pendingCommentPin.page}` : `Comment · p. ${pendingCommentPin.page}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPendingCommentPin(null)}
+                aria-label={copy.close}
+                className="p-0.5 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <textarea
+              value={commentPinDraft}
+              onChange={(e) => setCommentPinDraft(e.target.value)}
+              placeholder={isHe ? 'כתבו תגובה…' : 'Write a comment…'}
+              rows={3}
+              autoFocus
+              className="glass-input w-full rounded-[var(--radius-input)] px-2.5 py-1.5 text-xs resize-none"
+            />
+            <div className="flex justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPendingCommentPin(null)}
+                className="glass-tile px-2.5 py-1 text-xs cursor-pointer"
+              >
+                {copy.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={!commentPinDraft.trim()}
+                className="glass-tile-primary px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-45"
+              >
+                {isHe ? 'שמירה' : 'Pin'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Anchored Pinned Comment View/Edit/Resolve/Delete Popover */}
+      {activeCommentPin && (
+        <div
+          data-testid="pdf-comment-popover"
+          className="fixed z-50 lg-popover rounded-[var(--radius-tile)] p-3 w-[280px] max-w-[calc(100vw-24px)] daf-anim-pop space-y-2"
+          style={{
+            left: `${Math.min(window.innerWidth - 292, Math.max(12, activeCommentPin.anchorClientX - 140))}px`,
+            top: `${Math.min(window.innerHeight - 210, Math.max(58, activeCommentPin.anchorClientY + 14))}px`,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent-primary)' }}>
+              <MessageSquarePlus className="w-3.5 h-3.5" />
+              {isHe ? `עמ׳ ${activeCommentPin.annotation.page}` : `Page ${activeCommentPin.annotation.page}`}
+              {activeCommentPin.annotation.resolved && (
+                <span className="opacity-70">· {isHe ? 'טופל' : 'Resolved'}</span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveCommentPin(null)}
+              aria-label={copy.close}
+              className="p-0.5 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <textarea
+            value={editingCommentPinDraft}
+            onChange={(e) => setEditingCommentPinDraft(e.target.value)}
+            rows={3}
+            className="glass-input w-full rounded-[var(--radius-input)] px-2.5 py-1.5 text-xs resize-none"
+          />
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = activeCommentPin.annotation.id;
+                  if (id != null) {
+                    const nextResolved = !activeCommentPin.annotation.resolved;
+                    await handleUpdateAnnotationRecord(id, { resolved: nextResolved });
+                    setActiveCommentPin({
+                      ...activeCommentPin,
+                      annotation: { ...activeCommentPin.annotation, resolved: nextResolved },
+                    });
+                  }
+                }}
+                title={isHe ? 'סימון כטופל' : 'Toggle resolved'}
+                className="glass-tile p-1.5 cursor-pointer"
+                style={{
+                  color: activeCommentPin.annotation.resolved
+                    ? 'var(--accent-primary)'
+                    : 'var(--text-secondary)',
+                }}
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = activeCommentPin.annotation.id;
+                  if (id != null) {
+                    await handleDeleteAnnotationRecord(id);
+                  }
+                  setActiveCommentPin(null);
+                }}
+                title={isHe ? 'מחיקה' : 'Delete comment'}
+                className="glass-tile p-1.5 text-red-500 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={!editingCommentPinDraft.trim()}
+              onClick={async () => {
+                const id = activeCommentPin.annotation.id;
+                const nextNote = editingCommentPinDraft.trim();
+                if (id != null && nextNote) {
+                  await handleUpdateAnnotationRecord(id, { note: nextNote });
+                  pushToast(copy.saveNote, 'success');
+                }
+                setActiveCommentPin(null);
+              }}
+              className="glass-tile-primary px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-45"
+            >
+              {isHe ? 'עדכון' : 'Save'}
+            </button>
+          </div>
         </div>
       )}
 

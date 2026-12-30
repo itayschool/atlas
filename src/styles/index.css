@@ -55,11 +55,12 @@
   --border-alpha: 38%;
   --specular-alpha: 62%;
 
-  --radius-panel: 30px;
-  --radius-tile: 18px;
-  --radius-card: 28px;
-  --radius-input: 16px;
-  --radius-inner: 14px;
+  --radius-panel: 36px;
+  --radius-tile: 22px;
+  --radius-card: 30px;
+  --radius-input: 20px;
+  --radius-inner: 16px;
+  --radius-pill: 9999px;
 
   --mesh-a: transparent;
   --mesh-b: transparent;
@@ -547,20 +548,239 @@ html.dim-buttons-dark .lg-popover {
   transform: scale(0.96);
 }
 
-.tile-style-soft .glass-tile {
-  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
-  border-color: var(--separator);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+/* ── Button Tile Styles (applies across ALL pills, orbs, tiles & controls) ── */
+html.tile-style-soft .glass-tile,
+html.tile-style-soft .lg-optical-pill,
+html.tile-style-soft .lg-glass-orb,
+html.tile-style-soft .lg-focus-pill,
+html.tile-style-soft .lg-capsule,
+html.tile-style-soft .glass-segmented,
+html.tile-style-soft .lg-slider-shell {
+  background: color-mix(in srgb, var(--bg-surface) 82%, var(--accent-primary) 5%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent) !important;
+  box-shadow: 0 3px 12px -4px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
-.tile-style-outlined .glass-tile {
-  background: transparent;
-  border: 1px solid var(--lg-rim);
-  box-shadow: none;
+html.tile-style-soft .glass-tile:hover:not(:disabled),
+html.tile-style-soft .lg-optical-pill:hover:not(:disabled),
+html.tile-style-soft .lg-glass-orb:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg-surface) 92%, var(--accent-primary) 8%) !important;
 }
 
-.tile-style-outlined .glass-tile:hover:not(:disabled) {
-  background: var(--fill-quaternary);
+html.tile-style-outlined .glass-tile,
+html.tile-style-outlined .lg-optical-pill,
+html.tile-style-outlined .lg-glass-orb,
+html.tile-style-outlined .lg-focus-pill,
+html.tile-style-outlined .lg-capsule,
+html.tile-style-outlined .glass-segmented,
+html.tile-style-outlined .lg-slider-shell {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1.5px solid color-mix(in srgb, var(--text-primary) 34%, transparent) !important;
+  box-shadow: none !important;
+}
+
+html.tile-style-outlined .glass-tile:hover:not(:disabled),
+html.tile-style-outlined .lg-optical-pill:hover:not(:disabled),
+html.tile-style-outlined .lg-glass-orb:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important;
+  border-color: var(--accent-primary) !important;
+}
+
+html.tile-style-outlined .glass-tile-primary {
+  background: transparent !important;
+  color: var(--accent-primary) !important;
+  border: 1.75px solid var(--accent-primary) !important;
+  box-shadow: none !important;
+}
+
+html.tile-style-soft .glass-tile-primary {
+  background: var(--accent-primary) !important;
+  color: var(--accent-text) !important;
+  border: none !important;
+  box-shadow: 0 6px 16px -6px var(--accent-glow) !important;
+}
+
+/* ── Glass Type Modes (Liquid Refraction · Frosted Satin · Crystal Prism) ── */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-popover {
+  background-color: color-mix(in srgb, var(--btn-dim-bg) 34%, transparent) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.24),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.26),
+    inset -1.5px 0 1px rgba(120, 205, 255, 0.28),
+    0 12px 32px -10px rgba(0, 0, 0, 0.42);
+}
+
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar {
+  backdrop-filter: url(#liquid-glass-refraction) blur(1.2px) saturate(185%) contrast(1.05) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.08) !important;
+}
+
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-popover {
+  backdrop-filter: blur(3px) saturate(175%) contrast(1.03) brightness(1.05) !important;
+  -webkit-backdrop-filter: blur(3px) saturate(175%) contrast(1.03) brightness(1.05) !important;
+}
+
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-tile {
+  backdrop-filter: blur(calc(max(var(--glass-blur), 16px) + 14px)) saturate(135%) contrast(0.95) brightness(1.02) !important;
+  -webkit-backdrop-filter: blur(calc(max(var(--glass-blur), 16px) + 14px)) saturate(135%) contrast(0.95) brightness(1.02) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--lg-pill-shadow);
+}
+
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-tile {
+  background-color: color-mix(in srgb, var(--btn-dim-bg) 22%, transparent) !important;
+  border-color: color-mix(in srgb, rgba(255, 255, 255, 0.92) 60%, var(--accent-primary) 26%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(95, 200, 255, 0.45),
+    inset 1.5px 0 0 rgba(255, 140, 215, 0.34),
+    inset -1.5px 0 0 rgba(105, 230, 255, 0.34),
+    0 14px 34px -12px rgba(0, 0, 0, 0.38);
+}
+
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
+html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar {
+  backdrop-filter: url(#liquid-glass-prism) blur(0.4px) saturate(160%) contrast(1.08) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(0.5px) saturate(160%) contrast(1.08) brightness(1.08) !important;
+}
+
+/* ── Global Dramatic Corner Geometry Overrides ── */
+html.corner-sharp .lg-optical-panel,
+html.corner-sharp .glass-card,
+html.corner-sharp .lg-popover,
+html.corner-sharp .lg-grouped-list,
+html.corner-sharp [data-testid="casio-shell"],
+html.corner-rounded .lg-optical-panel,
+html.corner-rounded .glass-card,
+html.corner-rounded .lg-popover,
+html.corner-rounded .lg-grouped-list,
+html.corner-rounded [data-testid="casio-shell"],
+html.corner-squircle .lg-optical-panel,
+html.corner-squircle .glass-card,
+html.corner-squircle .lg-popover,
+html.corner-squircle .lg-grouped-list,
+html.corner-squircle [data-testid="casio-shell"] {
+  border-radius: var(--radius-panel) !important;
+}
+
+html.corner-sharp .lg-optical-pill,
+html.corner-sharp .lg-capsule,
+html.corner-sharp .lg-focus-pill,
+html.corner-sharp .lg-slider-shell,
+html.corner-sharp .glass-segmented,
+html.corner-sharp .glass-tile,
+html.corner-sharp .glass-tile-primary,
+html.corner-sharp .lg-glass-orb,
+html.corner-sharp .lg-active-pill-bg,
+html.corner-rounded .lg-optical-pill,
+html.corner-rounded .lg-capsule,
+html.corner-rounded .lg-focus-pill,
+html.corner-rounded .lg-slider-shell,
+html.corner-rounded .glass-segmented,
+html.corner-rounded .glass-tile,
+html.corner-rounded .glass-tile-primary,
+html.corner-rounded .lg-glass-orb,
+html.corner-rounded .lg-active-pill-bg,
+html.corner-squircle .lg-optical-pill,
+html.corner-squircle .lg-capsule,
+html.corner-squircle .lg-focus-pill,
+html.corner-squircle .lg-slider-shell,
+html.corner-squircle .glass-segmented,
+html.corner-squircle .glass-tile,
+html.corner-squircle .glass-tile-primary,
+html.corner-squircle .lg-glass-orb,
+html.corner-squircle .lg-active-pill-bg {
+  border-radius: var(--radius-pill) !important;
+}
+
+/* Keep full-width docked Reader & TopBar strips cleanly square-edged so controls never clip */
+.glass-bar.border-x-0,
+.lg-optical-pill.rounded-none {
+  border-radius: 0 !important;
+}
+
+html.corner-sharp .glass-input,
+html.corner-rounded .glass-input,
+html.corner-squircle .glass-input {
+  border-radius: var(--radius-input) !important;
+}
+
+html.corner-sharp button:not([role="switch"]):not(.rounded-full-strict),
+html.corner-rounded button:not([role="switch"]):not(.rounded-full-strict) {
+  border-radius: var(--radius-tile);
+}
+
+html.corner-sharp [class*="rounded-[2"],
+html.corner-sharp [class*="rounded-[3"],
+html.corner-sharp .rounded-3xl,
+html.corner-sharp .rounded-2xl {
+  border-radius: var(--radius-card) !important;
+}
+
+html.corner-rounded [class*="rounded-[2"],
+html.corner-rounded [class*="rounded-[3"],
+html.corner-rounded .rounded-3xl {
+  border-radius: var(--radius-card) !important;
+}
+
+html.corner-squircle [class*="rounded-xl"],
+html.corner-squircle [class*="rounded-2xl"] {
+  border-radius: var(--radius-card);
+}
+
+/* ── Safe-area Cutout & Compact Landscape Utilities ── */
+.safe-px {
+  padding-inline-start: max(0.625rem, env(safe-area-inset-left, 0px));
+  padding-inline-end: max(0.625rem, env(safe-area-inset-right, 0px));
+}
+
+.safe-pl {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+}
+
+.safe-pr {
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .settings-page-pad {
+    padding-top: 4.5rem !important;
+    padding-bottom: 4.25rem !important;
+  }
+
+  .reader-landscape-compact-hide {
+    display: none !important;
+  }
 }
 
 .glass-tile-active {

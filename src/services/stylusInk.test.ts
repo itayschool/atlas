@@ -12,6 +12,7 @@ import {
   isBarrelLatchActive,
   isStylusEraserButton,
   isStylusEraserButtonsHeld,
+  isStylusEraserKeyEvent,
   normalizePressure,
   resolveBarrelEraseMove,
   resolveStylusDownAction,
@@ -250,7 +251,7 @@ test('resolveStylusDownAction honors hover barrel latch when Chrome Android stri
       event: { pointerType: 'pen', button: 0, buttons: 1 },
       annotationMode: 'draw',
       hoverBarrelLatched: false,
-      lastBarrelSeenAt: 100,
+      lastBarrelSeenAt: 50,
       now: 1000,
     }),
     'draw'
@@ -373,4 +374,37 @@ test('buildPressureRibbonPath produces closed SVG path and scales width monotoni
   const dot = buildPressureRibbonPath([{ xPct: 50, yPct: 50, pressure: 0.8 }], 4, 800, 1100);
   assert.ok(dot.includes(' A '));
   assert.ok(dot.endsWith(' Z'));
+});
+
+test('isStylusEraserKeyEvent detects Android stylus barrel/eraser key codes and leaves normal keys alone', () => {
+  assert.equal(isStylusEraserKeyEvent({ key: 'Eraser', code: '' }), true);
+  assert.equal(isStylusEraserKeyEvent({ key: '', code: 'Eraser' }), true);
+  assert.equal(isStylusEraserKeyEvent({ keyCode: 308 }), true);
+  assert.equal(isStylusEraserKeyEvent({ keyCode: 309 }), true);
+  assert.equal(isStylusEraserKeyEvent({ keyCode: 310 }), true);
+  assert.equal(isStylusEraserKeyEvent({ key: 'e', code: 'KeyE', keyCode: 69 }), false);
+  assert.equal(isStylusEraserKeyEvent({ key: 'Escape', keyCode: 27 }), false);
+});
+
+test('resolveStylusDownAction ignores stylus drawing while in comment pin mode unless barrel is held', () => {
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 0, buttons: 1 },
+      annotationMode: 'comment',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 0,
+      now: 1000,
+    }),
+    'area-ignore'
+  );
+  assert.equal(
+    resolveStylusDownAction({
+      event: { pointerType: 'pen', button: 5, buttons: 33 },
+      annotationMode: 'comment',
+      hoverBarrelLatched: false,
+      lastBarrelSeenAt: 0,
+      now: 1000,
+    }),
+    'barrel-erase'
+  );
 });

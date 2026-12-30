@@ -222,6 +222,8 @@ export type ReaderCommandId =
   | 'toggle-draw-mode'
   | 'toggle-free-highlight'
   | 'toggle-eraser-mode'
+  | 'toggle-comment-mode'
+  | 'toggle-docs'
   | 'toggle-references';
 
 export type AppCommandId =
@@ -289,15 +291,23 @@ export interface FloatingCalculatorWindowState {
   height: number;
 }
 
-export type GlassIntensity = 'clear' | 'subtle' | 'balanced' | 'frosted';
+export type GlassType = 'liquid' | 'frosted' | 'crystal';
 
 export type CornerStyle = 'sharp' | 'rounded' | 'squircle';
 
 export type TileStyle = 'glass' | 'soft' | 'outlined';
 
-export type FontScale = 'compact' | 'default' | 'comfortable';
+export type TopBarStyle = 'floating' | 'compact' | 'docked';
 
 export type WallpaperResolution = '720p' | '1080p' | '1440p' | '4k';
+
+export interface CalcHistoryRecord {
+  id?: number;
+  mode: string;
+  expr: string;
+  result: string;
+  createdAt: number;
+}
 
 export type SplashStyleId =
   | 'columbia-shine'
@@ -336,7 +346,7 @@ export interface WorkspacePreferences {
   language: Language;
   themeId: string;
   customThemes: ThemePreset[];
-  glassIntensity: GlassIntensity;
+  glassType: GlassType;
   surfaceOpacity: number;
   cornerStyle: CornerStyle;
   tileStyle: TileStyle;
@@ -354,11 +364,21 @@ export interface WorkspacePreferences {
   showWallpaperInReader: boolean;
   uiFont: UiFontId;
   calculatorColor: string;
+  calcHistoryLimit: number;
   splashEnabled: boolean;
   splashDurationMs: number;
   splashStyle: SplashStyleId;
-  fontScale: FontScale;
+  fontScalePct: number;
   floatingChrome: boolean;
+  topBarStyle: TopBarStyle;
+  topBarShowLabels: boolean;
+  topBarShowSearch: boolean;
+  topBarShowCalc: boolean;
+  topBarShowLanguage: boolean;
+  mobileDockVisible: boolean;
+  mobileDockShowLabels: boolean;
+  mobileDockCompact: boolean;
+  readerHeaderCompact: boolean;
   paperFilter: ReaderPaperFilter;
   viewMode: ViewMode;
   density: DensityMode;

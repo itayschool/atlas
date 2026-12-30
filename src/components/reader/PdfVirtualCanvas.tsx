@@ -75,6 +75,18 @@ interface PdfVirtualCanvasProps {
   }) => void;
   onStylusButtonEraseChange?: (held: boolean) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
+  onPlaceCommentPin?: (payload: {
+    page: number;
+    xPct: number;
+    yPct: number;
+    anchorClientX: number;
+    anchorClientY: number;
+  }) => void;
+  onOpenCommentPin?: (payload: {
+    annotation: AnnotationRecord;
+    anchorClientX: number;
+    anchorClientY: number;
+  }) => void;
   onPinchZoom?: (nextScale: number) => void;
 }
 
@@ -112,6 +124,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   onCommitErase,
   onStylusButtonEraseChange,
   onSelectAnnotation,
+  onPlaceCommentPin,
+  onOpenCommentPin,
   onPinchZoom,
 }) => {
   const { preferences, copy } = useWorkspace();
@@ -594,6 +608,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                     onCommitErase={onCommitErase}
                     onStylusButtonEraseChange={onStylusButtonEraseChange}
                     onSelectAnnotation={onSelectAnnotation}
+                    onPlaceCommentPin={onPlaceCommentPin}
+                    onOpenCommentPin={onOpenCommentPin}
                   />
                 </div>
               );
@@ -694,6 +710,8 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                   onCommitErase={onCommitErase}
                   onStylusButtonEraseChange={onStylusButtonEraseChange}
                   onSelectAnnotation={onSelectAnnotation}
+                  onPlaceCommentPin={onPlaceCommentPin}
+                  onOpenCommentPin={onOpenCommentPin}
                 />
               </div>
             );

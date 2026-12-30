@@ -7,9 +7,12 @@ import {
   computeContrastText,
   computeGlassVars,
   computeWallpaperVeilGradient,
+  fontScalePctToPx,
   getUiFontStacks,
   isValidHexColor,
   matchesThemeCategory,
+  resolveFontScalePct,
+  resolveGlassType,
 } from './glassTheme';
 
 test('computeContrastText returns legible foreground for light and dark accents', () => {
@@ -27,15 +30,15 @@ test('isValidHexColor accepts 3- and 6-digit hex codes and rejects invalid value
   assert.equal(isValidHexColor('#12345'), false);
 });
 
-test('computeGlassVars respects overrides, blur intensity, button blur/dim, opacity clamping, and corner radii', () => {
+test('computeGlassVars respects overrides, glassType, button blur/dim, opacity clamping, and dramatic corner radii', () => {
   const theme = THEME_PRESETS[0];
   const vars = computeGlassVars(theme, {
-    glassIntensity: 'frosted',
+    glassType: 'frosted',
     surfaceOpacity: 120,
     cornerStyle: 'squircle',
     tileStyle: 'glass',
     accentOverride: '#FACC15',
-    fontScale: 'comfortable',
+    fontScalePct: 115,
     buttonBlur: 18,
     buttonDim: 40,
   });
@@ -45,23 +48,29 @@ test('computeGlassVars respects overrides, blur intensity, button blur/dim, opac
   assert.equal(vars.barBlur, '18px');
   assert.equal(vars.btnDimStrength, '40%');
   assert.equal(vars.surfaceAlpha, '100%');
-  assert.equal(vars.radiusTile, '18px');
-  assert.equal(vars.fontScale, '17.5px');
+  assert.equal(vars.radiusTile, '22px');
+  assert.equal(vars.radiusPanel, '36px');
+  assert.equal(vars.radiusPill, '9999px');
+  assert.equal(vars.fontScale, fontScalePctToPx(115));
+  assert.equal(vars.glassType, 'frosted');
 
-  const translucent = computeGlassVars(theme, {
-    glassIntensity: 'clear',
+  const sharp = computeGlassVars(theme, {
+    glassType: 'liquid',
     surfaceOpacity: 45,
-    cornerStyle: 'squircle',
-    tileStyle: 'glass',
+    cornerStyle: 'sharp',
+    tileStyle: 'outlined',
     accentOverride: '',
-    fontScale: 'default',
+    fontScalePct: 100,
     buttonBlur: 0,
     buttonDim: 10,
   });
-  assert.equal(translucent.glassBlur, '0px');
-  assert.equal(translucent.barBlur, '0px');
-  assert.notEqual(translucent.glassSurfaceBg, vars.glassSurfaceBg);
-  assert.notEqual(translucent.btnDimBg, vars.btnDimBg);
+  assert.equal(sharp.glassBlur, '0px');
+  assert.equal(sharp.barBlur, '0px');
+  assert.equal(sharp.radiusTile, '3px');
+  assert.equal(sharp.radiusPill, '4px');
+  assert.equal(sharp.glassType, 'liquid');
+  assert.notEqual(sharp.glassSurfaceBg, vars.glassSurfaceBg);
+  assert.notEqual(sharp.btnDimBg, vars.btnDimBg);
 });
 
 test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and light modes', () => {
@@ -77,12 +86,12 @@ test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and l
   };
 
   const basePrefs = {
-    glassIntensity: 'balanced' as const,
+    glassType: 'liquid' as const,
     surfaceOpacity: 60,
     cornerStyle: 'squircle' as const,
     tileStyle: 'glass' as const,
     accentOverride: '',
-    fontScale: 'default' as const,
+    fontScalePct: 100,
     buttonBlur: 18,
     tintGlassWithTheme: false,
   };
@@ -102,32 +111,64 @@ test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and l
   assert.ok(parseRgba(lightHigh.barTintBg).r < parseRgba(lightLow.barTintBg).r - 100);
 });
 
-test('computeGlassVars glassIntensity visibly changes saturation, panel translucency, and popover frost', () => {
+test('computeGlassVars glassType distinguishes liquid, frosted, and crystal optics', () => {
   const darkTheme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
   const base = {
     surfaceOpacity: 64,
     cornerStyle: 'squircle' as const,
     tileStyle: 'glass' as const,
     accentOverride: '',
-    fontScale: 'default' as const,
+    fontScalePct: 100,
     buttonBlur: 18,
     buttonDim: 20,
   };
-  const clear = computeGlassVars(darkTheme, { ...base, glassIntensity: 'clear' });
-  const frosted = computeGlassVars(darkTheme, { ...base, glassIntensity: 'frosted' });
-  assert.notEqual(clear.glassSaturate, frosted.glassSaturate);
-  assert.notEqual(clear.glassSurfaceBg, frosted.glassSurfaceBg);
-  assert.notEqual(clear.glassPopoverBg, frosted.glassPopoverBg);
+  const liquid = computeGlassVars(darkTheme, { ...base, glassType: 'liquid' });
+  const frosted = computeGlassVars(darkTheme, { ...base, glassType: 'frosted' });
+  const crystal = computeGlassVars(darkTheme, { ...base, glassType: 'crystal' });
+  assert.notEqual(liquid.glassSaturate, frosted.glassSaturate);
+  assert.notEqual(crystal.glassSaturate, liquid.glassSaturate);
+  assert.notEqual(crystal.glassSurfaceBg, frosted.glassSurfaceBg);
+  assert.notEqual(liquid.glassPopoverBg, frosted.glassPopoverBg);
+  assert.equal(resolveGlassType('clear'), 'liquid');
+  assert.equal(resolveGlassType('balanced'), 'crystal');
+  assert.equal(resolveFontScalePct(undefined, 'comfortable'), 112);
+  assert.equal(resolveFontScalePct(150), 130);
+  assert.equal(resolveFontScalePct(40), 80);
 });
 
-test('computeCalculatorPalette adapts text contrast for dark and light casings', () => {
+test('computeCalculatorPalette adapts full key and LCD palette harmoniously for dark, dark pink, and light casings', () => {
   const dark = computeCalculatorPalette('#1E222A');
   assert.equal(dark.isLight, false);
   assert.equal(dark.textColor, '#F8FAFC');
+  assert.notEqual(dark.numKeyTop, dark.fnKeyTop);
+  assert.notEqual(dark.specialKeyTop, dark.numKeyTop);
+  assert.notEqual(dark.specialKeyTop, dark.fnKeyTop);
+
+  const darkPink = computeCalculatorPalette('#8B1E4F');
+  assert.equal(darkPink.isLight, false);
+  // Number keys should be bright contrasting pink (higher luminance than dark pink body)
+  const hexLum = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+  assert.ok(hexLum(darkPink.numKeyTop) > 0.78, `Expected light pink num keys, got ${darkPink.numKeyTop}`);
+  // Red channel should remain stronger than green for pink-family keys
+  const numR = parseInt(darkPink.numKeyTop.slice(1, 3), 16);
+  const numG = parseInt(darkPink.numKeyTop.slice(3, 5), 16);
+  assert.ok(numR > numG, `Expected pink tint on num keys, got ${darkPink.numKeyTop}`);
+  // Special DEL/AC keys must be distinct from both body/fn keys and num keys AND in the warm rose/berry family (not green)
+  const specR = parseInt(darkPink.specialKeyTop.slice(1, 3), 16);
+  const specG = parseInt(darkPink.specialKeyTop.slice(3, 5), 16);
+  assert.ok(specR > specG, `Expected harmonious non-green special key on dark pink, got ${darkPink.specialKeyTop}`);
+  assert.notEqual(darkPink.specialKeyTop, darkPink.fnKeyTop);
+  assert.notEqual(darkPink.specialKeyTop, darkPink.numKeyTop);
 
   const light = computeCalculatorPalette('#EFECE6');
   assert.equal(light.isLight, true);
-  assert.equal(light.textColor, '#0F172A');
+  assert.ok(hexLum(light.textColor) < 0.18, `Expected dark legible text on light body, got ${light.textColor}`);
+  assert.ok(hexLum(light.numKeyTop) < 0.45, `Expected dark contrasting num keys on light body, got ${light.numKeyTop}`);
 });
 
 test('getUiFontStacks returns distinct sans stacks for catalog fonts', () => {

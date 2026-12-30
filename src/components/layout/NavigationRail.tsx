@@ -462,11 +462,13 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
       </AnimatePresence>
 
       {/* Mobile Floating Apple Liquid Glass Orb Dock */}
-      {isNarrow && route.view !== 'reader' && (
-        <div className="fixed bottom-3 inset-x-3 z-30 pointer-events-none safe-pb">
+      {isNarrow && route.view !== 'reader' && preferences.mobileDockVisible && (
+        <div className="fixed bottom-3 inset-x-0 z-30 pointer-events-none safe-pb safe-px">
           <nav
             aria-label="Mobile navigation"
-            className="pointer-events-auto lg-optical-pill lg-bar-tint rounded-full grid grid-cols-4 h-[62px] px-2 items-center gap-1 max-w-md mx-auto"
+            className={`pointer-events-auto lg-optical-pill lg-bar-tint rounded-full grid grid-cols-4 ${
+              preferences.mobileDockCompact ? 'h-[50px]' : 'h-[62px]'
+            } px-2 items-center gap-1 max-w-md mx-auto`}
           >
             {(
               [
@@ -509,7 +511,9 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                 type="button"
                 onClick={onClick}
                 aria-label={ariaLabel}
-                className={`relative flex flex-col items-center justify-center gap-0.5 h-12 rounded-full text-[10.5px] cursor-pointer transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 ${
+                  preferences.mobileDockCompact ? 'h-9' : 'h-12'
+                } rounded-full text-[10.5px] cursor-pointer transition-colors ${
                   active
                     ? 'lg-active-pill-host text-[var(--accent-primary)] font-bold'
                     : 'text-[var(--text-primary)] font-medium opacity-85'
@@ -523,7 +527,9 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                   />
                 )}
                 <Icon className="relative z-10 w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.85} />
-                <span className="relative z-10 truncate max-w-full px-0.5">{label}</span>
+                {preferences.mobileDockShowLabels && !preferences.mobileDockCompact && (
+                  <span className="relative z-10 truncate max-w-full px-0.5">{label}</span>
+                )}
               </button>
             ))}
           </nav>

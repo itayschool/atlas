@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { History, Palette, RotateCcw, Trash2 } from 'lucide-react';
 import {
   CALCULATOR_COLOR_PRESETS,
+  type CalculatorPalette,
   DEFAULT_CALCULATOR_COLOR,
   computeCalculatorPalette,
 } from '../../services/glassTheme';
+
+const CalcPaletteContext = createContext<CalculatorPalette>(computeCalculatorPalette());
 import {
   type CasioContextState,
   type CasioMode,
@@ -42,6 +45,12 @@ import {
   SCIENTIFIC_CONSTANTS,
 } from '../../services/casio/constantsAndConversions';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import {
+  appendCalcHistory,
+  clampCalcHistoryLimit,
+  clearCalcHistory,
+  loadCalcHistory,
+} from '../../db/libraryDb';
 import { ColorPicker } from '../common/ColorPicker';
 
 type OverlayScreen =
@@ -166,6 +175,26 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
     }
   }, [ctx]);
 
+  // Hydrate persistent calculation history from IndexedDB whenever limit changes
+  const historyLimit = clampCalcHistoryLimit(preferences.calcHistoryLimit);
+  useEffect(() => {
+    let cancelled = false;
+    void loadCalcHistory(historyLimit).then((rows) => {
+      if (cancelled) return;
+      setHistory(
+        rows.map((r, idx) => ({
+          id: r.id != null ? String(r.id) : `${r.createdAt}-${idx}`,
+          mode: (r.mode as CasioMode) || 'COMP',
+          expr: r.expr,
+          result: r.result,
+        }))
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [historyLimit]);
+
   // Honor external mode/expression launch requests (e.g., from Custom Buttons)
   useEffect(() => {
     if (!calcLaunchCommand) return;
@@ -221,13 +250,24 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
     setOverlay('none');
   }, []);
 
-  const pushHistory = useCallback((mode: CasioMode, expr: string, result: string) => {
-    setHistory((prev) => [
-      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, mode, expr, result },
-      ...prev.slice(0, 39),
-    ]);
-    setHistoryIdx(-1);
-  }, []);
+  const pushHistory = useCallback(
+    (mode: CasioMode, expr: string, result: string) => {
+      const createdAt = Date.now();
+      const tempId = `${createdAt}-${Math.random().toString(36).slice(2, 6)}`;
+      setHistory((prev) =>
+        [{ id: tempId, mode, expr, result }, ...prev].slice(0, historyLimit)
+      );
+      setHistoryIdx(-1);
+      void appendCalcHistory({ mode, expr, result, createdAt }, historyLimit).then((savedId) => {
+        if (savedId != null) {
+          setHistory((prev) =>
+            prev.map((item) => (item.id === tempId ? { ...item, id: String(savedId) } : item))
+          );
+        }
+      });
+    },
+    [historyLimit]
+  );
 
   const formatMatrixDisplay = useCallback(
     (m: number[][]): string => {
@@ -592,10 +632,12 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
   }, [cursorPos, expression]);
 
   return (
+    <CalcPaletteContext.Provider value={calcPalette}>
     <div
       ref={rootRef}
       tabIndex={0}
       data-casio-capture="true"
+      data-testid="casio-shell"
       dir="ltr"
       aria-label="Casio fx-991ES PLUS Scientific Calculator"
       className={`select-none flex flex-col justify-between rounded-2xl focus:outline-none ${
@@ -604,8 +646,10 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
       style={{
         color: calcPalette.textColor,
         background: `linear-gradient(180deg, ${calcPalette.topHex} 0%, ${calcPalette.bottomHex} 100%)`,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -2px 6px rgba(0,0,0,0.45)',
-        border: `1px solid ${calcPalette.borderHex}`,
+        boxShadow: calcPalette.isLight
+          ? 'inset 0 1px 0 rgba(255,255,255,0.75), inset 0 -2px 6px rgba(15,23,42,0.14), 0 12px 26px rgba(0,0,0,0.22)'
+          : 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -3px 8px rgba(0,0,0,0.42), 0 14px 30px rgba(0,0,0,0.36)',
+        border: `1.5px solid ${calcPalette.borderHex}`,
         minHeight: '100%',
       }}
     >
@@ -671,12 +715,9 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
         {/* Inline Calculator Color Picker Popover */}
         {overlay === 'color' && (
           <div
-            className="absolute top-full right-0 mt-1.5 z-40 rounded-xl p-2.5 shadow-2xl border space-y-2 w-[224px]"
+            className="lg-popover absolute top-full right-0 mt-1.5 z-40 rounded-[var(--radius-tile)] p-2.5 space-y-2 w-[224px]"
             style={{
-              backgroundColor: 'rgba(15, 23, 42, 0.94)',
-              borderColor: 'rgba(255,255,255,0.2)',
-              color: '#f8fafc',
-              backdropFilter: 'blur(16px)',
+              color: 'var(--text-primary)',
             }}
           >
             <div className="flex items-center justify-between text-[11px] font-semibold">
@@ -732,12 +773,14 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
         )}
       </div>
 
-      {/* Authentic Natural-V.P.A.M. Dot-Matrix LCD Screen */}
+      {/* Classic Framed Natural-V.P.A.M. LCD Screen */}
       <div
-        className="rounded-lg border-2 border-zinc-900/90 px-2.5 py-2 shrink-0 flex flex-col justify-between shadow-inner relative overflow-hidden"
+        className="rounded-lg border-2 px-2.5 py-2 shrink-0 flex flex-col justify-between relative overflow-hidden"
         style={{
-          background: 'linear-gradient(180deg, #c6d6c3 0%, #b7cab4 100%)',
-          color: '#132018',
+          background: `linear-gradient(180deg, ${calcPalette.lcdTop} 0%, ${calcPalette.lcdBottom} 100%)`,
+          borderColor: calcPalette.lcdBorder,
+          boxShadow: `inset 0 2px 6px rgba(0,0,0,0.28), 0 0 0 2px ${calcPalette.lcdFrameBg}`,
+          color: calcPalette.lcdText,
           minHeight: compact ? '78px' : '88px',
         }}
       >
@@ -1725,14 +1768,20 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
           )}
 
           {overlay === 'history' && (
-            <div className="space-y-1">
-              <div className="flex justify-between items-center">
-                <span>History ({history.length})</span>
+            <div className="space-y-1.5" data-testid="calc-history-panel">
+              <div className="flex justify-between items-center pb-1 border-b border-white/10">
+                <span className="font-semibold">
+                  History ({history.length}/{historyLimit})
+                </span>
                 {history.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setHistory([])}
-                    className="inline-flex items-center gap-1 text-red-300 cursor-pointer"
+                    onClick={() => {
+                      setHistory([]);
+                      setHistoryIdx(-1);
+                      void clearCalcHistory();
+                    }}
+                    className="inline-flex items-center gap-1 text-red-300 hover:text-red-200 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Clear</span>
@@ -1751,9 +1800,9 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
                       setDisplayResult(h.result);
                       setOverlay('none');
                     }}
-                    className="w-full text-left px-2 py-1 rounded hover:bg-white/10 flex justify-between gap-2 cursor-pointer"
+                    className="w-full text-left px-2 py-1 rounded-[var(--radius-input)] hover:bg-white/10 flex justify-between gap-2 cursor-pointer transition-colors"
                   >
-                    <span className="truncate">{h.expr}</span>
+                    <span className="truncate opacity-85">{h.expr}</span>
                     <span className="font-bold shrink-0">{h.result}</span>
                   </button>
                 ))
@@ -1763,10 +1812,10 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
         </div>
       )}
 
-      {/* Top Hardware Row: SHIFT, ALPHA, Silver 4-Way D-Pad, MODE/SETUP, ON */}
+      {/* Top Hardware Row: SHIFT, ALPHA, Harmonic 4-Way D-Pad, MODE/SETUP, ON */}
       <div className="grid grid-cols-5 items-center gap-1.5 px-0.5 shrink-0">
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[8.5px] font-bold text-amber-300 tracking-tight">SHIFT</span>
+          <span className="text-[8.5px] font-bold tracking-tight" style={{ color: calcPalette.shiftLabel }}>SHIFT</span>
           <button
             type="button"
             onClick={() => {
@@ -1775,15 +1824,17 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
             }}
             aria-label="SHIFT"
             aria-pressed={shiftActive}
-            className={`w-8 h-6 rounded-full border border-black/60 shadow cursor-pointer transition-transform active:scale-95 ${
-              shiftActive ? 'ring-2 ring-amber-400' : ''
-            }`}
-            style={{ background: 'linear-gradient(180deg, #d7dbe0 0%, #8f96a0 100%)' }}
+            className="w-8 h-6 rounded-full border shadow cursor-pointer transition-transform active:scale-95"
+            style={{
+              background: `linear-gradient(180deg, ${calcPalette.hwKeyTop} 0%, ${calcPalette.hwKeyBottom} 100%)`,
+              borderColor: calcPalette.hwKeyBorder,
+              boxShadow: shiftActive ? `0 0 0 2px ${calcPalette.shiftLabel}` : 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.28)',
+            }}
           />
         </div>
 
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[8.5px] font-bold text-pink-400 tracking-tight">ALPHA</span>
+          <span className="text-[8.5px] font-bold tracking-tight" style={{ color: calcPalette.alphaLabel }}>ALPHA</span>
           <button
             type="button"
             onClick={() => {
@@ -1792,16 +1843,25 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
             }}
             aria-label="ALPHA"
             aria-pressed={alphaActive}
-            className={`w-8 h-6 rounded-full border border-black/60 shadow cursor-pointer transition-transform active:scale-95 ${
-              alphaActive ? 'ring-2 ring-pink-400' : ''
-            }`}
-            style={{ background: 'linear-gradient(180deg, #d7dbe0 0%, #8f96a0 100%)' }}
+            className="w-8 h-6 rounded-full border shadow cursor-pointer transition-transform active:scale-95"
+            style={{
+              background: `linear-gradient(180deg, ${calcPalette.hwKeyTop} 0%, ${calcPalette.hwKeyBottom} 100%)`,
+              borderColor: calcPalette.hwKeyBorder,
+              boxShadow: alphaActive ? `0 0 0 2px ${calcPalette.alphaLabel}` : 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.28)',
+            }}
           />
         </div>
 
-        {/* 4-Way Metallic REPLAY D-Pad */}
+        {/* 4-Way Harmonic REPLAY D-Pad */}
         <div className="flex items-center justify-center">
-          <div className="relative w-16 h-11 rounded-full bg-zinc-900/90 border border-zinc-700/80 flex items-center justify-center shadow-inner">
+          <div
+            className="relative w-16 h-11 rounded-full border flex items-center justify-center shadow-inner"
+            style={{
+              background: `linear-gradient(180deg, ${calcPalette.dpadTop} 0%, ${calcPalette.dpadBottom} 100%)`,
+              borderColor: calcPalette.dpadBorder,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 5px rgba(0,0,0,0.28)',
+            }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -1813,7 +1873,8 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
                 }
               }}
               aria-label="Replay Up"
-              className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[9px] text-zinc-200 hover:text-amber-300 px-1.5 cursor-pointer"
+              className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[9px] px-1.5 cursor-pointer hover:opacity-75"
+              style={{ color: calcPalette.dpadArrow }}
             >
               ▲
             </button>
@@ -1828,7 +1889,8 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
                 }
               }}
               aria-label="Replay Down"
-              className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[9px] text-zinc-200 hover:text-amber-300 px-1.5 cursor-pointer"
+              className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[9px] px-1.5 cursor-pointer hover:opacity-75"
+              style={{ color: calcPalette.dpadArrow }}
             >
               ▼
             </button>
@@ -1836,7 +1898,8 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
               type="button"
               onClick={() => setCursorPos((p) => Math.max(0, p - 1))}
               aria-label="Cursor Left"
-              className="absolute left-1 top-1/2 -translate-y-1/2 text-[9px] text-zinc-200 hover:text-amber-300 py-1 cursor-pointer"
+              className="absolute left-1 top-1/2 -translate-y-1/2 text-[9px] py-1 cursor-pointer hover:opacity-75"
+              style={{ color: calcPalette.dpadArrow }}
             >
               ◀
             </button>
@@ -1844,18 +1907,19 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
               type="button"
               onClick={() => setCursorPos((p) => Math.min(expression.length, p + 1))}
               aria-label="Cursor Right"
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-[9px] text-zinc-200 hover:text-amber-300 py-1 cursor-pointer"
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-[9px] py-1 cursor-pointer hover:opacity-75"
+              style={{ color: calcPalette.dpadArrow }}
             >
               ▶
             </button>
-            <span className="text-[7px] text-zinc-500 font-bold">REPLAY</span>
+            <span className="text-[7px] font-bold opacity-65" style={{ color: calcPalette.dpadArrow }}>REPLAY</span>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-0.5">
           <div className="flex items-center gap-0.5 text-[7.5px] font-bold">
-            <span className="text-zinc-200">MODE</span>
-            <span className="text-amber-300">SETUP</span>
+            <span style={{ color: calcPalette.textColor }}>MODE</span>
+            <span style={{ color: calcPalette.shiftLabel }}>SETUP</span>
           </div>
           <button
             type="button"
@@ -1866,21 +1930,30 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
               })
             }
             aria-label="MODE SETUP"
-            className="w-8 h-6 rounded-full border border-black/60 shadow cursor-pointer transition-transform active:scale-95"
-            style={{ background: 'linear-gradient(180deg, #d7dbe0 0%, #8f96a0 100%)' }}
+            className="w-8 h-6 rounded-full border shadow cursor-pointer transition-transform active:scale-95"
+            style={{
+              background: `linear-gradient(180deg, ${calcPalette.hwKeyTop} 0%, ${calcPalette.hwKeyBottom} 100%)`,
+              borderColor: calcPalette.hwKeyBorder,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.28)',
+            }}
           />
         </div>
 
         <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[8.5px] font-bold text-zinc-200 tracking-tight">ON</span>
+          <span className="text-[8.5px] font-bold tracking-tight" style={{ color: calcPalette.textColor }}>ON</span>
           <button
             type="button"
             onClick={clearAll}
             aria-label="ON Reset"
-            className="w-8 h-6 rounded-full border border-black/60 shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center"
-            style={{ background: 'linear-gradient(180deg, #d7dbe0 0%, #8f96a0 100%)' }}
+            className="w-8 h-6 rounded-full border shadow cursor-pointer transition-transform active:scale-95 flex items-center justify-center"
+            style={{
+              background: `linear-gradient(180deg, ${calcPalette.hwKeyTop} 0%, ${calcPalette.hwKeyBottom} 100%)`,
+              borderColor: calcPalette.hwKeyBorder,
+              color: calcPalette.hwKeyText,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.28)',
+            }}
           >
-            <RotateCcw className="w-2.5 h-2.5 text-zinc-800" />
+            <RotateCcw className="w-2.5 h-2.5" />
           </button>
         </div>
       </div>
@@ -2390,6 +2463,7 @@ export const CasioCalculator: React.FC<{ compact?: boolean }> = ({ compact = fal
         />
       </div>
     </div>
+    </CalcPaletteContext.Provider>
   );
 };
 
@@ -2400,24 +2474,32 @@ const CasioSciKey: React.FC<{
   alphaLabel?: string;
   baseLabel?: string;
   onClick: () => void;
-}> = ({ label, ariaLabel, shiftLabel, alphaLabel, baseLabel, onClick }) => (
-  <div className="flex flex-col items-center gap-[1px]">
-    <div className="h-3 flex items-center justify-center gap-1 text-[8px] font-bold leading-none whitespace-nowrap">
-      {shiftLabel && <span className="text-amber-300">{shiftLabel}</span>}
-      {alphaLabel && <span className="text-pink-400">{alphaLabel}</span>}
-      {baseLabel && <span className="text-sky-300">{baseLabel}</span>}
+}> = ({ label, ariaLabel, shiftLabel, alphaLabel, baseLabel, onClick }) => {
+  const palette = useContext(CalcPaletteContext);
+  return (
+    <div className="flex flex-col items-center gap-[1px]">
+      <div className="h-3 flex items-center justify-center gap-1 text-[8px] font-bold leading-none whitespace-nowrap">
+        {shiftLabel && <span style={{ color: palette.shiftLabel }}>{shiftLabel}</span>}
+        {alphaLabel && <span style={{ color: palette.alphaLabel }}>{alphaLabel}</span>}
+        {baseLabel && <span style={{ color: palette.baseLabel }}>{baseLabel}</span>}
+      </div>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        className="w-full h-[25px] rounded-md text-[10.5px] font-semibold border shadow-sm cursor-pointer transition-transform active:scale-95 flex items-center justify-center hover:brightness-110"
+        style={{
+          background: `linear-gradient(180deg, ${palette.fnKeyTop} 0%, ${palette.fnKeyBottom} 100%)`,
+          borderColor: palette.fnKeyBorder,
+          color: palette.fnKeyText,
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 1px 2px rgba(0,0,0,0.28)',
+        }}
+      >
+        {label}
+      </button>
     </div>
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      className="w-full h-[25px] rounded-md text-[10.5px] font-semibold text-white border border-black/80 shadow-sm cursor-pointer transition-transform active:scale-95 flex items-center justify-center hover:brightness-125"
-      style={{ background: 'linear-gradient(180deg, #25282e 0%, #14161a 100%)' }}
-    >
-      {label}
-    </button>
-  </div>
-);
+  );
+};
 
 const CasioNumKey: React.FC<{
   label: React.ReactNode;
@@ -2426,29 +2508,32 @@ const CasioNumKey: React.FC<{
   alphaLabel?: string;
   tone?: 'default' | 'green';
   onClick: () => void;
-}> = ({ label, ariaLabel, shiftLabel, alphaLabel, tone = 'default', onClick }) => (
-  <div className="flex flex-col items-center gap-[1px]">
-    <div className="h-3 flex items-center justify-center gap-1 text-[8px] font-bold leading-none whitespace-nowrap">
-      {shiftLabel && <span className="text-amber-300">{shiftLabel}</span>}
-      {alphaLabel && <span className="text-pink-400">{alphaLabel}</span>}
+}> = ({ label, ariaLabel, shiftLabel, alphaLabel, tone = 'default', onClick }) => {
+  const palette = useContext(CalcPaletteContext);
+  const isSpecial = tone === 'green';
+  return (
+    <div className="flex flex-col items-center gap-[1px]">
+      <div className="h-3 flex items-center justify-center gap-1 text-[8px] font-bold leading-none whitespace-nowrap">
+        {shiftLabel && <span style={{ color: palette.shiftLabel }}>{shiftLabel}</span>}
+        {alphaLabel && <span style={{ color: palette.alphaLabel }}>{alphaLabel}</span>}
+      </div>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        data-key-tone={isSpecial ? 'special' : 'num'}
+        className="w-full h-[29px] rounded-md text-xs font-bold border shadow-sm cursor-pointer transition-transform active:scale-95 flex items-center justify-center hover:brightness-105"
+        style={{
+          background: isSpecial
+            ? `linear-gradient(180deg, ${palette.specialKeyTop} 0%, ${palette.specialKeyBottom} 100%)`
+            : `linear-gradient(180deg, ${palette.numKeyTop} 0%, ${palette.numKeyBottom} 100%)`,
+          borderColor: isSpecial ? palette.specialKeyBorder : palette.numKeyBorder,
+          color: isSpecial ? palette.specialKeyText : palette.numKeyText,
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), 0 1.5px 2px rgba(0,0,0,0.25)',
+        }}
+      >
+        {label}
+      </button>
     </div>
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      className={`w-full h-[29px] rounded-md text-xs font-bold border shadow-sm cursor-pointer transition-transform active:scale-95 flex items-center justify-center hover:brightness-110 ${
-        tone === 'green'
-          ? 'text-zinc-950 border-lime-700/70'
-          : 'text-white border-zinc-900'
-      }`}
-      style={{
-        background:
-          tone === 'green'
-            ? 'linear-gradient(180deg, #b8e25f 0%, #8bc34a 100%)'
-            : 'linear-gradient(180deg, #7f8691 0%, #5e646e 100%)',
-      }}
-    >
-      {label}
-    </button>
-  </div>
-);
+  );
+};

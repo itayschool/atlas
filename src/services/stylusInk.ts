@@ -22,7 +22,7 @@ export const STYLUS_ERASER_BUTTONS_MASK = 32 | 64 | 2;
  * Works around Chromium Android / Samsung One UI stripping `buttons: 32` down to
  * `buttons: 1` on `pointerdown` (Chromium issue #40241490).
  */
-export const STYLUS_BARREL_LATCH_MS = 650;
+export const STYLUS_BARREL_LATCH_MS = 900;
 
 /**
  * Minimum time (ms) after seeing a barrel signal before consecutive zero-button hover frames
@@ -92,6 +92,24 @@ export function anyEventHasStylusEraserButton(events: PointerLike[]): boolean {
     if (isStylusEraserButton(events[i])) return true;
   }
   return false;
+}
+
+/**
+ * Matches Android stylus barrel/eraser key events emitted by Samsung One UI
+ * or WebView shells (`KEYCODE_STYLUS_BUTTON_PRIMARY` 308, `SECONDARY` 309,
+ * `TERTIARY` 310, or logical key `'Eraser'`).
+ */
+export function isStylusEraserKeyEvent(ev: { key?: string; keyCode?: number; code?: string }): boolean {
+  const key = ev.key ?? '';
+  const code = ev.code ?? '';
+  const keyCode = ev.keyCode ?? 0;
+  return (
+    key === 'Eraser' ||
+    code === 'Eraser' ||
+    keyCode === 308 ||
+    keyCode === 309 ||
+    keyCode === 310
+  );
 }
 
 /**
@@ -254,7 +272,7 @@ export type StylusDownAction = 'barrel-erase' | 'tool-erase' | 'area-ignore' | '
  */
 export function resolveStylusDownAction(options: {
   event: PointerLike;
-  annotationMode: 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
+  annotationMode: 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser' | 'comment';
   hoverBarrelLatched: boolean;
   lastBarrelSeenAt: number;
   now: number;
@@ -273,7 +291,7 @@ export function resolveStylusDownAction(options: {
   }
 
   if (annotationMode === 'eraser') return 'tool-erase';
-  if (annotationMode === 'area') return 'area-ignore';
+  if (annotationMode === 'area' || annotationMode === 'comment') return 'area-ignore';
   return 'draw';
 }
 

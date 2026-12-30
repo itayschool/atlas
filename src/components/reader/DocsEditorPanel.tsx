@@ -46,6 +46,7 @@ import {
 import { ColorPicker } from '../common/ColorPicker';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { triggerTextDownload } from '../../services/markdownExport';
+import { exportHtmlToDocxDownload, exportHtmlToPdfPrint } from '../../services/docsExport';
 import {
   DOC_TEMPLATES,
   buildCalloutHtml,
@@ -63,6 +64,8 @@ interface DocsEditorPanelProps {
   book: BookMeta;
   currentPage: number;
   onUpdateScratchpad?: (html: string) => Promise<void>;
+  onClose?: () => void;
+  defaultExpanded?: boolean;
 }
 
 const SANITIZE_CONFIG = {
@@ -89,6 +92,8 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
   book,
   currentPage,
   onUpdateScratchpad,
+  onClose,
+  defaultExpanded = false,
 }) => {
   const { preferences, pushToast } = useWorkspace();
   const isHe = preferences.language === 'he';
@@ -102,7 +107,8 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
 
   const [plainText, setPlainText] = useState(() => htmlToPlainText(book.scratchpadHtml || ''));
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [wordGoal, setWordGoal] = useState<number>(0);
   const [docDir, setDocDir] = useState<'auto' | 'rtl' | 'ltr'>(isHe ? 'rtl' : 'ltr');
   const [baseFontSize, setBaseFontSize] = useState(15);
   const [textColor, setTextColor] = useState('#2563EB');
@@ -373,23 +379,36 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
     );
   };
 
-  const handleExport = (ext: 'txt' | 'md' | 'html') => {
+  const handleExport = (ext: 'docx' | 'pdf' | 'txt' | 'md' | 'html') => {
     const rawHtml = editorRef.current?.innerHTML ?? lastSavedHtmlRef.current ?? '';
     const text = htmlToPlainText(rawHtml);
     if (!text) {
       pushToast(isHe ? 'אין טקסט לייצוא' : 'Nothing to export yet', 'info');
       return;
     }
-    const safeName = (book.displayName || book.title).replace(/[^\w\u0590-\u05FF-]+/g, '_');
+    const title = book.displayName || book.title;
+    const safeName = title.replace(/[^\w\u0590-\u05FF-]+/g, '_');
     const dir = docDir === 'ltr' ? 'ltr' : 'rtl';
-    if (ext === 'html') {
+    if (ext === 'docx') {
+      exportHtmlToDocxDownload({
+        title,
+        html: sanitizeDocHtml(rawHtml),
+        isRtl: dir === 'rtl',
+      });
+    } else if (ext === 'pdf') {
+      exportHtmlToPdfPrint({
+        title,
+        html: sanitizeDocHtml(rawHtml),
+        isRtl: dir === 'rtl',
+      });
+    } else if (ext === 'html') {
       triggerTextDownload(
         `${safeName}-doc.html`,
-        buildExportHtmlDocument(book.displayName || book.title, rawHtml, dir),
+        buildExportHtmlDocument(title, rawHtml, dir),
         'text/html;charset=utf-8'
       );
     } else if (ext === 'md') {
-      triggerTextDownload(`${safeName}-notes.md`, `# ${book.displayName || book.title}\n\n${text}\n`);
+      triggerTextDownload(`${safeName}-notes.md`, `# ${title}\n\n${text}\n`);
     } else {
       triggerTextDownload(`${safeName}-notes.txt`, text);
     }
@@ -435,6 +454,22 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
               </span>
             </div>
           )}
+
+          {/* Quick Page Citation Insert */}
+          <button
+            type="button"
+            onClick={() =>
+              insertHtmlAtCursor(
+                ` <span style="display:inline-block;padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent-primary);font-size:0.85em;font-weight:600;">${isHe ? `עמ' ${currentPage}` : `p. ${currentPage}`}</span> `
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-lg px-2 h-7 text-[11px] font-semibold cursor-pointer hover:bg-[var(--fill-hover)] whitespace-nowrap"
+            style={{ color: 'var(--accent-primary)' }}
+            title={isHe ? `הוסף הפניה לעמוד ${currentPage}` : `Insert citation for page ${currentPage}`}
+          >
+            <Plus className="w-3 h-3" />
+            <span>{isHe ? `עמ' ${currentPage}` : `p. ${currentPage}`}</span>
+          </button>
 
           {/* Templates */}
           <div className="relative">
@@ -651,7 +686,9 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
 
       {/* ═══ RICH FORMATTING TOOLBAR ═══ */}
       <div
-        className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b shrink-0 text-xs"
+        className={`flex items-center gap-0.5 px-2 py-1 border-b shrink-0 text-xs ${
+          expanded ? 'flex-wrap py-1.5' : 'flex-nowrap overflow-x-auto no-scrollbar'
+        }`}
         style={{
           borderColor: 'var(--border-hairline)',
           backgroundColor: expanded ? 'var(--bar-tint-bg)' : undefined,
@@ -983,17 +1020,48 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
 
       {/* ═══ STATUS FOOTER: Stats + Auto-Save + Export Menu ═══ */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t text-[11px] shrink-0"
+        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 border-t text-[11px] shrink-0 ${
+          expanded ? 'flex-wrap px-3 py-2' : 'flex-nowrap overflow-x-auto no-scrollbar'
+        }`}
         style={{
           borderColor: 'var(--border-hairline)',
           color: 'var(--text-muted)',
           backgroundColor: expanded ? 'var(--bar-tint-bg)' : undefined,
         }}
       >
-        <div className="flex flex-wrap items-center gap-2 font-mono-num tabular-nums">
+        <div className="flex flex-nowrap items-center gap-1.5 font-mono-num tabular-nums shrink-0 whitespace-nowrap">
           <span>{isHe ? `${stats.words} מילים` : `${stats.words} words`}</span>
           <span>·</span>
           <span>{isHe ? `${stats.chars} תווים` : `${stats.chars} chars`}</span>
+          <button
+            type="button"
+            onClick={() => {
+              const cycle = [0, 250, 500, 1000];
+              const idx = cycle.indexOf(wordGoal);
+              setWordGoal(cycle[(idx + 1) % cycle.length]);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 cursor-pointer border border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]"
+            title={isHe ? 'יעד מילים' : 'Word goal'}
+          >
+            <span>
+              {wordGoal > 0
+                ? `${Math.min(100, Math.round((stats.words / wordGoal) * 100))}% / ${wordGoal}`
+                : isHe
+                  ? 'יעד מילים'
+                  : 'Goal'}
+            </span>
+          </button>
+          {wordGoal > 0 && (
+            <span className="inline-block w-14 h-1.5 rounded-full overflow-hidden bg-[var(--fill-tertiary)]">
+              <span
+                className="block h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, (stats.words / wordGoal) * 100)}%`,
+                  backgroundColor: stats.words >= wordGoal ? '#10b981' : 'var(--accent-primary)',
+                }}
+              />
+            </span>
+          )}
           {expanded && (
             <>
               <span>·</span>
@@ -1016,6 +1084,18 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1 relative">
+          {onClose && !expanded && (
+            <button
+              type="button"
+              onClick={onClose}
+              title={isHe ? 'סגירה' : 'Close'}
+              aria-label={isHe ? 'סגירה' : 'Close'}
+              className="w-6.5 h-6.5 rounded-md border border-[var(--border-hairline)] flex items-center justify-center cursor-pointer hover:bg-[var(--fill-hover)]"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handleCopyText()}
@@ -1028,9 +1108,9 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            title={isHe ? 'הדפסה / PDF' : 'Print / PDF'}
-            aria-label={isHe ? 'הדפסה' : 'Print'}
+            onClick={() => handleExport('pdf')}
+            title={isHe ? 'ייצוא / הדפסה כ-PDF' : 'Export / Print PDF'}
+            aria-label={isHe ? 'הדפסה כ-PDF' : 'Print PDF'}
             className="w-6.5 h-6.5 rounded-md border border-[var(--border-hairline)] flex items-center justify-center cursor-pointer hover:bg-[var(--fill-hover)]"
             style={{ color: 'var(--text-primary)' }}
           >
@@ -1039,40 +1119,59 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           <button
             type="button"
             onClick={() => setOpenMenu((m) => (m === 'export' ? 'none' : 'export'))}
+            data-testid="docs-export-btn"
             className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 h-6.5 font-semibold cursor-pointer hover:bg-[var(--fill-hover)]"
             style={{ color: 'var(--text-primary)' }}
           >
             <Download className="w-3 h-3" />
             <span>{isHe ? 'ייצוא' : 'Export'}</span>
           </button>
-
-          {openMenu === 'export' && (
-            <div className="lg-popover absolute end-0 bottom-full mb-1.5 z-40 w-40 rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop">
-              <button
-                type="button"
-                onClick={() => handleExport('html')}
-                className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
-              >
-                .html ({isHe ? 'Google Docs' : 'Rich Doc'})
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExport('md')}
-                className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
-              >
-                .md (Markdown)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExport('txt')}
-                className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
-              >
-                .txt ({isHe ? 'טקסט נקי' : 'Plain text'})
-              </button>
-            </div>
-          )}
         </div>
       </div>
+
+      {/* Export Popover rendered outside overflow-x-auto footer so it is never clipped */}
+      {openMenu === 'export' && (
+        <div className="lg-popover absolute end-2.5 bottom-10 z-50 w-44 rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop">
+          <button
+            type="button"
+            onClick={() => handleExport('docx')}
+            data-testid="docs-export-docx"
+            className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-semibold"
+          >
+            .docx (Word)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('pdf')}
+            data-testid="docs-export-pdf"
+            className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-semibold"
+          >
+            .pdf ({isHe ? 'שמירה / הדפסה' : 'Print / Save'})
+          </button>
+          <div className="my-1 border-t border-[var(--border-hairline)]" />
+          <button
+            type="button"
+            onClick={() => handleExport('html')}
+            className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
+          >
+            .html ({isHe ? 'מסמך עשיר' : 'Rich Doc'})
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('md')}
+            className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
+          >
+            .md (Markdown)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('txt')}
+            className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer font-medium"
+          >
+            .txt ({isHe ? 'טקסט נקי' : 'Plain text'})
+          </button>
+        </div>
+      )}
     </div>
   );
 

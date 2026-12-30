@@ -27,9 +27,12 @@ import { matchesShortcutEvent, validateSafeButtonAction } from '../services/butt
 import type { CasioMode } from '../services/casio/casioEngine';
 import {
   DEFAULT_CALCULATOR_COLOR,
+  FONT_SCALE_DEFAULT_PCT,
   clampNumber,
   computeGlassVars,
   getUiFontStacks,
+  resolveFontScalePct,
+  resolveGlassType,
   resolveUiFontId,
 } from '../services/glassTheme';
 import { DEFAULT_SPLASH_STYLE, resolveSplashStyleId } from '../services/splashStyles';
@@ -62,7 +65,7 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   language: 'he',
   themeId: 'obsidian-glass',
   customThemes: [],
-  glassIntensity: 'clear',
+  glassType: 'liquid',
   surfaceOpacity: 60,
   cornerStyle: 'squircle',
   tileStyle: 'glass',
@@ -80,11 +83,21 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   showWallpaperInReader: true,
   uiFont: 'default',
   calculatorColor: DEFAULT_CALCULATOR_COLOR,
+  calcHistoryLimit: 10,
   splashEnabled: true,
   splashDurationMs: 1000,
   splashStyle: DEFAULT_SPLASH_STYLE,
-  fontScale: 'default',
+  fontScalePct: FONT_SCALE_DEFAULT_PCT,
   floatingChrome: true,
+  topBarStyle: 'floating',
+  topBarShowLabels: true,
+  topBarShowSearch: true,
+  topBarShowCalc: true,
+  topBarShowLanguage: true,
+  mobileDockVisible: true,
+  mobileDockShowLabels: true,
+  mobileDockCompact: false,
+  readerHeaderCompact: false,
   paperFilter: 'original',
   viewMode: 'grid',
   density: 'comfortable',
@@ -125,22 +138,19 @@ function loadPreferences(): WorkspacePreferences {
         ...DEFAULT_PREFERENCES,
         simpleMode: recommended.simpleMode,
         wallpaperResolution: recommended.wallpaperResolution,
-        glassIntensity: recommended.glassIntensity,
+        glassType: recommended.glassType,
       };
     }
-    const parsed = JSON.parse(raw) as Partial<WorkspacePreferences>;
+    const parsed = JSON.parse(raw) as Partial<WorkspacePreferences> & {
+      glassIntensity?: unknown;
+      fontScale?: unknown;
+    };
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
       themeId: resolveThemeId(parsed.themeId || DEFAULT_PREFERENCES.themeId),
       customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes : [],
-      glassIntensity:
-        parsed.glassIntensity === 'clear' ||
-        parsed.glassIntensity === 'subtle' ||
-        parsed.glassIntensity === 'balanced' ||
-        parsed.glassIntensity === 'frosted'
-          ? parsed.glassIntensity
-          : 'clear',
+      glassType: resolveGlassType(parsed.glassType ?? parsed.glassIntensity),
       surfaceOpacity: clampNumber(parsed.surfaceOpacity, 45, 96, 60),
       cornerStyle:
         parsed.cornerStyle === 'sharp' ||
@@ -191,16 +201,24 @@ function loadPreferences(): WorkspacePreferences {
         typeof parsed.calculatorColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(parsed.calculatorColor.trim())
           ? parsed.calculatorColor.trim()
           : DEFAULT_CALCULATOR_COLOR,
+      calcHistoryLimit: Math.round(clampNumber(parsed.calcHistoryLimit, 1, 40, 10)),
       splashEnabled: typeof parsed.splashEnabled === 'boolean' ? parsed.splashEnabled : true,
       splashDurationMs: clampNumber(parsed.splashDurationMs, 400, 4000, 1000),
       splashStyle: resolveSplashStyleId(parsed.splashStyle),
-      fontScale:
-        parsed.fontScale === 'compact' ||
-        parsed.fontScale === 'default' ||
-        parsed.fontScale === 'comfortable'
-          ? parsed.fontScale
-          : 'default',
+      fontScalePct: resolveFontScalePct(parsed.fontScalePct, parsed.fontScale),
       floatingChrome: typeof parsed.floatingChrome === 'boolean' ? parsed.floatingChrome : true,
+      topBarStyle:
+        parsed.topBarStyle === 'compact' || parsed.topBarStyle === 'docked'
+          ? parsed.topBarStyle
+          : 'floating',
+      topBarShowLabels: typeof parsed.topBarShowLabels === 'boolean' ? parsed.topBarShowLabels : true,
+      topBarShowSearch: typeof parsed.topBarShowSearch === 'boolean' ? parsed.topBarShowSearch : true,
+      topBarShowCalc: typeof parsed.topBarShowCalc === 'boolean' ? parsed.topBarShowCalc : true,
+      topBarShowLanguage: typeof parsed.topBarShowLanguage === 'boolean' ? parsed.topBarShowLanguage : true,
+      mobileDockVisible: typeof parsed.mobileDockVisible === 'boolean' ? parsed.mobileDockVisible : true,
+      mobileDockShowLabels: typeof parsed.mobileDockShowLabels === 'boolean' ? parsed.mobileDockShowLabels : true,
+      mobileDockCompact: Boolean(parsed.mobileDockCompact),
+      readerHeaderCompact: Boolean(parsed.readerHeaderCompact),
       pdfLayoutMode:
         parsed.pdfLayoutMode === 'single' ||
         parsed.pdfLayoutMode === 'spread' ||
@@ -527,6 +545,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.classList.toggle('reduce-motion', preferences.reduceMotion);
     html.classList.toggle('tile-style-soft', preferences.tileStyle === 'soft');
     html.classList.toggle('tile-style-outlined', preferences.tileStyle === 'outlined');
+    html.classList.toggle('corner-sharp', preferences.cornerStyle === 'sharp');
+    html.classList.toggle('corner-rounded', preferences.cornerStyle === 'rounded');
+    html.classList.toggle('corner-squircle', preferences.cornerStyle === 'squircle');
+    html.classList.toggle('glass-type-liquid', preferences.glassType === 'liquid');
+    html.classList.toggle('glass-type-frosted', preferences.glassType === 'frosted');
+    html.classList.toggle('glass-type-crystal', preferences.glassType === 'crystal');
     html.classList.toggle('simple-mode', preferences.simpleMode);
     html.classList.toggle(
       'no-liquid-glass',
@@ -544,6 +568,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         preferences.buttonDim >= 42
     );
     html.style.colorScheme = activeTheme.tokens.isDark ? 'dark' : 'light';
+    html.style.backgroundColor = activeTheme.tokens.bgCanvas;
+    document.body.style.backgroundColor = activeTheme.tokens.bgCanvas;
 
     const t = activeTheme.tokens;
     const g = computeGlassVars(activeTheme, preferences);
@@ -583,6 +609,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--radius-card', g.radiusCard);
     html.style.setProperty('--radius-input', g.radiusInput);
     html.style.setProperty('--radius-inner', g.radiusInner);
+    html.style.setProperty('--radius-pill', g.radiusPill);
 
     html.style.setProperty('--ui-font-size', g.fontScale);
     html.style.setProperty('--mesh-a', g.meshA);
@@ -596,7 +623,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [
     preferences.language,
     preferences.reduceMotion,
-    preferences.glassIntensity,
+    preferences.glassType,
     preferences.surfaceOpacity,
     preferences.buttonBlur,
     preferences.buttonDim,
@@ -607,7 +634,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.cornerStyle,
     preferences.tileStyle,
     preferences.accentOverride,
-    preferences.fontScale,
+    preferences.fontScalePct,
     activeTheme,
   ]);
 

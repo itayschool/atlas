@@ -6,6 +6,7 @@ import {
   isBarrelLatchActive,
   isStylusEraserButton,
   isStylusEraserButtonsHeld,
+  isStylusEraserKeyEvent,
   isStylusPointerType,
   markBarrelLatch,
   STYLUS_BARREL_LATCH_MS,
@@ -17,7 +18,7 @@ import {
 export interface BarrelSignalPayload {
   clientX: number;
   clientY: number;
-  source: 'pointer' | 'pointerrawupdate' | 'contextmenu' | 'auxclick' | 'mousedown';
+  source: 'pointer' | 'pointerrawupdate' | 'contextmenu' | 'auxclick' | 'mousedown' | 'key';
   now: number;
 }
 
@@ -311,9 +312,28 @@ class StylusBarrelTracker {
     }
   };
 
+  private handleDragStart = (ev: Event) => {
+    const now = performance.now();
+    if (this.activeStylusDown || this.isBarrelActive(now) || this.isRecentPen(now, 250)) {
+      ev.preventDefault();
+    }
+  };
+
+  private handleKeyDown = (ev: KeyboardEvent) => {
+    if (!isStylusEraserKeyEvent(ev)) return;
+    ev.preventDefault();
+    this.triggerBarrel(0, 0, 'key', false);
+  };
+
+  private handleKeyUp = (ev: KeyboardEvent) => {
+    if (!isStylusEraserKeyEvent(ev)) return;
+    this.releaseBarrel(false);
+  };
+
   private bindWindowListeners(): void {
     window.addEventListener('pointerdown', this.handlePointerDown, { capture: true });
     window.addEventListener('pointerenter', this.handlePointerMove, { capture: true });
+    window.addEventListener('pointerover', this.handlePointerMove, { capture: true });
     window.addEventListener('pointermove', this.handlePointerMove, { capture: true });
     window.addEventListener('pointerrawupdate', this.handlePointerRawUpdate, { capture: true });
     window.addEventListener('pointerup', this.handlePointerUp, { capture: true });
@@ -324,11 +344,15 @@ class StylusBarrelTracker {
     window.addEventListener('touchstart', this.handleTouchGuard, { capture: true, passive: false });
     window.addEventListener('touchmove', this.handleTouchGuard, { capture: true, passive: false });
     window.addEventListener('selectstart', this.handleSelectStart, { capture: true });
+    window.addEventListener('dragstart', this.handleDragStart, { capture: true });
+    window.addEventListener('keydown', this.handleKeyDown, { capture: true });
+    window.addEventListener('keyup', this.handleKeyUp, { capture: true });
   }
 
   private unbindWindowListeners(): void {
     window.removeEventListener('pointerdown', this.handlePointerDown, { capture: true });
     window.removeEventListener('pointerenter', this.handlePointerMove, { capture: true });
+    window.removeEventListener('pointerover', this.handlePointerMove, { capture: true });
     window.removeEventListener('pointermove', this.handlePointerMove, { capture: true });
     window.removeEventListener('pointerrawupdate', this.handlePointerRawUpdate, { capture: true });
     window.removeEventListener('pointerup', this.handlePointerUp, { capture: true });
@@ -339,6 +363,9 @@ class StylusBarrelTracker {
     window.removeEventListener('touchstart', this.handleTouchGuard, { capture: true });
     window.removeEventListener('touchmove', this.handleTouchGuard, { capture: true });
     window.removeEventListener('selectstart', this.handleSelectStart, { capture: true });
+    window.removeEventListener('dragstart', this.handleDragStart, { capture: true });
+    window.removeEventListener('keydown', this.handleKeyDown, { capture: true });
+    window.removeEventListener('keyup', this.handleKeyUp, { capture: true });
   }
 }
 

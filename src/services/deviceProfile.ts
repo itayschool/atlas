@@ -1,4 +1,4 @@
-import type { GlassIntensity, WallpaperResolution } from '../types/library';
+import type { GlassType, WallpaperResolution } from '../types/library';
 
 export interface DeviceProfile {
   memoryGb: number | null;
@@ -9,7 +9,7 @@ export interface DeviceProfile {
 export interface DeviceRecommendedDefaults {
   simpleMode: boolean;
   wallpaperResolution: WallpaperResolution;
-  glassIntensity: GlassIntensity;
+  glassType: GlassType;
   pdfMaxCanvasDim: number;
   pdfRenderConcurrency: number;
   pdfDprCap: number;
@@ -65,7 +65,7 @@ export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommende
     return {
       simpleMode: true,
       wallpaperResolution: '720p',
-      glassIntensity: 'clear',
+      glassType: 'crystal',
       pdfMaxCanvasDim: 1500,
       pdfRenderConcurrency: 1,
       pdfDprCap: 1.5,
@@ -75,7 +75,7 @@ export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommende
     return {
       simpleMode: true,
       wallpaperResolution: '720p',
-      glassIntensity: 'subtle',
+      glassType: 'frosted',
       pdfMaxCanvasDim: 1850,
       pdfRenderConcurrency: 2,
       pdfDprCap: 1.75,
@@ -84,7 +84,7 @@ export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommende
   return {
     simpleMode: false,
     wallpaperResolution: '1080p',
-    glassIntensity: 'balanced',
+    glassType: 'liquid',
     pdfMaxCanvasDim: 2200,
     pdfRenderConcurrency: 3,
     pdfDprCap: 2,

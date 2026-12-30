@@ -156,7 +156,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
         dir="ltr"
       >
         <div
-          className="lg-optical-panel rounded-full pointer-events-auto flex items-center gap-2 px-4 py-2"
+          className="lg-optical-panel rounded-[var(--radius-pill)] pointer-events-auto flex items-center gap-2 px-4 py-2"
           style={{ color: 'var(--text-primary)' }}
         >
           <button
@@ -206,7 +206,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
           aria-modal="true"
           aria-label={copy.calculatorModel}
           onClick={(e) => e.stopPropagation()}
-          className="lg-popover rounded-[32px] pointer-events-auto w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden"
+          className="lg-popover rounded-[var(--radius-panel)] pointer-events-auto w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden"
           style={{ color: 'var(--text-primary)' }}
         >
           <div
@@ -289,7 +289,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
         role="dialog"
         aria-label={copy.calculatorModel}
         tabIndex={-1}
-        className="lg-optical-panel rounded-[30px] pointer-events-auto fixed flex flex-col overflow-hidden focus:outline-none"
+        className="lg-optical-panel rounded-[var(--radius-panel)] pointer-events-auto fixed flex flex-col overflow-hidden focus:outline-none"
         style={{
           ...boxStyle,
           color: 'var(--text-primary)',

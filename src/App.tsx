@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { useContainerLayout } from './hooks/useContainerLayout';
 import { CINEMA_EASE } from './components/glass/LiquidGlass';
-import { FloatingCalculatorWindow } from './components/calculator/FloatingCalculatorWindow';
 import { CommandPalette } from './components/common/CommandPalette';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { PWAUpdateBanner } from './components/common/PWAUpdateBanner';
@@ -11,12 +10,21 @@ import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { SplashScreen } from './components/common/SplashScreen';
 import { ToastHost } from './components/common/ToastHost';
 import { installPullToRefreshGuard } from './services/pullToRefreshGuard';
+import { getCrystalPrismDataUrl, getLiquidCapsuleDataUrl } from './services/liquidGlassMaps';
 import { NavigationRail } from './components/layout/NavigationRail';
 import { TopBar } from './components/layout/TopBar';
 import { LibraryView } from './components/library/LibraryView';
 import { BuiltinPdfViewer } from './components/reader/BuiltinPdfViewer';
 import { ReaderWorkspace } from './components/reader/ReaderWorkspace';
-import { SettingsView } from './components/settings/SettingsView';
+
+const SettingsView = React.lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const FloatingCalculatorWindow = React.lazy(() =>
+  import('./components/calculator/FloatingCalculatorWindow').then((m) => ({
+    default: m.FloatingCalculatorWindow,
+  }))
+);
 
 const AppShell: React.FC = () => {
   const {
@@ -58,6 +66,136 @@ const AppShell: React.FC = () => {
         color: 'var(--text-primary)',
       }}
     >
+      {/* Hidden SVG filter defs powering true optical Liquid Glass & Crystal Prism refraction */}
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        focusable="false"
+        style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}
+      >
+        <defs>
+          {/* Liquid Refraction: Snell's Law capsule/rim lensing + subtle RGB chromatic dispersion */}
+          <filter
+            id="liquid-glass-refraction"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feImage
+              href={getLiquidCapsuleDataUrl()}
+              result="lensMap"
+              preserveAspectRatio="none"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="lensMap"
+              scale="30"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="dispR"
+            />
+            <feColorMatrix
+              in="dispR"
+              type="matrix"
+              values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="chanR"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="lensMap"
+              scale="26"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="dispG"
+            />
+            <feColorMatrix
+              in="dispG"
+              type="matrix"
+              values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="chanG"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="lensMap"
+              scale="22"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="dispB"
+            />
+            <feColorMatrix
+              in="dispB"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+              result="chanB"
+            />
+            <feComposite in="chanR" in2="chanG" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="chanRG" />
+            <feComposite in="chanRG" in2="chanB" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
+          </filter>
+
+          {/* Crystal Prism: Crisp geometric diamond-cut bevel + clean prismatic edge split */}
+          <filter
+            id="liquid-glass-prism"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feImage
+              href={getCrystalPrismDataUrl()}
+              result="prismMap"
+              preserveAspectRatio="none"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="prismMap"
+              scale="24"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="pDispR"
+            />
+            <feColorMatrix
+              in="pDispR"
+              type="matrix"
+              values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="pChanR"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="prismMap"
+              scale="16"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="pDispG"
+            />
+            <feColorMatrix
+              in="pDispG"
+              type="matrix"
+              values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+              result="pChanG"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="prismMap"
+              scale="8"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="pDispB"
+            />
+            <feColorMatrix
+              in="pDispB"
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+              result="pChanB"
+            />
+            <feComposite in="pChanR" in2="pChanG" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="pChanRG" />
+            <feComposite in="pChanRG" in2="pChanB" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
+          </filter>
+        </defs>
+      </svg>
       {/* Crisp single-layer wallpaper (blur & dim now affect buttons/controls instead of background) */}
       <div
         className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
@@ -141,12 +279,14 @@ const AppShell: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.28, ease: CINEMA_EASE }}
-                    className="flex-1 flex flex-col pt-24 sm:pt-28 pb-28 lg:pb-14"
+                    className="flex-1 flex flex-col pt-24 sm:pt-28 pb-28 lg:pb-14 settings-page-pad"
                   >
-                    <SettingsView
-                      initialTab={route.tab}
-                      onOpenShortcuts={() => setShortcutsModalOpen(true)}
-                    />
+                    <Suspense fallback={null}>
+                      <SettingsView
+                        initialTab={route.tab}
+                        onOpenShortcuts={() => setShortcutsModalOpen(true)}
+                      />
+                    </Suspense>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -165,7 +305,9 @@ const AppShell: React.FC = () => {
       )}
 
       {/* Independent Persistent Floating Scientific Calculator */}
-      <FloatingCalculatorWindow />
+      <Suspense fallback={null}>
+        <FloatingCalculatorWindow />
+      </Suspense>
 
       <CommandPalette />
       <ShortcutsModal

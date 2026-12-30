@@ -1,66 +1,85 @@
 import type {
   CornerStyle,
-  FontScale,
-  GlassIntensity,
+  GlassType,
   ThemePreset,
   TileStyle,
   UiFontId,
   WorkspacePreferences,
 } from '../types/library';
 
-export const GLASS_BLUR_PX: Record<GlassIntensity, number> = {
-  clear: 6,
-  subtle: 14,
-  balanced: 22,
-  frosted: 34,
+export const GLASS_TYPE_BLUR_PX: Record<GlassType, number> = {
+  liquid: 2,
+  frosted: 28,
+  crystal: 0,
 };
 
-export const GLASS_SATURATE_PCT: Record<GlassIntensity, number> = {
-  clear: 120,
-  subtle: 155,
-  balanced: 195,
-  frosted: 240,
+export const GLASS_TYPE_SATURATE_PCT: Record<GlassType, number> = {
+  liquid: 185,
+  frosted: 138,
+  crystal: 225,
 };
 
-const GLASS_FROST_ALPHA_DELTA: Record<GlassIntensity, number> = {
-  clear: -0.22,
-  subtle: -0.09,
-  balanced: 0,
-  frosted: 0.16,
+const GLASS_TYPE_ALPHA_DELTA: Record<GlassType, number> = {
+  liquid: -0.22,
+  frosted: 0.14,
+  crystal: -0.28,
 };
+
+export function resolveGlassType(value: unknown): GlassType {
+  if (value === 'liquid' || value === 'frosted' || value === 'crystal') return value;
+  if (value === 'clear' || value === 'subtle') return 'liquid';
+  if (value === 'balanced') return 'crystal';
+  return 'liquid';
+}
 
 export const CORNER_RADII: Record<
   CornerStyle,
-  { panel: string; tile: string; card: string; input: string; inner: string }
+  { panel: string; tile: string; card: string; input: string; inner: string; pill: string }
 > = {
   sharp: {
-    panel: '10px',
-    tile: '8px',
-    card: '12px',
-    input: '8px',
-    inner: '6px',
+    panel: '2px',
+    tile: '3px',
+    card: '4px',
+    input: '3px',
+    inner: '2px',
+    pill: '4px',
   },
   rounded: {
-    panel: '20px',
-    tile: '14px',
-    card: '18px',
-    input: '14px',
-    inner: '10px',
+    panel: '18px',
+    tile: '12px',
+    card: '16px',
+    input: '12px',
+    inner: '8px',
+    pill: '14px',
   },
   squircle: {
-    panel: '28px',
-    tile: '18px',
-    card: '24px',
-    input: '16px',
-    inner: '14px',
+    panel: '36px',
+    tile: '22px',
+    card: '30px',
+    input: '20px',
+    inner: '16px',
+    pill: '9999px',
   },
 };
 
-export const FONT_SCALE_PX: Record<FontScale, string> = {
-  compact: '15px',
-  default: '16px',
-  comfortable: '17.5px',
-};
+export const FONT_SCALE_MIN_PCT = 80;
+export const FONT_SCALE_MAX_PCT = 130;
+export const FONT_SCALE_DEFAULT_PCT = 100;
+
+export function resolveFontScalePct(value: unknown, legacy?: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(FONT_SCALE_MIN_PCT, Math.min(FONT_SCALE_MAX_PCT, Math.round(value)));
+  }
+  if (legacy === 'compact') return 92;
+  if (legacy === 'comfortable') return 112;
+  return FONT_SCALE_DEFAULT_PCT;
+}
+
+export function fontScalePctToPx(pct: number): string {
+  const clamped = Math.max(FONT_SCALE_MIN_PCT, Math.min(FONT_SCALE_MAX_PCT, pct));
+  const px = Math.round(((16 * clamped) / 100) * 10) / 10;
+  return `${px}px`;
+}
 
 export const CURATED_ACCENTS: Array<{ id: string; hex: string; labelEn: string; labelHe: string }> = [
   { id: 'theme', hex: '', labelEn: 'Theme Default', labelHe: 'ברירת מחדל' },
@@ -290,14 +309,88 @@ export interface CalculatorPalette {
   mutedTextColor: string;
   bezelBg: string;
   accentBg: string;
+  // Harmonic keycap & hardware colors
+  numKeyTop: string;
+  numKeyBottom: string;
+  numKeyBorder: string;
+  numKeyText: string;
+  fnKeyTop: string;
+  fnKeyBottom: string;
+  fnKeyBorder: string;
+  fnKeyText: string;
+  specialKeyTop: string;
+  specialKeyBottom: string;
+  specialKeyBorder: string;
+  specialKeyText: string;
+  hwKeyTop: string;
+  hwKeyBottom: string;
+  hwKeyBorder: string;
+  hwKeyText: string;
+  dpadTop: string;
+  dpadBottom: string;
+  dpadBorder: string;
+  dpadArrow: string;
+  shiftLabel: string;
+  alphaLabel: string;
+  baseLabel: string;
+  lcdTop: string;
+  lcdBottom: string;
+  lcdBorder: string;
+  lcdFrameBg: string;
+  lcdText: string;
+  lcdMutedText: string;
 }
 
-function shiftHex(hex: string, delta: number): string {
-  const rgb = parseHexRgb(hex);
-  if (!rgb) return hex;
-  const clampByte = (n: number) => Math.max(0, Math.min(255, Math.round(n + delta)));
-  const toHex = (n: number) => clampByte(n).toString(16).padStart(2, '0');
-  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
+function rgbToHsl({ r, g, b }: { r: number; g: number; b: number }): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const delta = max - min;
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (delta !== 0) {
+    s = delta / (1 - Math.abs(2 * l - 1));
+    if (max === rn) {
+      h = ((gn - bn) / delta) % 6;
+    } else if (max === gn) {
+      h = (bn - rn) / delta + 2;
+    } else {
+      h = (rn - gn) / delta + 4;
+    }
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hn = ((h % 360) + 360) % 360;
+  const sn = Math.max(0, Math.min(100, s)) / 100;
+  const ln = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * ln - 1)) * sn;
+  const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
+  const m = ln - c / 2;
+  let rn = 0;
+  let gn = 0;
+  let bn = 0;
+  if (hn < 60) {
+    rn = c; gn = x; bn = 0;
+  } else if (hn < 120) {
+    rn = x; gn = c; bn = 0;
+  } else if (hn < 180) {
+    rn = 0; gn = c; bn = x;
+  } else if (hn < 240) {
+    rn = 0; gn = x; bn = c;
+  } else if (hn < 300) {
+    rn = x; gn = 0; bn = c;
+  } else {
+    rn = c; gn = 0; bn = x;
+  }
+  const toHex = (v: number) => Math.max(0, Math.min(255, Math.round((v + m) * 255))).toString(16).padStart(2, '0');
+  return `#${toHex(rn)}${toHex(gn)}${toHex(bn)}`;
 }
 
 export function computeCalculatorPalette(customHex?: string): CalculatorPalette {
@@ -305,17 +398,127 @@ export function computeCalculatorPalette(customHex?: string): CalculatorPalette 
   const rgb = parseHexRgb(baseHex) ?? { r: 30, g: 34, b: 42 };
   const lum = relativeLuminance(rgb);
   const isLight = lum > 0.42;
+  const { h, s, l } = rgbToHsl(rgb);
+  const isNeutral = s < 10;
+  const keySat = isNeutral ? Math.min(s, 8) : Math.min(82, Math.max(22, s));
+
+  // Classic body gradient stays true to the user's chosen color
+  const topHex = hslToHex(h, s, Math.min(96, l + (isLight ? 5 : 7)));
+  const bottomHex = hslToHex(h, s, Math.max(6, l - (isLight ? 8 : 7)));
+
+  // Number keys strongly contrast the body while staying in the same color family
+  const numTopL = isLight ? Math.max(18, l - 56) : Math.min(95, Math.max(82, 92 - (l > 30 ? 4 : 0)));
+  const numBotL = Math.max(8, numTopL - 10);
+  const numSat = isNeutral ? 8 : Math.min(58, Math.max(16, s * 0.78));
+  const numKeyTop = isNeutral
+    ? hslToHex(215, isLight ? 18 : 10, numTopL)
+    : hslToHex(h, numSat, numTopL);
+  const numKeyBottom = isNeutral
+    ? hslToHex(215, isLight ? 18 : 12, numBotL)
+    : hslToHex(h, numSat, numBotL);
+  const numKeyBorder = hslToHex(h, numSat, Math.max(6, numBotL - 16));
+  const numKeyText = isLight ? '#F8FAFC' : hslToHex(h, Math.min(60, keySat), 12);
+
+  // Scientific function keys sit distinctly between the body and number keys
+  const fnTopL = isLight
+    ? Math.max(30, Math.min(72, l - 24))
+    : Math.max(26, Math.min(52, l + 19));
+  const fnBotL = Math.max(12, fnTopL - 10);
+  const fnSat = isNeutral ? Math.min(12, s + 4) : Math.min(70, Math.max(18, s * 0.88));
+  const fnKeyTop = hslToHex(h, fnSat, fnTopL);
+  const fnKeyBottom = hslToHex(h, fnSat, fnBotL);
+  const fnKeyBorder = hslToHex(h, fnSat, Math.max(6, fnBotL - 12));
+  const fnKeyText = computeContrastText(fnKeyTop, isLight ? '#0F172A' : '#F8FAFC') === '#0B0F17'
+    ? hslToHex(h, Math.min(52, fnSat), 11)
+    : '#F8FAFC';
+
+  // Special DEL / AC keys: distinct middle/shifted tone in the SAME palette (never jarring default green on pink)
+  const specHue = isNeutral ? 148 : (h + 22) % 360;
+  const specSat = isNeutral ? 48 : Math.min(78, Math.max(38, s * 0.92 + 10));
+  const specTopL = isLight
+    ? Math.max(28, Math.min(48, l - 44))
+    : Math.max(44, Math.min(62, (fnTopL + numTopL) / 2 - 6));
+  const specBotL = Math.max(18, specTopL - 11);
+  const specialKeyTop = hslToHex(specHue, specSat, specTopL);
+  const specialKeyBottom = hslToHex(specHue, specSat, specBotL);
+  const specialKeyBorder = hslToHex(specHue, specSat, Math.max(8, specBotL - 14));
+  const specialKeyText = computeContrastText(specialKeyTop, '#FFFFFF');
+
+  // Hardware top row buttons (SHIFT, ALPHA, MODE, ON)
+  const hwTopL = isLight ? Math.max(58, l - 14) : Math.max(34, l + 24);
+  const hwBotL = Math.max(18, hwTopL - 12);
+  const hwSat = isNeutral ? 10 : Math.min(45, s * 0.55);
+  const hwKeyTop = hslToHex(h, hwSat, hwTopL);
+  const hwKeyBottom = hslToHex(h, hwSat, hwBotL);
+  const hwKeyBorder = hslToHex(h, hwSat, Math.max(10, hwBotL - 15));
+  const hwKeyText = computeContrastText(hwKeyTop, isLight ? '#0F172A' : '#FFFFFF');
+
+  // D-pad / REPLAY ring
+  const dpadTop = hslToHex(h, hwSat, isLight ? Math.max(52, l - 18) : Math.min(78, Math.max(46, l + 30)));
+  const dpadBottom = hslToHex(h, hwSat, isLight ? Math.max(36, l - 34) : Math.max(24, l + 10));
+  const dpadBorder = hslToHex(h, hwSat, isLight ? Math.max(24, l - 42) : Math.max(12, l - 2));
+  const dpadArrow = computeContrastText(dpadTop, '#0F172A');
+
+  // Sub-labels above keys stay readable and harmonize with the casing
+  const shiftLabel = isLight
+    ? isNeutral ? '#8B6200' : hslToHex((h + 32) % 360, 72, 34)
+    : isNeutral ? '#FACC15' : hslToHex((h + 38) % 360, 92, 80);
+  const alphaLabel = isLight
+    ? isNeutral ? '#BE123C' : hslToHex((h + 335) % 360, 68, 40)
+    : isNeutral ? '#FDA4AF' : hslToHex((h + 320) % 360, 88, 82);
+  const baseLabel = isLight
+    ? isNeutral ? '#0F766E' : hslToHex((h + 18) % 360, 58, 30)
+    : isNeutral ? '#5EEAD4' : hslToHex((h + 180) % 360, 62, 76);
+
+  // Classic crisp framed LCD with subtle cohesive tint
+  const lcdHue = isNeutral ? 74 : h;
+  const lcdSat = isNeutral ? 20 : Math.min(24, Math.max(10, s * 0.25));
+  const lcdTop = hslToHex(lcdHue, lcdSat, 84);
+  const lcdBottom = hslToHex(lcdHue, lcdSat, 79);
+  const lcdBorder = hslToHex(h, Math.min(30, s * 0.45), isLight ? 40 : 12);
+  const lcdFrameBg = hslToHex(h, Math.min(34, s * 0.55), isLight ? Math.max(28, l - 48) : Math.max(7, l - 9));
+  const lcdText = hslToHex(h, Math.min(48, s * 0.55), 11);
+  const lcdMutedText = hslToHex(h, Math.min(40, s * 0.42), 26);
 
   return {
     baseHex,
-    topHex: shiftHex(baseHex, isLight ? 14 : 18),
-    bottomHex: shiftHex(baseHex, isLight ? -18 : -16),
-    borderHex: isLight ? 'rgba(15, 23, 42, 0.22)' : 'rgba(255, 255, 255, 0.22)',
+    topHex,
+    bottomHex,
+    borderHex: isLight ? hslToHex(h, Math.min(42, s), Math.max(26, l - 22)) : hslToHex(h, Math.min(48, s), Math.min(48, l + 16)),
     isLight,
-    textColor: isLight ? '#0F172A' : '#F8FAFC',
-    mutedTextColor: isLight ? '#475569' : '#CBD5E1',
-    bezelBg: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.28)',
-    accentBg: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.07)',
+    textColor: isLight ? hslToHex(h, Math.min(45, s * 0.6), 12) : '#F8FAFC',
+    mutedTextColor: isLight ? hslToHex(h, Math.min(35, s * 0.45), 32) : hslToHex(h, Math.min(40, s * 0.45), 82),
+    bezelBg: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.24)',
+    accentBg: isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(255, 255, 255, 0.08)',
+    numKeyTop,
+    numKeyBottom,
+    numKeyBorder,
+    numKeyText,
+    fnKeyTop,
+    fnKeyBottom,
+    fnKeyBorder,
+    fnKeyText,
+    specialKeyTop,
+    specialKeyBottom,
+    specialKeyBorder,
+    specialKeyText,
+    hwKeyTop,
+    hwKeyBottom,
+    hwKeyBorder,
+    hwKeyText,
+    dpadTop,
+    dpadBottom,
+    dpadBorder,
+    dpadArrow,
+    shiftLabel,
+    alphaLabel,
+    baseLabel,
+    lcdTop,
+    lcdBottom,
+    lcdBorder,
+    lcdFrameBg,
+    lcdText,
+    lcdMutedText,
   };
 }
 
@@ -397,21 +600,24 @@ export interface ComputedGlassVars {
   radiusCard: string;
   radiusInput: string;
   radiusInner: string;
+  radiusPill: string;
   fontScale: string;
   meshA: string;
   meshB: string;
   meshC: string;
   tileStyle: TileStyle;
+  glassType: GlassType;
 }
 
 export function computeGlassVars(
   theme: ThemePreset,
   prefs: Pick<
     WorkspacePreferences,
-    'glassIntensity' | 'surfaceOpacity' | 'cornerStyle' | 'tileStyle' | 'accentOverride' | 'fontScale'
+    'glassType' | 'surfaceOpacity' | 'cornerStyle' | 'tileStyle' | 'accentOverride' | 'fontScalePct'
   > & { buttonBlur?: number; buttonDim?: number; tintGlassWithTheme?: boolean; simpleMode?: boolean }
 ): ComputedGlassVars {
   const t = theme.tokens;
+  const glassType = resolveGlassType(prefs.glassType);
   const hasValidOverride = Boolean(prefs.accentOverride && isValidHexColor(prefs.accentOverride));
   const accentPrimary = hasValidOverride ? prefs.accentOverride.trim() : t.accentPrimary;
   const accentText = hasValidOverride
@@ -427,7 +633,7 @@ export function computeGlassVars(
   const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(12, opacity - 36) : Math.max(24, opacity - 8);
 
   const radii = CORNER_RADII[prefs.cornerStyle] ?? CORNER_RADII.squircle;
-  const fallbackBlur = GLASS_BLUR_PX[prefs.glassIntensity] ?? GLASS_BLUR_PX.balanced;
+  const fallbackBlur = GLASS_TYPE_BLUR_PX[glassType];
   const blur =
     typeof prefs.buttonBlur === 'number' && Number.isFinite(prefs.buttonBlur)
       ? clampNumber(prefs.buttonBlur, 0, 40, fallbackBlur)
@@ -435,7 +641,7 @@ export function computeGlassVars(
   const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 24 : 18);
   const dimRatio = Math.max(0, Math.min(1, dim / 85));
   const opacityAlpha = Math.max(0.18, Math.min(0.98, opacity / 100));
-  const frostDelta = GLASS_FROST_ALPHA_DELTA[prefs.glassIntensity] ?? 0;
+  const frostDelta = GLASS_TYPE_ALPHA_DELTA[glassType];
   const effectivePanelAlpha = Math.max(0.14, Math.min(0.98, opacityAlpha + frostDelta));
   const popoverAlpha = Math.max(0.38, Math.min(0.97, 0.72 + frostDelta * 0.85));
   const tintOn = Boolean(prefs.tintGlassWithTheme);
@@ -488,23 +694,31 @@ export function computeGlassVars(
     : barBaseBg;
   const barBlur = `${blur}px`;
 
-  const saturate = GLASS_SATURATE_PCT[prefs.glassIntensity] ?? GLASS_SATURATE_PCT.balanced;
+  const saturate = GLASS_TYPE_SATURATE_PCT[glassType];
 
   const borderAlpha = t.isDark
     ? prefs.tileStyle === 'outlined'
-      ? '26%'
-      : prefs.glassIntensity === 'clear'
-        ? '26%'
-        : '16%'
+      ? '34%'
+      : glassType === 'crystal'
+        ? '32%'
+        : glassType === 'liquid'
+          ? '22%'
+          : '14%'
     : prefs.tileStyle === 'outlined'
-    ? '18%'
-    : '58%';
+      ? '24%'
+      : glassType === 'crystal'
+        ? '78%'
+        : '58%';
 
   const specularAlpha = t.isDark
-    ? prefs.glassIntensity === 'clear'
-      ? '34%'
-      : '22%'
-    : '82%';
+    ? glassType === 'crystal'
+      ? '42%'
+      : glassType === 'liquid'
+        ? '28%'
+        : '14%'
+    : glassType === 'crystal'
+      ? '92%'
+      : '80%';
 
   return {
     accentPrimary,
@@ -529,11 +743,13 @@ export function computeGlassVars(
     radiusCard: radii.card,
     radiusInput: radii.input,
     radiusInner: radii.inner,
-    fontScale: FONT_SCALE_PX[prefs.fontScale] ?? FONT_SCALE_PX.default,
+    radiusPill: radii.pill,
+    fontScale: fontScalePctToPx(resolveFontScalePct(prefs.fontScalePct)),
     meshA: t.meshA ?? hexToRgba(accentPrimary, t.isDark ? 0.22 : 0.16),
     meshB: t.meshB ?? (t.isDark ? 'rgba(99, 102, 241, 0.14)' : 'rgba(147, 197, 253, 0.22)'),
     meshC: t.meshC ?? (t.isDark ? 'rgba(20, 184, 166, 0.10)' : 'rgba(251, 207, 232, 0.18)'),
     tileStyle: prefs.tileStyle,
+    glassType,
   };
 }
 

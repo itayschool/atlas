@@ -48,8 +48,8 @@ export const PWAUpdateRow: React.FC = () => {
   };
 
   let statusLine = isHe
-    ? 'עדכון במקום ללא הסרת האפליקציה — הספרים וההערות נשמרים'
-    : 'Updates in place without reinstalling — your library stays safe';
+    ? 'בדקו אם קיימת גרסה חדשה'
+    : 'Check for new versions of Atlas';
 
   if (needRefresh) {
     statusLine = isHe
@@ -85,7 +85,7 @@ export const PWAUpdateRow: React.FC = () => {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-[14.5px] font-medium">
-            {isHe ? 'עדכוני אפליקציה (ללא הסרה)' : 'App Updates (No Reinstall)'}
+            {isHe ? 'עדכוני אפליקציה' : 'App Updates'}
           </span>
           {needRefresh && (
             <span
@@ -166,8 +166,8 @@ export const PWAUpdateRow: React.FC = () => {
           style={{ color: 'var(--text-secondary)' }}
           title={
             isHe
-              ? 'מנקה רק את מטמון הקבצים וטוען גרסה חדשה מהשרת בלי למחוק ספרים או הערות'
-              : 'Clears cached app files and reloads the latest version without touching your library'
+              ? 'טוען מחדש את הגרסה האחרונה'
+              : 'Reloads the latest version'
           }
         >
           {isHe ? 'רענון גרסה' : 'Force Refresh'}

@@ -378,7 +378,7 @@ export const ButtonEditorSection: React.FC = () => {
         </div>
 
         {/* Animated Liquid Glass Zone Tabs */}
-        <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 max-w-full">
+        <div className="glass-segmented rounded-[var(--radius-tile)] flex overflow-x-auto no-scrollbar sm:inline-flex gap-1 p-1 max-w-full">
           {(['all', ...ALL_ZONES] as const).map((z) => {
             const active = zoneFilter === z;
             const label =

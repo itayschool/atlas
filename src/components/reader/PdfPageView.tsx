@@ -28,7 +28,7 @@ import type {
   StrokePoint,
 } from '../../types/library';
 
-export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser';
+export type PdfAnnotationMode = 'select' | 'area' | 'draw' | 'free-highlight' | 'eraser' | 'comment';
 
 function isStylusPointer(pointerType: string): boolean {
   return isStylusPointerType(pointerType);
@@ -77,6 +77,18 @@ interface PdfPageViewProps {
   }) => void;
   onStylusButtonEraseChange?: (held: boolean) => void;
   onSelectAnnotation: (annotation: AnnotationRecord) => void;
+  onPlaceCommentPin?: (payload: {
+    page: number;
+    xPct: number;
+    yPct: number;
+    anchorClientX: number;
+    anchorClientY: number;
+  }) => void;
+  onOpenCommentPin?: (payload: {
+    annotation: AnnotationRecord;
+    anchorClientX: number;
+    anchorClientY: number;
+  }) => void;
 }
 
 const HIGHLIGHT_STYLES: Record<HighlightColor, string> = {
@@ -136,6 +148,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   onCommitErase,
   onStylusButtonEraseChange,
   onSelectAnnotation,
+  onPlaceCommentPin,
+  onOpenCommentPin,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -983,6 +997,14 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     })
     .filter((ann): ann is AnnotationRecord => ann !== null);
 
+  const pageComments = annotations.filter(
+    (a) =>
+      a.page === pageNumber &&
+      a.type === 'comment' &&
+      Array.isArray(a.rects) &&
+      a.rects.length > 0
+  );
+
   const totalPolylineCount = pageStrokes.reduce((sum, a) => sum + (a.strokes?.length ?? 0), 0);
 
   const previewAreaRect =
@@ -1269,6 +1291,73 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
             />
           )}
         </div>
+      )}
+
+      {/* Clickable Pinned Comment Buttons anchored to page positions */}
+      {pageComments.length > 0 && (
+        <div className="absolute inset-0 pointer-events-none z-[9]">
+          {pageComments.map((ann) => {
+            const pt = ann.rects[0];
+            if (!pt) return null;
+            const resolved = Boolean(ann.resolved);
+            return (
+              <button
+                key={`pin-${ann.id ?? ann.createdAt}`}
+                type="button"
+                data-testid="pdf-comment-pin"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  if (onOpenCommentPin) {
+                    onOpenCommentPin({
+                      annotation: ann,
+                      anchorClientX: r.left + r.width / 2,
+                      anchorClientY: r.bottom + 6,
+                    });
+                  } else {
+                    onSelectAnnotation(ann);
+                  }
+                }}
+                title={ann.note || 'Comment'}
+                aria-label={ann.note || `Comment on page ${pageNumber}`}
+                className={`absolute pointer-events-auto -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full rounded-full-strict flex items-center justify-center shadow-lg border cursor-pointer transition-transform hover:scale-110 ${
+                  resolved ? 'opacity-55' : ''
+                }`}
+                style={{
+                  left: `${pt.xPct}%`,
+                  top: `${pt.yPct}%`,
+                  backgroundColor: resolved ? '#64748B' : 'var(--accent-primary)',
+                  color: '#FFFFFF',
+                  borderColor: 'rgba(255,255,255,0.9)',
+                }}
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Place Comment Pin Interaction Layer */}
+      {annotationMode === 'comment' && (
+        <div
+          data-testid="pdf-comment-placement-layer"
+          className="absolute inset-0 z-[7] cursor-crosshair"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!onPlaceCommentPin) return;
+            const pt = toPctPoint(e.clientX, e.clientY);
+            onPlaceCommentPin({
+              page: pageNumber,
+              xPct: Math.max(4, Math.min(96, pt.x)),
+              yPct: Math.max(4, Math.min(96, pt.y)),
+              anchorClientX: e.clientX,
+              anchorClientY: e.clientY,
+            });
+          }}
+        />
       )}
     </div>
   );

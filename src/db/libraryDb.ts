@@ -4,6 +4,7 @@ import type {
   AssetRecord,
   BookBinary,
   BookMeta,
+  CalcHistoryRecord,
   DocxHeading,
   ShelfRecord,
   TocItem,
@@ -16,6 +17,7 @@ export class DafLibraryDatabase extends Dexie {
   annotations!: Table<AnnotationRecord, number>;
   shelves!: Table<ShelfRecord, number>;
   assets!: Table<AssetRecord, string>;
+  calcHistory!: Table<CalcHistoryRecord, number>;
 
   constructor() {
     super('DafLibraryDB');
@@ -25,6 +27,14 @@ export class DafLibraryDatabase extends Dexie {
       annotations: '++id, bookId, type, page, [bookId+page], [bookId+type], createdAt',
       shelves: '++id, &name, createdAt',
       assets: 'id, kind, bookId, createdAt',
+    });
+    this.version(2).stores({
+      bookMeta: '++id, contentHash, catalogId, deletedAt, favorite, shelf, lastOpenedAtMs, addedAtMs',
+      books: 'id',
+      annotations: '++id, bookId, type, page, [bookId+page], [bookId+type], createdAt',
+      shelves: '++id, &name, createdAt',
+      assets: 'id, kind, bookId, createdAt',
+      calcHistory: '++id, createdAt',
     });
   }
 }
@@ -243,6 +253,59 @@ export async function deleteAnnotation(id: number): Promise<void> {
 
 export async function restoreAnnotation(record: AnnotationRecord): Promise<number> {
   return libraryDb.annotations.put(record);
+}
+
+export const CALC_HISTORY_MIN_LIMIT = 1;
+export const CALC_HISTORY_MAX_LIMIT = 40;
+export const CALC_HISTORY_DEFAULT_LIMIT = 10;
+
+export function clampCalcHistoryLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return CALC_HISTORY_DEFAULT_LIMIT;
+  return Math.max(CALC_HISTORY_MIN_LIMIT, Math.min(CALC_HISTORY_MAX_LIMIT, Math.round(value)));
+}
+
+export async function loadCalcHistory(limit = CALC_HISTORY_DEFAULT_LIMIT): Promise<CalcHistoryRecord[]> {
+  const max = clampCalcHistoryLimit(limit);
+  const rows = await libraryDb.calcHistory.orderBy('createdAt').reverse().limit(max).toArray();
+  return rows;
+}
+
+export async function appendCalcHistory(
+  entry: Omit<CalcHistoryRecord, 'id'>,
+  limit = CALC_HISTORY_DEFAULT_LIMIT
+): Promise<CalcHistoryRecord[]> {
+  const max = clampCalcHistoryLimit(limit);
+  await libraryDb.transaction('rw', libraryDb.calcHistory, async () => {
+    await libraryDb.calcHistory.add(entry);
+    const total = await libraryDb.calcHistory.count();
+    if (total > max) {
+      const oldest = await libraryDb.calcHistory
+        .orderBy('createdAt')
+        .limit(total - max)
+        .primaryKeys();
+      if (oldest.length > 0) {
+        await libraryDb.calcHistory.bulkDelete(oldest);
+      }
+    }
+  });
+  return loadCalcHistory(max);
+}
+
+export async function trimCalcHistory(limit = CALC_HISTORY_DEFAULT_LIMIT): Promise<void> {
+  const max = clampCalcHistoryLimit(limit);
+  const total = await libraryDb.calcHistory.count();
+  if (total <= max) return;
+  const oldest = await libraryDb.calcHistory
+    .orderBy('createdAt')
+    .limit(total - max)
+    .primaryKeys();
+  if (oldest.length > 0) {
+    await libraryDb.calcHistory.bulkDelete(oldest);
+  }
+}
+
+export async function clearCalcHistory(): Promise<void> {
+  await libraryDb.calcHistory.clear();
 }
 
 export async function migrateLegacyJotItDB(): Promise<number> {
