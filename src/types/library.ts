@@ -291,13 +291,17 @@ export interface FloatingCalculatorWindowState {
   height: number;
 }
 
-export type GlassType = 'liquid' | 'frosted' | 'crystal';
+export type GlassType = 'liquid' | 'frosted';
 
 export type CornerStyle = 'sharp' | 'rounded' | 'squircle';
 
 export type TileStyle = 'glass' | 'soft' | 'outlined';
 
 export type TopBarStyle = 'floating' | 'compact' | 'docked';
+
+export type ShadowDepth = 'none' | 'subtle' | 'deep';
+
+export type BorderContrast = 'subtle' | 'standard' | 'crisp';
 
 export type WallpaperResolution = '720p' | '1080p' | '1440p' | '4k';
 
@@ -371,10 +375,18 @@ export interface WorkspacePreferences {
   fontScalePct: number;
   floatingChrome: boolean;
   topBarStyle: TopBarStyle;
+  topBarOffsetPct: number;
   topBarShowLabels: boolean;
+  topBarShowBrand: boolean;
+  topBarAutoHide: boolean;
   topBarShowSearch: boolean;
   topBarShowCalc: boolean;
   topBarShowLanguage: boolean;
+  shadowDepth: ShadowDepth;
+  borderContrast: BorderContrast;
+  hoverEffectsEnabled: boolean;
+  defaultTimerMinutes: number;
+  smoothPageScroll: boolean;
   mobileDockVisible: boolean;
   mobileDockShowLabels: boolean;
   mobileDockCompact: boolean;
@@ -397,6 +409,10 @@ export interface WorkspacePreferences {
   docxWidth: DocxWidth;
   docxLineHeight: DocxLineHeight;
   docxBionicReading: boolean;
+  libraryCardSize: 'compact' | 'standard' | 'large';
+  showHomeWallpaperStrip: boolean;
+  showBookMetaBadges: boolean;
+  autoOpenLastBook: boolean;
   buttonOverrides: Record<string, BuiltinButtonOverride>;
   customButtons: CustomButtonDef[];
 }

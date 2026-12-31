@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { THEME_PRESETS } from '../data/themes';
 import {
+  INTERFACE_SCALE_PRESETS,
+  blurPxToPct,
   clampNumber,
   computeCalculatorPalette,
   computeContrastText,
@@ -11,6 +13,7 @@ import {
   getUiFontStacks,
   isValidHexColor,
   matchesThemeCategory,
+  pctToBlurPx,
   resolveFontScalePct,
   resolveGlassType,
 } from './glassTheme';
@@ -111,7 +114,7 @@ test('computeGlassVars buttonDim darkens buttons and toolbars in both dark and l
   assert.ok(parseRgba(lightHigh.barTintBg).r < parseRgba(lightLow.barTintBg).r - 100);
 });
 
-test('computeGlassVars glassType distinguishes liquid, frosted, and crystal optics', () => {
+test('computeGlassVars glassType distinguishes liquid and frosted optics and maps legacy types', () => {
   const darkTheme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
   const base = {
     surfaceOpacity: 64,
@@ -124,16 +127,29 @@ test('computeGlassVars glassType distinguishes liquid, frosted, and crystal opti
   };
   const liquid = computeGlassVars(darkTheme, { ...base, glassType: 'liquid' });
   const frosted = computeGlassVars(darkTheme, { ...base, glassType: 'frosted' });
-  const crystal = computeGlassVars(darkTheme, { ...base, glassType: 'crystal' });
+  assert.equal(liquid.glassType, 'liquid');
+  assert.equal(frosted.glassType, 'frosted');
   assert.notEqual(liquid.glassSaturate, frosted.glassSaturate);
-  assert.notEqual(crystal.glassSaturate, liquid.glassSaturate);
-  assert.notEqual(crystal.glassSurfaceBg, frosted.glassSurfaceBg);
   assert.notEqual(liquid.glassPopoverBg, frosted.glassPopoverBg);
+  assert.equal(resolveGlassType('tinted'), 'frosted');
+  assert.equal(resolveGlassType('frosted'), 'frosted');
+  assert.equal(resolveGlassType('aurora'), 'liquid');
+  assert.equal(resolveGlassType('crystal'), 'liquid');
   assert.equal(resolveGlassType('clear'), 'liquid');
-  assert.equal(resolveGlassType('balanced'), 'crystal');
-  assert.equal(resolveFontScalePct(undefined, 'comfortable'), 112);
+  assert.equal(resolveGlassType('balanced'), 'frosted');
+  assert.equal(resolveGlassType(undefined), 'frosted');
+  assert.equal(resolveFontScalePct(undefined, 'comfortable'), 110);
   assert.equal(resolveFontScalePct(150), 130);
   assert.equal(resolveFontScalePct(40), 80);
+  assert.equal(INTERFACE_SCALE_PRESETS.length, 4);
+  assert.equal(blurPxToPct(20), 50);
+  assert.equal(pctToBlurPx(50), 20);
+  assert.equal(pctToBlurPx(0), 0);
+  assert.equal(pctToBlurPx(100), 40);
+  const ultraClear = computeGlassVars(darkTheme, { ...base, surfaceOpacity: 1, buttonDim: 0 });
+  assert.equal(ultraClear.surfaceAlpha, '1%');
+  const fullDim = computeGlassVars(darkTheme, { ...base, surfaceOpacity: 50, buttonDim: 100 });
+  assert.equal(fullDim.btnDimStrength, '100%');
 });
 
 test('computeCalculatorPalette adapts full key and LCD palette harmoniously for dark, dark pink, and light casings', () => {
@@ -193,4 +209,44 @@ test('matchesThemeCategory filters flagship glass, light, and dark themes', () =
   assert.ok(glassCount >= 6, `Expected >= 6 glass themes, got ${glassCount}`);
   assert.ok(darkCount >= 8, `Expected >= 8 dark themes, got ${darkCount}`);
   assert.ok(lightCount >= 6, `Expected >= 6 light themes, got ${lightCount}`);
+});
+
+test('computeGlassVars guarantees readable accentOnWhite and accentText on every theme preset', () => {
+  const relLum = (hex: string) => {
+    const clean = hex.replace('#', '');
+    const f = (c: number) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return (
+      0.2126 * f(parseInt(clean.slice(0, 2), 16)) +
+      0.7152 * f(parseInt(clean.slice(2, 4), 16)) +
+      0.0722 * f(parseInt(clean.slice(4, 6), 16))
+    );
+  };
+  const ratio = (a: string, b: string) => {
+    const l1 = relLum(a);
+    const l2 = relLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  for (const theme of THEME_PRESETS) {
+    const vars = computeGlassVars(theme, {
+      glassType: 'liquid',
+      surfaceOpacity: 64,
+      cornerStyle: 'squircle',
+      tileStyle: 'glass',
+      accentOverride: '',
+      fontScalePct: 100,
+      buttonBlur: 18,
+      buttonDim: 20,
+    });
+    assert.ok(
+      ratio(vars.accentOnWhite, '#FFFFFF') >= 5.0,
+      `${theme.id}: accentOnWhite ${vars.accentOnWhite} lacks contrast on white`
+    );
+    assert.ok(
+      ratio(vars.accentText, vars.accentPrimary) >= 4.5,
+      `${theme.id}: accentText ${vars.accentText} lacks contrast on ${vars.accentPrimary}`
+    );
+  }
 });

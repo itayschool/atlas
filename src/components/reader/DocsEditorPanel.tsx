@@ -109,6 +109,7 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [wordGoal, setWordGoal] = useState<number>(0);
+  const [wordGoalDraft, setWordGoalDraft] = useState<string>('500');
   const [docDir, setDocDir] = useState<'auto' | 'rtl' | 'ltr'>(isHe ? 'rtl' : 'ltr');
   const [baseFontSize, setBaseFontSize] = useState(15);
   const [textColor, setTextColor] = useState('#2563EB');
@@ -117,7 +118,7 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
   const [activeBlock, setActiveBlock] = useState('p');
 
   // Popovers & helper panels
-  const [openMenu, setOpenMenu] = useState<'none' | 'insert' | 'templates' | 'export' | 'table'>('none');
+  const [openMenu, setOpenMenu] = useState<'none' | 'insert' | 'templates' | 'export' | 'table' | 'wordGoal'>('none');
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [headings, setHeadings] = useState<DocHeadingItem[]>([]);
   const [findOpen, setFindOpen] = useState(false);
@@ -413,7 +414,14 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
       triggerTextDownload(`${safeName}-notes.txt`, text);
     }
     setOpenMenu('none');
-    pushToast(isHe ? `המסמך יוצא כ-.${ext}` : `Exported as .${ext}`, 'success');
+    if (ext === 'pdf') {
+      pushToast(
+        isHe ? 'פותח חלון הדפסה / שמירה כ-PDF...' : 'Opening print / Save as PDF dialog...',
+        'info'
+      );
+    } else {
+      pushToast(isHe ? `המסמך יוצא כ-.${ext}` : `Exported as .${ext}`, 'success');
+    }
   };
 
   const handleCopyText = async () => {
@@ -1035,13 +1043,13 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           <span>{isHe ? `${stats.chars} תווים` : `${stats.chars} chars`}</span>
           <button
             type="button"
+            data-testid="docs-word-goal-btn"
             onClick={() => {
-              const cycle = [0, 250, 500, 1000];
-              const idx = cycle.indexOf(wordGoal);
-              setWordGoal(cycle[(idx + 1) % cycle.length]);
+              setWordGoalDraft(String(wordGoal > 0 ? wordGoal : 500));
+              setOpenMenu((m) => (m === 'wordGoal' ? 'none' : 'wordGoal'));
             }}
             className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 cursor-pointer border border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]"
-            title={isHe ? 'יעד מילים' : 'Word goal'}
+            title={isHe ? 'הגדרת יעד מילים מותאם' : 'Set custom word goal'}
           >
             <span>
               {wordGoal > 0
@@ -1128,6 +1136,80 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Word Goal Custom Popover */}
+      {openMenu === 'wordGoal' && (
+        <div
+          data-testid="docs-word-goal-popover"
+          className="lg-popover absolute start-2.5 bottom-10 z-50 w-60 rounded-xl p-3 space-y-2.5 text-xs daf-anim-pop"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold">{isHe ? 'יעד מילים מותאם' : 'Custom Word Goal'}</span>
+            <button
+              type="button"
+              onClick={() => setOpenMenu('none')}
+              className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--fill-hover)] cursor-pointer"
+              aria-label={isHe ? 'סגירה' : 'Close'}
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const parsed = Math.round(Number(wordGoalDraft));
+              if (!Number.isFinite(parsed) || parsed <= 0) {
+                setWordGoal(0);
+              } else {
+                setWordGoal(Math.min(50000, Math.max(1, parsed)));
+              }
+              setOpenMenu('none');
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="number"
+              min={0}
+              max={50000}
+              step={10}
+              value={wordGoalDraft}
+              onChange={(e) => setWordGoalDraft(e.target.value)}
+              data-testid="docs-word-goal-input"
+              placeholder={isHe ? 'לדוגמה: 750' : 'e.g. 750'}
+              className="glass-input flex-1 h-8 px-2 text-xs font-mono-num"
+              autoFocus
+            />
+            <button
+              type="submit"
+              data-testid="docs-word-goal-apply"
+              className="rounded-md px-2.5 h-8 font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-text)' }}
+            >
+              {isHe ? 'שמירה' : 'Set'}
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-1">
+            {[0, 250, 500, 1000, 1500, 2500].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setWordGoal(preset);
+                  setWordGoalDraft(String(preset || 500));
+                  setOpenMenu('none');
+                }}
+                className="px-2 py-0.5 rounded-md border text-[11px] font-mono-num cursor-pointer hover:bg-[var(--fill-hover)]"
+                style={{
+                  borderColor: wordGoal === preset ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                  color: wordGoal === preset ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                }}
+              >
+                {preset === 0 ? (isHe ? 'ללא' : 'Off') : preset}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Export Popover rendered outside overflow-x-auto footer so it is never clipped */}
       {openMenu === 'export' && (

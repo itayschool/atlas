@@ -5,12 +5,14 @@ import { classifyDeviceProfile, formatDeviceMemoryLabel, getRecommendedDefaults 
 test('classifyDeviceProfile and getRecommendedDefaults adapt properly across 4GB, 6GB, and 8GB+ devices', () => {
   const ram4 = classifyDeviceProfile(4, 4);
   assert.equal(ram4.tier, 'low');
-  assert.equal(getRecommendedDefaults(ram4).simpleMode, true);
+  assert.equal(getRecommendedDefaults(ram4).simpleMode, false);
+  assert.equal(getRecommendedDefaults(ram4).glassType, 'frosted');
   assert.equal(getRecommendedDefaults(ram4).pdfRenderConcurrency, 1);
 
   const ram6 = classifyDeviceProfile(6, 6);
   assert.equal(ram6.tier, 'balanced');
-  assert.equal(getRecommendedDefaults(ram6).simpleMode, true);
+  assert.equal(getRecommendedDefaults(ram6).simpleMode, false);
+  assert.equal(getRecommendedDefaults(ram6).glassType, 'frosted');
   assert.equal(getRecommendedDefaults(ram6).wallpaperResolution, '720p');
 
   // Chromium caps navigator.deviceMemory at 8 even on 12GB S24 Ultra & 16GB+ devices
@@ -32,7 +34,8 @@ test('classifyDeviceProfile and getRecommendedDefaults adapt properly across 4GB
 test('classifyDeviceProfile falls back gracefully when deviceMemory is unavailable', () => {
   const lowCores = classifyDeviceProfile(undefined, 4);
   assert.equal(lowCores.tier, 'low');
-  assert.equal(getRecommendedDefaults(lowCores).simpleMode, true);
+  assert.equal(getRecommendedDefaults(lowCores).simpleMode, false);
+  assert.equal(getRecommendedDefaults(lowCores).glassType, 'frosted');
 
   const highCores = classifyDeviceProfile(undefined, 8);
   assert.equal(highCores.tier, 'high');

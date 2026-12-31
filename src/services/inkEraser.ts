@@ -1,4 +1,4 @@
-import type { StrokePoint } from '../types/library';
+import type { NormalizedRect, StrokePoint } from '../types/library';
 
 export type EraserBehavior = 'partial' | 'stroke';
 
@@ -19,6 +19,17 @@ export interface EraseStrokesOptions {
   eraserRadiusPx: number;
   /** Stroke width in CSS pixels (expands hit radius to match visible ink). */
   strokeWidthPx: number;
+  /** Circle centers along the pointer path in CSS pixels. */
+  centersPx: Array<{ x: number; y: number }>;
+}
+
+export interface EraseRectsOptions {
+  /** Rendered page width in CSS pixels. */
+  pageWidth: number;
+  /** Rendered page height in CSS pixels. */
+  pageHeight: number;
+  /** Eraser radius in CSS pixels (half of diameter). */
+  eraserRadiusPx: number;
   /** Circle centers along the pointer path in CSS pixels. */
   centersPx: Array<{ x: number; y: number }>;
 }
@@ -328,4 +339,43 @@ export function eraseFromAnnotationStrokes(
     deleted: false,
     nextStrokes: pixelPolylines.map((poly) => toNormalizedPolyline(poly, pageWidth, pageHeight)),
   };
+}
+
+/**
+ * Returns true if any sampled eraser circle intersects or touches any normalized rectangle
+ * (used for deleting area highlights cleanly with both partial and whole-stroke erasers).
+ */
+export function doesEraserHitRects(
+  rects: NormalizedRect[],
+  options: EraseRectsOptions
+): boolean {
+  const { pageWidth, pageHeight, eraserRadiusPx, centersPx } = options;
+  if (
+    rects.length === 0 ||
+    centersPx.length === 0 ||
+    pageWidth <= 0 ||
+    pageHeight <= 0 ||
+    eraserRadiusPx <= 0
+  ) {
+    return false;
+  }
+
+  const rSq = eraserRadiusPx * eraserRadiusPx;
+  for (const r of rects) {
+    const left = (r.xPct / 100) * pageWidth;
+    const right = ((r.xPct + r.wPct) / 100) * pageWidth;
+    const top = (r.yPct / 100) * pageHeight;
+    const bottom = ((r.yPct + r.hPct) / 100) * pageHeight;
+
+    for (const center of centersPx) {
+      const clampedX = Math.max(left, Math.min(center.x, right));
+      const clampedY = Math.max(top, Math.min(center.y, bottom));
+      const dx = center.x - clampedX;
+      const dy = center.y - clampedY;
+      if (dx * dx + dy * dy <= rSq) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

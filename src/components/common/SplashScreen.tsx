@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getSplashStyleOption } from '../../services/splashStyles';
+import { DEFAULT_SPLASH_STYLE, getSplashStyleOption } from '../../services/splashStyles';
 import type { SplashStyleId } from '../../types/library';
 
 interface SplashScreenProps {
@@ -26,7 +26,7 @@ const COLUMBIA_RAYS = Array.from({ length: 12 }, (_, idx) => idx * 30);
 export const SplashScreen: React.FC<SplashScreenProps> = ({
   enabled,
   durationMs,
-  styleId = 'glass-fold',
+  styleId = DEFAULT_SPLASH_STYLE,
   previewNonce = 0,
   reduceMotion = false,
   wallpaperUrl,

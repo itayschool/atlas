@@ -185,6 +185,70 @@ export function buildCrystalPrismBuffer(
   return { width, height, data };
 }
 
+export function buildAuroraWaveBuffer(
+  width = 256,
+  height = 80
+): DisplacementBuffer {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const halfW = width / 2;
+  const halfH = height / 2;
+  const radius = Math.min(halfW, halfH) - 1;
+  const bezelPx = Math.max(12, Math.min(halfW, halfH) * 0.68);
+  const eps = 1;
+
+  for (let y = 0; y < height; y++) {
+    const py = y + 0.5 - halfH;
+    for (let x = 0; x < width; x++) {
+      const px = x + 0.5 - halfW;
+      const dist = roundedRectSdf(px, py, halfW - 1, halfH - 1, radius);
+      const idx = (y * width + x) * 4;
+
+      if (dist > 0) {
+        data[idx] = 128;
+        data[idx + 1] = 128;
+        data[idx + 2] = 128;
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      const depth = -dist;
+      const dNorm = Math.min(1, depth / bezelPx);
+      const edgeWeight = Math.pow(1 - dNorm, 1.45);
+      if (edgeWeight < 0.01) {
+        data[idx] = 128;
+        data[idx + 1] = 128;
+        data[idx + 2] = 128;
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      const dx =
+        roundedRectSdf(px + eps, py, halfW - 1, halfH - 1, radius) -
+        roundedRectSdf(px - eps, py, halfW - 1, halfH - 1, radius);
+      const dy =
+        roundedRectSdf(px, py + eps, halfW - 1, halfH - 1, radius) -
+        roundedRectSdf(px, py - eps, halfW - 1, halfH - 1, radius);
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = dx / len;
+      const ny = dy / len;
+
+      const waveA = Math.sin((x / width) * Math.PI * 4 + (y / height) * Math.PI * 1.5);
+      const waveB = Math.cos((x / width) * Math.PI * 2.5 - (y / height) * Math.PI * 2);
+      const tx = -ny;
+      const ty = nx;
+
+      const dispX = (-nx * 0.72 + tx * waveA * 0.42) * edgeWeight * 110;
+      const dispY = (-ny * 0.72 + ty * waveB * 0.42) * edgeWeight * 110;
+
+      data[idx] = clampByte(128 + dispX);
+      data[idx + 1] = clampByte(128 + dispY);
+      data[idx + 2] = 128;
+      data[idx + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
 function bufferToDataUrl(buffer: DisplacementBuffer): string {
   if (typeof document === 'undefined') return '';
   const canvas = document.createElement('canvas');
@@ -200,6 +264,7 @@ function bufferToDataUrl(buffer: DisplacementBuffer): string {
 
 let cachedLiquidUrl: string | null = null;
 let cachedPrismUrl: string | null = null;
+let cachedAuroraUrl: string | null = null;
 
 export function getLiquidCapsuleDataUrl(): string {
   if (cachedLiquidUrl !== null) return cachedLiquidUrl;
@@ -211,4 +276,10 @@ export function getCrystalPrismDataUrl(): string {
   if (cachedPrismUrl !== null) return cachedPrismUrl;
   cachedPrismUrl = bufferToDataUrl(buildCrystalPrismBuffer(256, 80));
   return cachedPrismUrl;
+}
+
+export function getAuroraWaveDataUrl(): string {
+  if (cachedAuroraUrl !== null) return cachedAuroraUrl;
+  cachedAuroraUrl = bufferToDataUrl(buildAuroraWaveBuffer(256, 80));
+  return cachedAuroraUrl;
 }

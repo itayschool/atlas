@@ -141,7 +141,7 @@ export const LiquidFocusPill: React.FC<LiquidFocusPillProps> = ({
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
           active
-            ? 'bg-white text-[var(--accent-primary)] shadow-[0_0_20px_rgba(255,255,255,0.4)]'
+            ? 'bg-white text-[var(--accent-on-white)] shadow-[0_0_20px_rgba(255,255,255,0.4)]'
             : 'bg-white/20 text-white border border-white/25'
         }`}
       >

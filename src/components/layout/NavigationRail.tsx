@@ -107,15 +107,15 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
   const navChipClass = (active: boolean) =>
     `flex-1 min-w-0 flex items-center justify-center gap-1.5 px-3 min-h-[38px] rounded-full text-[12.5px] font-semibold cursor-pointer transition-all whitespace-nowrap ${
       active
-        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-primary)] shadow-[0_4px_16px_-4px_rgba(255,255,255,0.38)]'
-        : 'text-[var(--text-primary)] hover:bg-white/14'
+        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-on-white)] shadow-[0_4px_16px_-4px_rgba(255,255,255,0.38)]'
+        : 'text-[var(--text-primary)] hover:bg-[var(--fill-hover)]'
     }`;
 
   const footerBtnClass = (active: boolean) =>
     `flex-1 min-w-0 flex items-center justify-center gap-2 px-3 py-2 text-[13px] min-h-[40px] rounded-full cursor-pointer transition-all whitespace-nowrap ${
       active
-        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-primary)] font-bold shadow-[0_4px_16px_-4px_rgba(255,255,255,0.34)]'
-        : 'font-medium text-[var(--text-primary)] hover:bg-white/14'
+        ? 'lg-active-pill-bg bg-white/95 text-[var(--accent-on-white)] font-bold shadow-[0_4px_16px_-4px_rgba(255,255,255,0.34)]'
+        : 'font-medium text-[var(--text-primary)] hover:bg-[var(--fill-hover)]'
     }`;
 
   return (
@@ -142,7 +142,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-50 flex bg-black/55 backdrop-blur-xl p-2.5 sm:p-3 overscroll-contain pointer-events-auto"
+            className="lg-modal-scrim fixed inset-0 z-50 flex bg-black/45 backdrop-blur-sm p-2.5 sm:p-3 overscroll-contain pointer-events-auto"
             onClick={onCloseDrawer}
             onWheel={(e) => e.stopPropagation()}
           >
@@ -152,8 +152,9 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
               exit={{ x: isHe ? 360 : -360, opacity: 0.7 }}
               transition={{ duration: 0.3, ease: CINEMA_EASE }}
               onClick={(e) => e.stopPropagation()}
+              data-testid="side-menu-drawer"
               aria-label={isHe ? 'ספרים וניווט' : 'Books and navigation'}
-              className="flex flex-col h-full w-[min(368px,92vw)] rounded-[28px] sm:rounded-[32px] lg-popover overflow-hidden select-none"
+              className="lg-drawer flex flex-col h-full w-[min(368px,92vw)] rounded-[var(--radius-panel)] overflow-hidden select-none"
             >
               {/* Drawer Brand Header */}
               <div className="flex items-center justify-between px-4 sm:px-5 h-16 shrink-0 border-b border-[var(--separator)]">
@@ -232,16 +233,16 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                         aria-label={isHe ? 'מיון ספרים בסרגל' : 'Sort books in sidebar'}
                         className="bg-transparent text-[11.5px] font-semibold py-0.5 focus:outline-none cursor-pointer text-[var(--text-primary)]"
                       >
-                        <option value="recent" className="text-slate-900">{copy.sortByRecent}</option>
-                        <option value="added" className="text-slate-900">{copy.sortByAdded}</option>
-                        <option value="title" className="text-slate-900">
+                        <option value="recent">{copy.sortByRecent}</option>
+                        <option value="added">{copy.sortByAdded}</option>
+                        <option value="title">
                           {preferences.sortBy === 'title' && currentSortDir === 'desc'
                             ? isHe
                               ? 'כותרת (ת–א)'
                               : 'Title (Z–A)'
                             : copy.sortByTitle}
                         </option>
-                        <option value="progress" className="text-slate-900">{copy.sortByProgress}</option>
+                        <option value="progress">{copy.sortByProgress}</option>
                       </select>
                     </div>
                     <button
@@ -351,11 +352,11 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                         }}
                         className={`group w-full flex items-center gap-3 p-2 rounded-[16px] text-start cursor-pointer transition-colors min-h-[60px] ${
                           isCurrent
-                            ? 'bg-white/95 text-[var(--accent-primary)] shadow-[0_4px_18px_-4px_rgba(255,255,255,0.34)]'
-                            : 'hover:bg-white/12 text-[var(--text-primary)]'
+                            ? 'bg-white/95 text-[var(--accent-on-white)] shadow-[0_4px_18px_-4px_rgba(255,255,255,0.34)]'
+                            : 'hover:bg-[var(--fill-hover)] text-[var(--text-primary)]'
                         }`}
                       >
-                        <div className="w-10 h-13 rounded-[10px] overflow-hidden border border-white/25 shrink-0 bg-black/20 shadow-sm">
+                        <div className="w-10 h-13 rounded-[10px] overflow-hidden border border-[var(--border-hairline)] shrink-0 bg-[var(--fill-tertiary)] shadow-sm">
                           <BookThumb
                             bookId={book.id}
                             contentType={book.contentType}
@@ -375,13 +376,13 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                           >
                             {meta}
                           </div>
-                          <div className="h-1 rounded-full overflow-hidden bg-white/15">
+                          <div className="h-1 rounded-full overflow-hidden bg-[var(--fill-tertiary)]">
                             <div
                               className="h-full rounded-full transition-all"
                               style={{
                                 width: `${pct}%`,
                                 backgroundColor: isCurrent
-                                  ? 'var(--accent-primary)'
+                                  ? 'var(--accent-on-white)'
                                   : 'var(--accent-primary)',
                               }}
                             />
@@ -409,7 +410,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                             onClick={() => selectFilter({ kind: 'tag', tag })}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 h-7 text-[11.5px] font-medium cursor-pointer transition-colors ${
                               active
-                                ? 'bg-white text-[var(--accent-primary)] font-bold'
+                                ? 'bg-white text-[var(--accent-on-white)] font-bold'
                                 : 'lg-optical-pill text-[var(--text-primary)] hover:bg-white/20'
                             }`}
                           >
@@ -515,7 +516,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
                   preferences.mobileDockCompact ? 'h-9' : 'h-12'
                 } rounded-full text-[10.5px] cursor-pointer transition-colors ${
                   active
-                    ? 'lg-active-pill-host text-[var(--accent-primary)] font-bold'
+                    ? 'lg-active-pill-host text-[var(--accent-on-white)] font-bold'
                     : 'text-[var(--text-primary)] font-medium opacity-85'
                 }`}
               >

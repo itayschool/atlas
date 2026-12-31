@@ -17,6 +17,7 @@ import {
   Hand,
   Highlighter,
   Keyboard,
+  MessageSquare,
   MessageSquarePlus,
   Minimize2,
   MoreHorizontal,
@@ -96,6 +97,8 @@ import { PdfVirtualCanvas, type ZoomMode } from './PdfVirtualCanvas';
 import { ReaderLeftDrawer, type LeftDrawerTab } from './ReaderLeftDrawer';
 import { ReadingRulerOverlay } from './ReadingRulerOverlay';
 import { SplitReferencePane, type ReferenceSource } from './SplitReferencePane';
+import { CommentsPanel } from './CommentsPanel';
+import { PrintBookModal } from './PrintBookModal';
 import { StudyTimerPopover } from './StudyTimerPopover';
 
 const DocsEditorPanel = lazy(() =>
@@ -201,9 +204,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   // Left drawer & Right tool pane
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftDrawerTab>('toc');
-  const [rightTool, setRightTool] = useState<'none' | 'reference' | 'docs'>(
+  const [rightTool, setRightTool] = useState<'none' | 'reference' | 'docs' | 'comments'>(
     initialBuiltinRef ? 'reference' : 'none'
   );
+  const [printModalOpen, setPrintModalOpen] = useState(false);
   const [pendingCommentPin, setPendingCommentPin] = useState<{
     page: number;
     xPct: number;
@@ -271,6 +275,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   const [undoStack, setUndoStack] = useState<ReaderUndoEntry[]>([]);
   const [redoStack, setRedoStack] = useState<ReaderUndoEntry[]>([]);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [selectedAreaHighlight, setSelectedAreaHighlight] = useState<AnnotationRecord | null>(null);
   const handleUndoRef = useRef<() => Promise<void>>(async () => undefined);
   const handleRedoRef = useRef<() => Promise<void>>(async () => undefined);
   const handleToggleBookmarkRef = useRef<() => Promise<void>>(async () => undefined);
@@ -352,6 +357,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     setRotationOffset(0);
     setUndoStack([]);
     setRedoStack([]);
+    setSelectedAreaHighlight(null);
 
     (async () => {
       try {
@@ -489,7 +495,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         }
         if (lower === 'p') {
           e.preventDefault();
-          window.print();
+          if (bookMeta?.contentType === 'pdf' && pdf) {
+            setPrintModalOpen(true);
+          } else {
+            window.print();
+          }
           return;
         }
         if (e.key === '=' || e.key === '+') {
@@ -817,6 +827,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             }
             return a;
           })
+      );
+      setSelectedAreaHighlight((prev) =>
+        prev && typeof prev.id === 'number' && deletedSet.has(prev.id) ? null : prev
       );
 
       pushUndo({
@@ -1164,7 +1177,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   const isHe = preferences.language === 'he';
   const showSplitPane = rightTool !== 'none' && layout.canSplitView;
   const showSheetPane = rightTool !== 'none' && !layout.canSplitView;
-  const showReaderWallpaper = Boolean(preferences.showWallpaperInReader && resolvedWallpaperUrl);
+  const showReaderWallpaper = Boolean(
+    preferences.showWallpaperInReader && resolvedWallpaperUrl && !preferences.simpleMode
+  );
+  const bookCommentsCount = useMemo(
+    () =>
+      annotations.filter(
+        (a) => a.type === 'comment' || (a.note && a.note.trim().length > 0)
+      ).length,
+    [annotations]
+  );
   useBodyScrollLock((overflowOpen && layout.isNarrowViewport) || showSheetPane);
 
   const customToolbarButtons = useMemo(
@@ -1619,6 +1641,31 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             )
             .map(renderBuiltinToolbarButton)}
 
+          {/* Dedicated Book Comments Toggle */}
+          <button
+            type="button"
+            onClick={() => setRightTool((t) => (t === 'comments' ? 'none' : 'comments'))}
+            aria-label={isHe ? 'תגובות בספר' : 'Book Comments'}
+            title={isHe ? 'תגובות בספר' : 'Book Comments'}
+            aria-pressed={rightTool === 'comments'}
+            data-testid="reader-comments-toggle"
+            className={`relative glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center gap-1 px-2 cursor-pointer ${
+              rightTool === 'comments' ? 'glass-tile-active' : ''
+            }`}
+            style={
+              rightTool === 'comments'
+                ? { color: 'var(--accent-primary)' }
+                : { color: 'var(--text-secondary)' }
+            }
+          >
+            <MessageSquare className="w-4 h-4" />
+            {bookCommentsCount > 0 && (
+              <span className="font-mono-num text-[10.5px] font-bold">
+                {bookCommentsCount}
+              </span>
+            )}
+          </button>
+
           {/* Dedicated Docs Studio Toggle */}
           <button
             type="button"
@@ -1825,15 +1872,20 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
 
                 <button
                   type="button"
+                  data-testid="reader-print-btn"
                   onClick={() => {
                     setOverflowOpen(false);
-                    window.print();
+                    if (isPdf && pdf) {
+                      setPrintModalOpen(true);
+                    } else {
+                      window.print();
+                    }
                   }}
                   className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[36px] rounded-lg hover:opacity-80 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <Printer className="w-4 h-4" />
-                    <span>{isHe ? 'הדפסה' : 'Print'}</span>
+                    <span>{isHe ? (isPdf ? 'הדפסת עמודים / טווח' : 'הדפסה') : isPdf ? 'Print / Page Range' : 'Print'}</span>
                   </span>
                   <span className="text-[11px] font-mono-num" style={{ color: 'var(--text-muted)' }}>Ctrl+P</span>
                 </button>
@@ -2010,6 +2062,31 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   style={{ borderColor: 'var(--border-hairline)' }}
                 />
 
+                <button
+                  type="button"
+                  data-testid="reader-overflow-comments-btn"
+                  onClick={() => {
+                    setRightTool((t) => (t === 'comments' ? 'none' : 'comments'));
+                    setOverflowOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4" />
+                    <span>{isHe ? 'תגובות בספר' : 'Book Comments'}</span>
+                  </span>
+                  {bookCommentsCount > 0 && (
+                    <span
+                      className="text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      {bookCommentsCount}
+                    </span>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -2619,7 +2696,13 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 void handleCommitErase(payload);
               }}
               onStylusButtonEraseChange={handleStylusButtonEraseChange}
-              onSelectAnnotation={() => {}}
+              onSelectAnnotation={(ann) => {
+                if (ann.type === 'area-highlight') {
+                  setPendingCommentPin(null);
+                  setActiveCommentPin(null);
+                  setSelectedAreaHighlight(ann);
+                }
+              }}
               onPlaceCommentPin={(payload) => {
                 setActiveCommentPin(null);
                 setCommentPinDraft('');
@@ -2664,6 +2747,21 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         {showSplitPane && (
           <div className="flex-1 min-w-[280px] min-h-0 flex flex-col overflow-hidden">
 
+            {rightTool === 'comments' && (
+              <CommentsPanel
+                annotations={annotations}
+                isHe={isHe}
+                onJumpToPage={(page) => jumpToPage(page)}
+                onUpdateComment={async (id, nextText) => {
+                  await handleUpdateAnnotationRecord(id, { note: nextText });
+                }}
+                onDeleteComment={async (id) => {
+                  await handleDeleteAnnotationRecord(id);
+                }}
+                onClose={() => setRightTool('none')}
+              />
+            )}
+
             {rightTool === 'docs' && bookMeta && (
               <Suspense fallback={null}>
                 <DocsEditorPanel
@@ -2694,6 +2792,23 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             className="absolute inset-0 z-30 flex flex-col daf-anim-sheet"
             style={{ backgroundColor: 'var(--bg-surface)' }}
           >
+            {rightTool === 'comments' && (
+              <CommentsPanel
+                annotations={annotations}
+                isHe={isHe}
+                onJumpToPage={(page) => {
+                  jumpToPage(page);
+                  setRightTool('none');
+                }}
+                onUpdateComment={async (id, nextText) => {
+                  await handleUpdateAnnotationRecord(id, { note: nextText });
+                }}
+                onDeleteComment={async (id) => {
+                  await handleDeleteAnnotationRecord(id);
+                }}
+                onClose={() => setRightTool('none')}
+              />
+            )}
 
             {rightTool === 'docs' && bookMeta && (
               <Suspense fallback={null}>
@@ -3070,6 +3185,65 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
         </div>
       )}
 
+      {/* Compact Delete Action Bar for Selected Area Highlight */}
+      {selectedAreaHighlight && (
+        <div
+          role="dialog"
+          aria-label={isHe ? 'הדגשת אזור שנבחרה' : 'Selected area highlight'}
+          data-testid="area-highlight-action-bar"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[65] glass-panel daf-anim-pop px-3.5 py-2 flex items-center gap-3 shadow-2xl"
+          style={{
+            borderRadius: 'var(--radius-card)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <span
+            className="w-3.5 h-3.5 rounded-[3px] shrink-0 border"
+            aria-hidden="true"
+            style={{
+              backgroundColor:
+                selectedAreaHighlight.color === 'amber'
+                  ? 'rgba(250, 204, 21, 0.55)'
+                  : selectedAreaHighlight.color === 'mint'
+                    ? 'rgba(52, 211, 153, 0.55)'
+                    : selectedAreaHighlight.color === 'sky'
+                      ? 'rgba(56, 189, 248, 0.55)'
+                      : 'rgba(251, 113, 133, 0.55)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          />
+          <span className="text-xs font-semibold whitespace-nowrap">
+            {isHe
+              ? `הדגשת אזור · עמ׳ ${selectedAreaHighlight.page}`
+              : `Area highlight · p. ${selectedAreaHighlight.page}`}
+          </span>
+          <button
+            type="button"
+            data-testid="delete-selected-area-highlight"
+            onClick={async () => {
+              const id = selectedAreaHighlight.id;
+              if (typeof id === 'number') {
+                await handleDeleteAnnotationRecord(id);
+                pushToast(isHe ? 'הדגשת האזור נמחקה' : 'Area highlight deleted', 'info');
+              }
+              setSelectedAreaHighlight(null);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {copy.deleteAnnotation}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedAreaHighlight(null)}
+            aria-label={copy.close}
+            className="p-1 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Document Word Count & Reading Stats Modal (Google Docs-style) */}
       <ModalDialog
         open={statsModalOpen}
@@ -3128,6 +3302,16 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           );
         })()}
       </ModalDialog>
+
+      <PrintBookModal
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        pdf={pdf}
+        bookTitle={bookMeta ? bookMeta.displayName || bookMeta.title : 'Book'}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        isHe={isHe}
+      />
     </div>
   );
 };

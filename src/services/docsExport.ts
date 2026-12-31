@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
+import { printHtmlInRoot } from './printRoot';
 
 export interface DocxExportOptions {
   title: string;
@@ -494,97 +495,12 @@ export function exportHtmlToDocxDownload(options: DocxExportOptions): void {
 }
 
 /**
- * Opens an isolated print-ready document iframe so users can save cleanly as PDF
- * with crisp typography, tables, and RTL/LTR layout (no app chrome captured).
+ * Renders the document cleanly inside #atlas-print-root and opens the browser's
+ * native Print / Save as PDF dialog with proper RTL/LTR layout and typography.
  */
 export function exportHtmlToPdfPrint(options: DocxExportOptions): void {
   const { title, html, isRtl } = options;
   const dir = isRtl ? 'rtl' : 'ltr';
-  const lang = isRtl ? 'he' : 'en';
-  const safeTitle = escapeXml(title || 'Document');
-
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.opacity = '0';
-  iframe.style.pointerEvents = 'none';
-  document.body.appendChild(iframe);
-
-  const printDoc = iframe.contentDocument;
-  if (!printDoc) {
-    document.body.removeChild(iframe);
-    window.print();
-    return;
-  }
-
-  printDoc.open();
-  printDoc.write(`<!doctype html>
-<html lang="${lang}" dir="${dir}">
-<head>
-  <meta charset="utf-8" />
-  <title>${safeTitle}</title>
-  <style>
-    @page { margin: 18mm 16mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: "Heebo", "Plus Jakarta Sans", "Arial", system-ui, sans-serif;
-      color: #0f172a;
-      background: #ffffff;
-      line-height: 1.65;
-      font-size: 11.5pt;
-      margin: 0;
-      padding: 0;
-    }
-    h1 { font-size: 20pt; margin: 0 0 10pt; color: #0f172a; }
-    h2 { font-size: 15pt; margin: 16pt 0 8pt; color: #1e293b; }
-    h3 { font-size: 12.5pt; margin: 12pt 0 6pt; color: #334155; }
-    p { margin: 0 0 8pt; }
-    ul, ol { margin: 4pt 0 10pt; padding-inline-start: 20pt; }
-    blockquote, [data-callout] {
-      margin: 10pt 0;
-      padding: 8pt 12pt;
-      border-inline-start: 3.5pt solid #2563eb;
-      background: #f1f5f9;
-      border-radius: 4pt;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 10pt 0;
-    }
-    th, td {
-      border: 1pt solid #cbd5e1;
-      padding: 6pt 8pt;
-      text-align: start;
-      vertical-align: top;
-    }
-    th { background: #f8fafc; font-weight: 700; }
-    hr { border: 0; border-top: 1pt solid #cbd5e1; margin: 14pt 0; }
-    a { color: #1d4ed8; }
-    img { max-width: 100%; height: auto; }
-  </style>
-</head>
-<body>${html}</body>
-</html>`);
-  printDoc.close();
-
-  const cleanup = () => {
-    window.setTimeout(() => {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }, 1000);
-  };
-
-  window.setTimeout(() => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      cleanup();
-    }
-  }, 180);
+  const safeHtml = `<div class="atlas-print-doc" dir="${dir}">${html}</div>`;
+  printHtmlInRoot(safeHtml, { title: title || 'Document', dir });
 }

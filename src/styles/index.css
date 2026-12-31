@@ -11,6 +11,7 @@
   --text-secondary: #1e293b;
   --text-muted: #475569;
   --accent-primary: #007aff;
+  --accent-on-white: #0062d6;
   --accent-text: #ffffff;
   --accent-soft: rgba(0, 122, 255, 0.14);
   --accent-glow: rgba(0, 122, 255, 0.32);
@@ -111,6 +112,10 @@
 html {
   font-size: var(--ui-font-size);
   scroll-behavior: smooth;
+}
+
+html.no-smooth-scroll {
+  scroll-behavior: auto;
 }
 
 html,
@@ -256,7 +261,7 @@ body {
 
 .lg-orb-active {
   background: var(--lg-orb-active-bg) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-on-white) !important;
   border-color: rgba(255, 255, 255, 0.96) !important;
   box-shadow:
     0 0 28px rgba(255, 255, 255, 0.32),
@@ -478,7 +483,21 @@ html.dim-buttons-dark .lg-slider-shell,
 html.dim-buttons-dark .lg-capsule,
 html.dim-buttons-dark .glass-tile,
 html.dim-buttons-dark .glass-bar,
-html.dim-buttons-dark .lg-bar-tint {
+html.dim-buttons-dark .lg-bar-tint,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-optical-panel,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-card,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-surface,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-sheet,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-segmented,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-grouped-list,
+html.dim-buttons-dark.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-empty-state,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-optical-panel,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-card,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-surface,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-sheet,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-segmented,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-grouped-list,
+html.dim-buttons-dark.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-empty-state {
   --text-primary: #F8FAFC;
   --text-secondary: rgba(241, 245, 249, 0.80);
   --text-muted: rgba(226, 232, 240, 0.68);
@@ -490,11 +509,11 @@ html.dim-buttons-dark .lg-orb-active,
 html.dim-buttons-dark .lg-active-pill-host {
   --text-primary: #0B162C;
   --text-secondary: rgba(11, 22, 44, 0.72);
-  color: var(--accent-primary);
+  color: var(--accent-on-white);
 }
 
 html.dim-buttons-dark .lg-active-pill-host .lg-active-pill-bg + span {
-  color: var(--accent-primary);
+  color: var(--accent-on-white);
 }
 
 html.dim-buttons-dark .lg-optical-pill > svg,
@@ -502,24 +521,23 @@ html.dim-buttons-dark .lg-glass-orb > svg {
   color: inherit;
 }
 
-html.dim-buttons-dark .lg-popover {
-  --text-primary: #0B162C;
-  --text-secondary: rgba(11, 22, 44, 0.74);
-  --text-muted: rgba(11, 22, 44, 0.56);
-  color: #0B162C;
-}
-
 .lg-grouped-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 1.25rem;
-  min-height: 56px;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.875rem 1.125rem;
+  min-height: 54px;
+  contain: layout style;
 }
 
 .lg-grouped-row + .lg-grouped-row {
   border-top: 1px solid var(--separator);
+}
+
+.lg-grouped-row > .min-w-0 {
+  flex: 1 1 12rem;
 }
 
 /* ── Glass Tile Buttons ─────────────────────────────────────────────── */
@@ -604,74 +622,165 @@ html.tile-style-soft .glass-tile-primary {
   box-shadow: 0 6px 16px -6px var(--accent-glow) !important;
 }
 
-/* ── Glass Type Modes (Liquid Refraction · Frosted Satin · Crystal Prism) ── */
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-popover {
-  background-color: color-mix(in srgb, var(--btn-dim-bg) 34%, transparent) !important;
-  border-color: rgba(255, 255, 255, 0.36) !important;
+/* ── Two Clean Optical Glass Modes: Liquid Glass & Frosted Glass ── */
+/* Liquid Glass: real edge refraction via #liquid-glass-refraction applied to ALL UI elements */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-optical-panel,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-optical-pill,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-glass-orb,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-focus-pill,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-slider-shell,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-capsule,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-bar-tint,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-bar,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-surface,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-sheet,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-card,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-tile,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-segmented,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-grouped-list,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-empty-state,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
+  background-color: var(--btn-dim-bg) !important;
+  border-color: color-mix(in srgb, var(--text-primary) 26%, rgba(255, 255, 255, 0.42)) !important;
+  backdrop-filter: url(#liquid-glass-refraction) blur(1.2px) saturate(188%) contrast(1.04) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(2.5px) saturate(190%) brightness(1.06) !important;
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
-    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.24),
-    inset 1.5px 0 1px rgba(255, 255, 255, 0.26),
-    inset -1.5px 0 1px rgba(120, 205, 255, 0.28),
-    0 12px 32px -10px rgba(0, 0, 0, 0.42);
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.20),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.24),
+    inset -1.5px 0 1px color-mix(in srgb, var(--accent-primary) 26%, rgba(160, 220, 255, 0.24)),
+    0 14px 34px -12px rgba(0, 0, 0, 0.36);
 }
 
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar {
-  backdrop-filter: url(#liquid-glass-refraction) blur(1.2px) saturate(185%) contrast(1.05) brightness(1.08) !important;
-  -webkit-backdrop-filter: blur(2px) saturate(190%) brightness(1.08) !important;
+/* Keep floating popovers & side menu crisp and easy to read over busy content */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
+  background-color: color-mix(in srgb, var(--glass-popover-bg) 88%, transparent) !important;
 }
 
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
-html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-popover {
-  backdrop-filter: blur(3px) saturate(175%) contrast(1.03) brightness(1.05) !important;
-  -webkit-backdrop-filter: blur(3px) saturate(175%) contrast(1.03) brightness(1.05) !important;
-}
-
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
-html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-tile {
-  backdrop-filter: blur(calc(max(var(--glass-blur), 16px) + 14px)) saturate(135%) contrast(0.95) brightness(1.02) !important;
-  -webkit-backdrop-filter: blur(calc(max(var(--glass-blur), 16px) + 14px)) saturate(135%) contrast(0.95) brightness(1.02) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--lg-pill-shadow);
-}
-
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-panel,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-card,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-tile {
-  background-color: color-mix(in srgb, var(--btn-dim-bg) 22%, transparent) !important;
-  border-color: color-mix(in srgb, rgba(255, 255, 255, 0.92) 60%, var(--accent-primary) 26%) !important;
+/* Frosted Glass: smooth former classic blur glass applied uniformly to ALL UI elements */
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-optical-panel,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-optical-pill,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-glass-orb,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-focus-pill,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-slider-shell,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-capsule,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-bar-tint,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-bar,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-surface,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-sheet,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-card,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-tile,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .glass-segmented,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-grouped-list,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-empty-state,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
+  background-color: var(--btn-dim-bg) !important;
+  border-color: var(--lg-rim) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(158%) contrast(0.98) brightness(1.02) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(158%) contrast(0.98) brightness(1.02) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 0 rgba(95, 200, 255, 0.45),
-    inset 1.5px 0 0 rgba(255, 140, 215, 0.34),
-    inset -1.5px 0 0 rgba(105, 230, 255, 0.34),
-    0 14px 34px -12px rgba(0, 0, 0, 0.38);
+    inset 0 1px 0 var(--lg-highlight),
+    var(--lg-pill-shadow);
 }
 
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-optical-pill,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-capsule,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .lg-bar-tint,
-html.glass-type-crystal:not(.no-liquid-glass):not(.simple-mode):not(.tile-style-soft):not(.tile-style-outlined) .glass-bar {
-  backdrop-filter: url(#liquid-glass-prism) blur(0.4px) saturate(160%) contrast(1.08) brightness(1.08) !important;
-  -webkit-backdrop-filter: blur(0.5px) saturate(160%) contrast(1.08) brightness(1.08) !important;
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
+  background-color: var(--glass-popover-bg) !important;
+}
+
+/* Base side menu drawer fallback styling (for Simple Mode / solid glass OFF) */
+.lg-drawer {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  box-shadow: var(--lg-shadow);
+}
+
+/* ── Shadow Depth, Border Contrast & Hover Motion Modifiers ── */
+html.shadow-depth-none .lg-optical-panel,
+html.shadow-depth-none .lg-optical-pill,
+html.shadow-depth-none .lg-capsule,
+html.shadow-depth-none .glass-bar,
+html.shadow-depth-none .glass-card,
+html.shadow-depth-none .glass-tile,
+html.shadow-depth-none .lg-grouped-list {
+  box-shadow: none !important;
+}
+
+html.shadow-depth-deep .lg-optical-panel,
+html.shadow-depth-deep .glass-card,
+html.shadow-depth-deep .lg-grouped-list {
+  box-shadow:
+    inset 0 1.5px 1px var(--lg-highlight),
+    0 26px 58px -18px rgba(0, 0, 0, 0.52),
+    0 8px 20px -6px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.shadow-depth-deep .lg-optical-pill,
+html.shadow-depth-deep .glass-bar,
+html.shadow-depth-deep .lg-capsule {
+  box-shadow:
+    inset 0 1px 1px var(--lg-highlight),
+    0 18px 40px -12px rgba(0, 0, 0, 0.48),
+    0 4px 12px -4px rgba(0, 0, 0, 0.22) !important;
+}
+
+html.border-contrast-subtle .lg-optical-panel,
+html.border-contrast-subtle .lg-optical-pill,
+html.border-contrast-subtle .glass-card,
+html.border-contrast-subtle .glass-tile,
+html.border-contrast-subtle .glass-bar,
+html.border-contrast-subtle .lg-grouped-list {
+  border-color: color-mix(in srgb, var(--text-primary) 6%, transparent) !important;
+}
+
+html.border-contrast-crisp .lg-optical-panel,
+html.border-contrast-crisp .lg-optical-pill,
+html.border-contrast-crisp .glass-card,
+html.border-contrast-crisp .glass-tile,
+html.border-contrast-crisp .glass-bar,
+html.border-contrast-crisp .lg-grouped-list {
+  border-width: 1.5px !important;
+  border-color: color-mix(in srgb, var(--text-primary) 42%, var(--accent-primary) 18%) !important;
+}
+
+html.no-hover-effects .glass-card-interactive:hover,
+html.no-hover-effects .glass-tile:hover,
+html.no-hover-effects .lg-glass-orb:hover,
+html.no-hover-effects .lg-focus-pill:hover,
+html.no-hover-effects .glass-tile-primary:hover {
+  transform: none !important;
+}
+
+html.no-hover-effects .lg-specular-glare {
+  display: none !important;
+}
+
+/* Lightweight rendering hints for smooth scrolling on phones & tablets */
+.glass-card,
+.lg-optical-panel,
+.lg-grouped-list {
+  contain: layout style;
+}
+
+[data-testid="library-book-grid"] > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 270px;
+}
+
+/* Top bar docked/compact emphasis */
+html.topbar-style-compact header .lg-optical-pill {
+  padding-block: 0.25rem !important;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.34) !important;
+}
+
+html.topbar-style-docked header .lg-optical-pill {
+  border-radius: 0 !important;
+  border-inline: 0 !important;
+  border-top: 0 !important;
 }
 
 /* ── Global Dramatic Corner Geometry Overrides ── */
@@ -774,7 +883,7 @@ html.corner-squircle [class*="rounded-2xl"] {
 
 @media (orientation: landscape) and (max-height: 540px) {
   .settings-page-pad {
-    padding-top: 4.5rem !important;
+    padding-top: calc(3.75rem + var(--topbar-offset-px, 16px)) !important;
     padding-bottom: 4.25rem !important;
   }
 
@@ -785,7 +894,7 @@ html.corner-squircle [class*="rounded-2xl"] {
 
 .glass-tile-active {
   background: var(--lg-orb-active-bg) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-on-white) !important;
   border-color: rgba(255, 255, 255, 0.92) !important;
   box-shadow:
     0 6px 22px -6px rgba(255, 255, 255, 0.36),
@@ -796,7 +905,7 @@ html.corner-squircle [class*="rounded-2xl"] {
   position: relative;
   border-radius: var(--radius-tile);
   background: var(--lg-orb-active-bg);
-  color: var(--accent-primary);
+  color: var(--accent-on-white);
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow:
     0 10px 26px -8px rgba(0, 0, 0, 0.30),
@@ -900,7 +1009,7 @@ select option {
 
 .lg-seg-active {
   background: var(--lg-orb-active-bg) !important;
-  color: var(--accent-primary) !important;
+  color: var(--accent-on-white) !important;
   box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.25) !important;
 }
 
@@ -943,6 +1052,7 @@ select option {
 .no-liquid-glass .glass-card,
 .no-liquid-glass .glass-sheet,
 .no-liquid-glass .lg-popover,
+.no-liquid-glass .lg-drawer,
 .no-liquid-glass .lg-slider-shell,
 .simple-mode .lg-optical-panel,
 .simple-mode .lg-grouped-list,
@@ -951,9 +1061,12 @@ select option {
 .simple-mode .glass-card,
 .simple-mode .glass-sheet,
 .simple-mode .lg-popover,
+.simple-mode .lg-drawer,
 .simple-mode .lg-slider-shell {
   background: var(--bg-surface) !important;
   border: 1px solid var(--border-hairline) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.22) !important;
 }
 
@@ -1438,7 +1551,11 @@ input[type="range"].glass-slider::-moz-range-thumb {
   margin-block: 1rem;
 }
 
-/* Clean Print View (Ctrl+P) */
+/* Clean Print View (Ctrl+P, Docs PDF export & Book Page-Range print) */
+#atlas-print-root {
+  display: none;
+}
+
 @media print {
   header,
   nav,
@@ -1457,6 +1574,79 @@ input[type="range"].glass-slider::-moz-range-thumb {
     height: auto !important;
     overflow: visible !important;
   }
+
+  body.atlas-printing-root > #root {
+    display: none !important;
+  }
+
+  body.atlas-printing-root > #atlas-print-root {
+    display: block !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  #atlas-print-root .atlas-print-page {
+    break-after: page;
+    page-break-after: always;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+  }
+
+  #atlas-print-root .atlas-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  #atlas-print-root .atlas-print-page img {
+    max-width: 100%;
+    max-height: 100vh;
+    width: auto;
+    height: auto;
+    display: block;
+  }
+
+  #atlas-print-root .atlas-print-doc {
+    font-family: "Heebo", "Plus Jakarta Sans", Arial, system-ui, sans-serif;
+    line-height: 1.65;
+    font-size: 11.5pt;
+    max-width: 100%;
+    color: #0f172a;
+    padding: 0.25in;
+  }
+
+  #atlas-print-root .atlas-print-doc h1 { font-size: 20pt; margin: 0 0 10pt; font-weight: 700; }
+  #atlas-print-root .atlas-print-doc h2 { font-size: 15pt; margin: 16pt 0 8pt; font-weight: 700; }
+  #atlas-print-root .atlas-print-doc h3 { font-size: 12.5pt; margin: 12pt 0 6pt; font-weight: 600; }
+  #atlas-print-root .atlas-print-doc p { margin: 0 0 8pt; }
+  #atlas-print-root .atlas-print-doc ul,
+  #atlas-print-root .atlas-print-doc ol { margin: 4pt 0 10pt; padding-inline-start: 20pt; }
+  #atlas-print-root .atlas-print-doc blockquote,
+  #atlas-print-root .atlas-print-doc [data-doc-callout],
+  #atlas-print-root .atlas-print-doc [data-callout] {
+    margin: 10pt 0;
+    padding: 8pt 12pt;
+    border-inline-start: 3.5pt solid #2563eb;
+    background: #f1f5f9;
+    border-radius: 4pt;
+  }
+  #atlas-print-root .atlas-print-doc table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0;
+  }
+  #atlas-print-root .atlas-print-doc th,
+  #atlas-print-root .atlas-print-doc td {
+    border: 1pt solid #cbd5e1;
+    padding: 6pt 8pt;
+    text-align: start;
+    vertical-align: top;
+  }
+  #atlas-print-root .atlas-print-doc th { background: #f8fafc; font-weight: 700; }
 
   .docx-prose {
     color: #0f172a !important;

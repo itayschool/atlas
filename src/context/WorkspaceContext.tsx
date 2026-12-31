@@ -65,8 +65,8 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   language: 'he',
   themeId: 'obsidian-glass',
   customThemes: [],
-  glassType: 'liquid',
-  surfaceOpacity: 60,
+  glassType: 'frosted',
+  surfaceOpacity: 50,
   cornerStyle: 'squircle',
   tileStyle: 'glass',
   accentOverride: '',
@@ -75,8 +75,8 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   wallpaperResolution: '1080p',
   wallpaperBlur: 0,
   wallpaperDim: 0,
-  buttonBlur: 18,
-  buttonDim: 26,
+  buttonBlur: 20,
+  buttonDim: 0,
   liquidGlassEnabled: true,
   simpleMode: false,
   tintGlassWithTheme: true,
@@ -90,10 +90,18 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   fontScalePct: FONT_SCALE_DEFAULT_PCT,
   floatingChrome: true,
   topBarStyle: 'floating',
+  topBarOffsetPct: 50,
   topBarShowLabels: true,
+  topBarShowBrand: true,
+  topBarAutoHide: false,
   topBarShowSearch: true,
   topBarShowCalc: true,
   topBarShowLanguage: true,
+  shadowDepth: 'subtle',
+  borderContrast: 'standard',
+  hoverEffectsEnabled: true,
+  defaultTimerMinutes: 25,
+  smoothPageScroll: true,
   mobileDockVisible: true,
   mobileDockShowLabels: true,
   mobileDockCompact: false,
@@ -115,6 +123,10 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   docxWidth: 'medium',
   docxLineHeight: 'relaxed',
   docxBionicReading: false,
+  libraryCardSize: 'standard',
+  showHomeWallpaperStrip: true,
+  showBookMetaBadges: true,
+  autoOpenLastBook: false,
   buttonOverrides: {},
   customButtons: [],
 };
@@ -151,7 +163,7 @@ function loadPreferences(): WorkspacePreferences {
       themeId: resolveThemeId(parsed.themeId || DEFAULT_PREFERENCES.themeId),
       customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes : [],
       glassType: resolveGlassType(parsed.glassType ?? parsed.glassIntensity),
-      surfaceOpacity: clampNumber(parsed.surfaceOpacity, 45, 96, 60),
+      surfaceOpacity: Math.round(clampNumber(parsed.surfaceOpacity, 1, 100, 50)),
       cornerStyle:
         parsed.cornerStyle === 'sharp' ||
         parsed.cornerStyle === 'rounded' ||
@@ -175,18 +187,20 @@ function loadPreferences(): WorkspacePreferences {
           ? parsed.wallpaperResolution
           : '1080p',
       wallpaperBlur: clampNumber(parsed.wallpaperBlur, 0, 24, 0),
-      wallpaperDim: clampNumber(parsed.wallpaperDim, 0, 85, 0),
+      wallpaperDim: clampNumber(parsed.wallpaperDim, 0, 100, 0),
       buttonBlur: clampNumber(
         typeof parsed.buttonBlur === 'number' ? parsed.buttonBlur : parsed.wallpaperBlur,
         0,
         40,
-        18
+        20
       ),
-      buttonDim: clampNumber(
-        typeof parsed.buttonDim === 'number' ? parsed.buttonDim : parsed.wallpaperDim,
-        0,
-        85,
-        26
+      buttonDim: Math.round(
+        clampNumber(
+          typeof parsed.buttonDim === 'number' ? parsed.buttonDim : parsed.wallpaperDim,
+          0,
+          100,
+          0
+        )
       ),
       liquidGlassEnabled:
         typeof parsed.liquidGlassEnabled === 'boolean' ? parsed.liquidGlassEnabled : true,
@@ -211,10 +225,35 @@ function loadPreferences(): WorkspacePreferences {
         parsed.topBarStyle === 'compact' || parsed.topBarStyle === 'docked'
           ? parsed.topBarStyle
           : 'floating',
+      topBarOffsetPct: Math.round(clampNumber(parsed.topBarOffsetPct, 0, 100, 50)),
+      libraryCardSize:
+        parsed.libraryCardSize === 'compact' || parsed.libraryCardSize === 'large'
+          ? parsed.libraryCardSize
+          : 'standard',
+      showHomeWallpaperStrip:
+        typeof parsed.showHomeWallpaperStrip === 'boolean' ? parsed.showHomeWallpaperStrip : true,
+      showBookMetaBadges:
+        typeof parsed.showBookMetaBadges === 'boolean' ? parsed.showBookMetaBadges : true,
+      autoOpenLastBook: Boolean(parsed.autoOpenLastBook),
       topBarShowLabels: typeof parsed.topBarShowLabels === 'boolean' ? parsed.topBarShowLabels : true,
+      topBarShowBrand: typeof parsed.topBarShowBrand === 'boolean' ? parsed.topBarShowBrand : true,
+      topBarAutoHide: Boolean(parsed.topBarAutoHide),
       topBarShowSearch: typeof parsed.topBarShowSearch === 'boolean' ? parsed.topBarShowSearch : true,
       topBarShowCalc: typeof parsed.topBarShowCalc === 'boolean' ? parsed.topBarShowCalc : true,
       topBarShowLanguage: typeof parsed.topBarShowLanguage === 'boolean' ? parsed.topBarShowLanguage : true,
+      shadowDepth:
+        parsed.shadowDepth === 'none' || parsed.shadowDepth === 'deep'
+          ? parsed.shadowDepth
+          : 'subtle',
+      borderContrast:
+        parsed.borderContrast === 'subtle' || parsed.borderContrast === 'crisp'
+          ? parsed.borderContrast
+          : 'standard',
+      hoverEffectsEnabled:
+        typeof parsed.hoverEffectsEnabled === 'boolean' ? parsed.hoverEffectsEnabled : true,
+      defaultTimerMinutes: Math.round(clampNumber(parsed.defaultTimerMinutes, 1, 180, 25)),
+      smoothPageScroll:
+        typeof parsed.smoothPageScroll === 'boolean' ? parsed.smoothPageScroll : true,
       mobileDockVisible: typeof parsed.mobileDockVisible === 'boolean' ? parsed.mobileDockVisible : true,
       mobileDockShowLabels: typeof parsed.mobileDockShowLabels === 'boolean' ? parsed.mobileDockShowLabels : true,
       mobileDockCompact: Boolean(parsed.mobileDockCompact),
@@ -550,7 +589,21 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.classList.toggle('corner-squircle', preferences.cornerStyle === 'squircle');
     html.classList.toggle('glass-type-liquid', preferences.glassType === 'liquid');
     html.classList.toggle('glass-type-frosted', preferences.glassType === 'frosted');
-    html.classList.toggle('glass-type-crystal', preferences.glassType === 'crystal');
+    html.classList.toggle('no-smooth-scroll', !preferences.smoothPageScroll);
+    html.classList.toggle('shadow-depth-none', preferences.shadowDepth === 'none');
+    html.classList.toggle('shadow-depth-deep', preferences.shadowDepth === 'deep');
+    html.classList.toggle('border-contrast-subtle', preferences.borderContrast === 'subtle');
+    html.classList.toggle('border-contrast-crisp', preferences.borderContrast === 'crisp');
+    html.classList.toggle('no-hover-effects', !preferences.hoverEffectsEnabled);
+    html.classList.toggle('topbar-style-docked', preferences.topBarStyle === 'docked');
+    html.classList.toggle('topbar-style-compact', preferences.topBarStyle === 'compact');
+    html.classList.toggle('topbar-style-floating', preferences.topBarStyle === 'floating');
+    const offsetPct = clampNumber(preferences.topBarOffsetPct, 0, 100, 35);
+    const offsetPx =
+      preferences.topBarStyle === 'docked'
+        ? 0
+        : Math.round(4 + (offsetPct / 100) * 52);
+    html.style.setProperty('--topbar-offset-px', `${offsetPx}px`);
     html.classList.toggle('simple-mode', preferences.simpleMode);
     html.classList.toggle(
       'no-liquid-glass',
@@ -584,6 +637,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     html.style.setProperty('--accent-primary', g.accentPrimary);
     html.style.setProperty('--accent-text', g.accentText);
+    html.style.setProperty('--accent-on-white', g.accentOnWhite);
     html.style.setProperty('--accent-soft', g.accentSoft);
     html.style.setProperty('--accent-glow', g.accentGlow);
 
@@ -635,6 +689,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.tileStyle,
     preferences.accentOverride,
     preferences.fontScalePct,
+    preferences.topBarStyle,
+    preferences.topBarOffsetPct,
+    preferences.shadowDepth,
+    preferences.borderContrast,
+    preferences.hoverEffectsEnabled,
+    preferences.smoothPageScroll,
     activeTheme,
   ]);
 

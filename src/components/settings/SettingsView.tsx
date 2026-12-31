@@ -33,12 +33,13 @@ import {
   CURATED_ACCENTS,
   DEFAULT_CALCULATOR_COLOR,
   FONT_SCALE_DEFAULT_PCT,
-  FONT_SCALE_MAX_PCT,
-  FONT_SCALE_MIN_PCT,
   GLASS_TYPE_BLUR_PX,
+  INTERFACE_SCALE_PRESETS,
   UI_FONTS,
+  blurPxToPct,
   getFontsForLanguage,
   matchesThemeCategory,
+  pctToBlurPx,
 } from '../../services/glassTheme';
 import { DEFAULT_SPLASH_STYLE, SPLASH_STYLES } from '../../services/splashStyles';
 import {
@@ -48,9 +49,10 @@ import {
 } from '../../services/deviceProfile';
 import { READER_PAPER_THEMES, getPaperTheme } from '../../services/paperThemes';
 import type {
+  BorderContrast,
   CornerStyle,
-  GlassType,
   SettingsTab,
+  ShadowDepth,
   ThemePreset,
   TileStyle,
   TopBarStyle,
@@ -93,13 +95,18 @@ const NativeSwitch: React.FC<{
     aria-checked={checked}
     aria-label={label}
     onClick={onToggle}
-    className="w-[46px] h-[28px] rounded-full p-[2px] transition-colors cursor-pointer shrink-0 flex items-center"
+    className="w-[46px] h-[28px] rounded-full p-[2px] transition-colors cursor-pointer shrink-0 flex items-center border"
     style={{
-      backgroundColor: checked ? '#34C759' : 'var(--fill-tertiary)',
+      backgroundColor: checked
+        ? '#34C759'
+        : 'color-mix(in srgb, var(--text-primary) 22%, transparent)',
+      borderColor: checked
+        ? 'rgba(52, 199, 89, 0.5)'
+        : 'color-mix(in srgb, var(--text-primary) 26%, transparent)',
     }}
   >
     <span
-      className={`w-[24px] h-[24px] rounded-full bg-white shadow-sm transition-transform ${
+      className={`w-[22px] h-[22px] rounded-full bg-white shadow-sm transition-transform ${
         checked ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : 'translate-x-0'
       }`}
     />
@@ -118,7 +125,10 @@ const SettingsAccordion: React.FC<{
   sectionRef?: React.Ref<HTMLElement>;
   className?: string;
 }> = ({ id, open, onToggle, icon, title, subtitle, headerRight, children, sectionRef, className = '' }) => (
-  <section ref={sectionRef} className={`rounded-[var(--radius-card)] overflow-hidden glass-surface border border-[var(--border-hairline)] ${className}`}>
+  <section
+    ref={sectionRef}
+    className={`rounded-[var(--radius-card)] overflow-hidden glass-surface border border-[var(--border-hairline)] ${className}`}
+  >
     <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3">
       <button
         type="button"
@@ -155,7 +165,7 @@ const SettingsAccordion: React.FC<{
       {headerRight && <div className="shrink-0">{headerRight}</div>}
     </div>
     {open && (
-      <div id={`settings-sec-${id}`} className="border-t border-[var(--border-hairline)] p-2.5 sm:p-3 space-y-2.5">
+      <div id={`settings-sec-${id}`} className="border-t border-[var(--border-hairline)]">
         {children}
       </div>
     )}
@@ -182,13 +192,25 @@ export const SettingsView: React.FC<{
 
   const isOnline = useOnlineStatus();
   const isHe = preferences.language === 'he';
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1024
+  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const isMobileDockViewport = viewportWidth < 680;
+  const isSmOrWider = viewportWidth >= 640;
+  const isMdOrWider = viewportWidth >= 768;
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [themeCategory, setThemeCategory] = useState<'all' | 'glass' | 'light' | 'dark'>('all');
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     general: true,
     appearance: false,
+    taskbars: false,
+    readerTools: false,
     themes: false,
-    tools: false,
   });
   const toggleSection = (key: string) =>
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -197,8 +219,9 @@ export const SettingsView: React.FC<{
     setOpenSections({
       general: next,
       appearance: next,
+      taskbars: next,
+      readerTools: next,
       themes: next,
-      tools: next,
     });
 
   // Custom theme studio state
@@ -426,8 +449,8 @@ export const SettingsView: React.FC<{
   const handleResetAppearance = () => {
     updatePreferences({
       themeId: 'obsidian-glass',
-      glassType: 'liquid',
-      surfaceOpacity: 60,
+      glassType: 'frosted',
+      surfaceOpacity: 50,
       cornerStyle: 'squircle',
       tileStyle: 'glass',
       accentOverride: '',
@@ -436,8 +459,8 @@ export const SettingsView: React.FC<{
       wallpaperResolution: '1080p',
       wallpaperBlur: 0,
       wallpaperDim: 0,
-      buttonBlur: 18,
-      buttonDim: 26,
+      buttonBlur: 20,
+      buttonDim: 0,
       liquidGlassEnabled: true,
       tintGlassWithTheme: true,
       showWallpaperInReader: true,
@@ -449,16 +472,27 @@ export const SettingsView: React.FC<{
       splashDurationMs: 1000,
       splashStyle: DEFAULT_SPLASH_STYLE,
       fontScalePct: FONT_SCALE_DEFAULT_PCT,
-      floatingChrome: true,
       topBarStyle: 'floating',
+      topBarOffsetPct: 50,
       topBarShowLabels: true,
+      topBarShowBrand: true,
+      topBarAutoHide: false,
       topBarShowSearch: true,
       topBarShowCalc: true,
       topBarShowLanguage: true,
+      shadowDepth: 'subtle',
+      borderContrast: 'standard',
+      hoverEffectsEnabled: true,
+      defaultTimerMinutes: 25,
+      smoothPageScroll: true,
       mobileDockVisible: true,
       mobileDockShowLabels: true,
       mobileDockCompact: false,
       readerHeaderCompact: false,
+      libraryCardSize: 'standard',
+      showHomeWallpaperStrip: true,
+      showBookMetaBadges: true,
+      autoOpenLastBook: false,
     });
     pushToast(copy.resetAppearance, 'info');
   };
@@ -536,7 +570,7 @@ export const SettingsView: React.FC<{
         </div>
 
         {/* Animated Liquid Glass Capsule Tab Bar */}
-        <div className={`glass-segmented lg-bar-tint !rounded-[26px] sm:!rounded-full grid ${preferences.simpleMode ? 'grid-cols-2' : 'grid-cols-2 sm:inline-flex'} sm:inline-flex gap-1.5 sm:gap-0.5 w-full sm:w-auto max-w-full !p-2 sm:!p-1`}>
+        <div className="glass-segmented lg-bar-tint !rounded-[24px] sm:!rounded-full inline-flex flex-wrap sm:flex-nowrap gap-1 w-full sm:w-auto max-w-full !p-1.5 sm:!p-1">
           {(
             [
               { id: 'appearance', label: copy.appearanceTab, Icon: Palette },
@@ -553,9 +587,9 @@ export const SettingsView: React.FC<{
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-full px-3 sm:px-5 h-9.5 text-[12.5px] sm:text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                className={`relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 sm:px-5 h-9.5 text-[12.5px] sm:text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                   active
-                    ? 'lg-active-pill-host text-[var(--accent-primary)]'
+                    ? 'lg-active-pill-host text-[var(--accent-on-white)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -611,7 +645,7 @@ export const SettingsView: React.FC<{
               title={isHe ? 'כללי ואפליקציה' : 'General & App'}
               subtitle={isHe ? 'מצב פשוט, התקנה, שפה ומסך פתיחה' : 'Simple mode, install, language & splash'}
             >
-              <div className="lg-grouped-list">
+              <div className="divide-y divide-[var(--separator)]">
                 {/* Simple Mode Master Toggle */}
                 <div className="lg-grouped-row">
                   <div className="min-w-0">
@@ -683,10 +717,31 @@ export const SettingsView: React.FC<{
                   </select>
                 </div>
 
+                {/* Auto-Open Last Book on Startup */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'פתיחה אוטומטית של הספר האחרון' : 'Auto-open last book on startup'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'ממשיך ישר לעמוד האחרון שבו הפסקתם כשנכנסים לאפליקציה'
+                        : 'Jump straight back into your most recently read document'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.autoOpenLastBook}
+                    label={isHe ? 'פתיחה אוטומטית של הספר האחרון' : 'Auto-open last book on startup'}
+                    onToggle={() =>
+                      updatePreferences({ autoOpenLastBook: !preferences.autoOpenLastBook })
+                    }
+                  />
+                </div>
+
                 {/* Opening Splash (nested inside General & App) */}
                 {!preferences.simpleMode && (
                   <>
-                    <div className="lg-grouped-row border-t border-[var(--separator)]">
+                    <div className="lg-grouped-row">
                       <div className="min-w-0">
                         <span className="text-[14.5px] font-medium block">
                           {isHe ? 'מסך פתיחה (Atlas Splash)' : 'Opening Splash Screen'}
@@ -707,7 +762,7 @@ export const SettingsView: React.FC<{
                     </div>
 
                     {preferences.splashEnabled && (
-                      <div className="p-3.5 sm:p-4 border-t border-[var(--separator)] space-y-4">
+                      <div className="p-3.5 sm:p-4 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <span className="text-[13.5px] font-semibold block">
@@ -822,137 +877,181 @@ export const SettingsView: React.FC<{
               open={openSections.appearance}
               onToggle={() => toggleSection('appearance')}
               icon={<Sparkles className="w-4 h-4" />}
-              title={isHe ? 'מראה, זכוכית וקורא' : 'Appearance, Glass & Reader'}
-              subtitle={isHe ? 'סוג זכוכית, שקיפות, קנה מידה, פינות, צבע הדגשה וגופן' : 'Glass type, opacity, scale, corners, accent & font'}
+              title={isHe ? 'מראה וזכוכית' : 'Appearance & Glass'}
+              subtitle={
+                preferences.simpleMode
+                  ? isHe
+                    ? 'צבע הדגשה, גופן והפחתת תנועה'
+                    : 'Accent color, font & reduced motion'
+                  : isHe
+                    ? 'סוג זכוכית, שקיפות, הצללה, מסגרות, קנה מידה ופינות'
+                    : 'Glass type, opacity, shadows, borders, scale & corners'
+              }
             >
-              <div className="lg-grouped-list">
-                {/* Liquid Glass UI Master Toggle */}
-                {!preferences.simpleMode && (
-                  <div className="lg-grouped-row">
-                    <div className="min-w-0">
-                      <span className="text-[14.5px] font-medium block">
-                        {isHe ? 'זכוכית נוזלית (Liquid Glass)' : 'Liquid Glass UI'}
-                      </span>
-                      <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                        {isHe
-                          ? 'כיבוי מחליף את כל כפתורי הזכוכית בכפתורים מלאים בצבעי הערכה'
-                          : 'Turn off to switch all glass controls to solid theme-colored surfaces'}
-                      </span>
-                    </div>
-                    <NativeSwitch
-                      checked={preferences.liquidGlassEnabled}
-                      label={isHe ? 'זכוכית נוזלית' : 'Liquid Glass UI'}
-                      onToggle={() =>
-                        updatePreferences({ liquidGlassEnabled: !preferences.liquidGlassEnabled })
-                      }
-                    />
-                  </div>
-                )}
-
-                {/* Tint Glass with Theme Color Toggle */}
-                {!preferences.simpleMode && preferences.liquidGlassEnabled && (
-                  <div className="lg-grouped-row">
-                    <div className="min-w-0">
-                      <span className="text-[14.5px] font-medium block">
-                        {isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
-                      </span>
-                      <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                        {isHe
-                          ? 'מוסיף נגיעת צבע עדינה לזכוכית בהתאם לערכת הנושא הפעילה'
-                          : 'Subtly tints glass buttons and bars using your active theme accent'}
-                      </span>
-                    </div>
-                    <NativeSwitch
-                      checked={preferences.tintGlassWithTheme}
-                      label={isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
-                      onToggle={() =>
-                        updatePreferences({ tintGlassWithTheme: !preferences.tintGlassWithTheme })
-                      }
-                    />
-                  </div>
-                )}
-
-                {/* Show Wallpaper in PDF Reader Toggle */}
-                <div className="lg-grouped-row">
-                  <div className="min-w-0">
-                    <span className="text-[14.5px] font-medium block">
-                      {isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
-                    </span>
-                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                      {isHe
-                        ? 'מציג את רקע האתר מאחורי דפי הספר בקורא'
-                        : 'Display your website wallpaper behind pages inside the reader'}
-                    </span>
-                  </div>
-                  <NativeSwitch
-                    checked={preferences.showWallpaperInReader}
-                    label={isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
-                    onToggle={() =>
-                      updatePreferences({
-                        showWallpaperInReader: !preferences.showWallpaperInReader,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* Reader Paper Mode (8 Page Themes) */}
-                <div className="p-3.5 sm:p-4 border-t border-[var(--separator)] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14.5px] font-medium">{copy.paperFilter}</span>
-                    <span className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
-                      {isHe
-                        ? getPaperTheme(preferences.paperFilter).labelHe
-                        : getPaperTheme(preferences.paperFilter).labelEn}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {READER_PAPER_THEMES.map((mode) => {
-                      const active = preferences.paperFilter === mode.id;
-                      const label = isHe ? mode.labelHe : mode.labelEn;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => updatePreferences({ paperFilter: mode.id })}
-                          aria-pressed={active}
-                          className={`flex items-center gap-2.5 rounded-[14px] border px-3 py-2 text-start cursor-pointer transition-all min-h-[44px] ${
-                            active
-                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]'
-                              : 'border-[var(--separator)] bg-[var(--fill-quaternary)] hover:bg-[var(--fill-hover)]'
-                          }`}
-                        >
-                          <span
-                            className="w-7 h-5 rounded-md border flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: mode.swatchHex,
-                              borderColor: 'rgba(128,128,128,0.35)',
-                            }}
-                          >
-                            <span
-                              className="block w-3.5 h-[2px] rounded-full"
-                              style={{ backgroundColor: mode.swatchFg }}
-                            />
-                          </span>
-                          <span className="text-xs font-semibold truncate">{label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Advanced Material Controls (hidden in Simple Mode) */}
+              <div className="divide-y divide-[var(--separator)]">
+                {/* Advanced Glass & Material Controls (hidden in Simple Mode) */}
                 {!preferences.simpleMode && (
                   <>
-                    {/* Interface Scale — Percentage Slider */}
-                    <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
-                      <LiquidSlider
-                        label={copy.fontScaleLabel}
-                        valueLabel={`${preferences.fontScalePct}%`}
-                        value={preferences.fontScalePct}
-                        min={FONT_SCALE_MIN_PCT}
-                        max={FONT_SCALE_MAX_PCT}
-                        onChange={(v) => updatePreferences({ fontScalePct: v })}
+                    {/* Single Clear Glass Mode Control: Liquid | Frosted | Off */}
+                    <div className="lg-grouped-row">
+                      <div className="min-w-0">
+                        <span className="text-[14.5px] font-medium block">{copy.glassTypeLabel}</span>
+                        <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                          {!preferences.liquidGlassEnabled
+                            ? isHe
+                              ? 'משטחים אטומים בצבעי ערכת הנושא ללא שקיפות'
+                              : 'Solid theme-colored surfaces without transparency'
+                            : preferences.glassType === 'liquid'
+                              ? isHe
+                                ? 'שבירת אור בקצוות מעוגלים וברק עדשה אופטית'
+                                : 'Curved-edge lens refraction with specular rim'
+                              : isHe
+                                ? 'טשטוש חלבי חלק ואחיד לקריאות רגועה'
+                                : 'Smooth matte frosted blur across all surfaces'}
+                        </span>
+                      </div>
+                      <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                        {(
+                          [
+                            { id: 'liquid' as const, label: copy.glassLiquid },
+                            { id: 'frosted' as const, label: copy.glassFrosted },
+                            { id: 'off' as const, label: isHe ? 'אטום' : 'Off' },
+                          ]
+                        ).map((opt) => {
+                          const active =
+                            opt.id === 'off'
+                              ? !preferences.liquidGlassEnabled
+                              : preferences.liquidGlassEnabled && preferences.glassType === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`glass-type-${opt.id}`}
+                              onClick={() => {
+                                if (opt.id === 'off') {
+                                  updatePreferences({ liquidGlassEnabled: false });
+                                } else {
+                                  updatePreferences({
+                                    liquidGlassEnabled: true,
+                                    glassType: opt.id,
+                                    buttonBlur: GLASS_TYPE_BLUR_PX[opt.id],
+                                  });
+                                }
+                              }}
+                              aria-pressed={active}
+                              className={`rounded-full px-3.5 h-7.5 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Tint Glass with Theme Color Toggle */}
+                    {preferences.liquidGlassEnabled && (
+                      <div className="lg-grouped-row">
+                        <div className="min-w-0">
+                          <span className="text-[14.5px] font-medium block">
+                            {isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
+                          </span>
+                          <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                            {isHe
+                              ? 'מוסיף נגיעת צבע עדינה לזכוכית בהתאם לערכת הנושא הפעילה'
+                              : 'Subtly tints glass cards and bars using your active theme accent'}
+                          </span>
+                        </div>
+                        <NativeSwitch
+                          checked={preferences.tintGlassWithTheme}
+                          label={isHe ? 'גוון זכוכית לפי צבע הערכה' : 'Tint glass with theme color'}
+                          onToggle={() =>
+                            updatePreferences({ tintGlassWithTheme: !preferences.tintGlassWithTheme })
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {/* Surface Opacity (1-100%), Glass Dim (0-100%) & Frost Blur (0-100%) */}
+                    {preferences.liquidGlassEnabled && (
+                      <div className="p-4 sm:p-5 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <LiquidSlider
+                            label={copy.surfaceOpacityLabel}
+                            valueLabel={`${preferences.surfaceOpacity}%`}
+                            value={preferences.surfaceOpacity}
+                            min={1}
+                            max={100}
+                            onChange={(v) => updatePreferences({ surfaceOpacity: Math.round(v) })}
+                          />
+                          <LiquidSlider
+                            label={isHe ? 'החשכת זכוכית' : 'Glass Dim'}
+                            valueLabel={`${preferences.buttonDim}%`}
+                            value={preferences.buttonDim}
+                            min={0}
+                            max={100}
+                            onChange={(v) => updatePreferences({ buttonDim: Math.round(v) })}
+                          />
+                        </div>
+                        {preferences.glassType === 'frosted' && (
+                          <LiquidSlider
+                            label={isHe ? 'עוצמת טשטוש (Frosted)' : 'Frost Blur'}
+                            valueLabel={`${blurPxToPct(preferences.buttonBlur)}%`}
+                            value={blurPxToPct(preferences.buttonBlur)}
+                            min={0}
+                            max={100}
+                            onChange={(v) => updatePreferences({ buttonBlur: pctToBlurPx(v) })}
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    {/* Show Wallpaper Carousel on Home */}
+                    <div className="lg-grouped-row">
+                      <div className="min-w-0">
+                        <span className="text-[14.5px] font-medium block">
+                          {isHe ? 'הצגת רצועת רקעים במסך הבית' : 'Show wallpaper strip on Home'}
+                        </span>
+                        <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                          {isHe
+                            ? 'כיבוי מפנה מקום ומשפר את ביצועי מסך הבית'
+                            : 'Turn off for a cleaner, faster home library screen'}
+                        </span>
+                      </div>
+                      <NativeSwitch
+                        checked={preferences.showHomeWallpaperStrip}
+                        label={isHe ? 'הצגת רצועת רקעים במסך הבית' : 'Show wallpaper strip on Home'}
+                        onToggle={() =>
+                          updatePreferences({ showHomeWallpaperStrip: !preferences.showHomeWallpaperStrip })
+                        }
                       />
+                    </div>
+
+                    {/* Interface Scale — 4 Clean Presets */}
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">{copy.fontScaleLabel}</span>
+                      <div className="glass-segmented rounded-full inline-flex flex-wrap gap-0.5 text-xs">
+                        {INTERFACE_SCALE_PRESETS.map((preset) => {
+                          const active = Math.abs(preferences.fontScalePct - preset.pct) <= 5;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              data-testid={`interface-scale-${preset.id}`}
+                              onClick={() => updatePreferences({ fontScalePct: preset.pct })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {isHe ? preset.labelHe : preset.labelEn}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     {/* Corner Geometry */}
@@ -1015,43 +1114,25 @@ export const SettingsView: React.FC<{
                       </div>
                     </div>
 
-                    {/* Glass Type (Liquid Refraction · Frosted Satin · Crystal Prism) */}
-                    <div className="lg-grouped-row flex-wrap gap-2">
-                      <div className="min-w-0">
-                        <span className="text-[14.5px] font-medium block">{copy.glassTypeLabel}</span>
-                        <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
-                          {preferences.glassType === 'liquid'
-                            ? isHe
-                              ? 'שבירת אור בקצוות המעוגלים וצבעוניות אופטית עדינה'
-                              : 'Curved-edge lens refraction with subtle optical dispersion'
-                            : preferences.glassType === 'frosted'
-                              ? isHe
-                                ? 'טשטוש חלבי עמוק ואחיד לקריאות רגועה'
-                                : 'Deep matte satin blur with calm diffusion and zero warp'
-                              : isHe
-                                ? 'ליטוש קריסטל פסטלי עם שבירת פריזמה וברק קצוות'
-                                : 'Faceted bevel refraction with vivid prismatic edge highlights'}
-                        </span>
-                      </div>
+                    {/* Shadow Depth */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'עומק הצללות' : 'Shadow Depth'}
+                      </span>
                       <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
                         {(
                           [
-                            { id: 'liquid', label: copy.glassLiquid },
-                            { id: 'frosted', label: copy.glassFrosted },
-                            { id: 'crystal', label: copy.glassCrystal },
-                          ] as Array<{ id: GlassType; label: string }>
+                            { id: 'none', label: isHe ? 'שטוח' : 'None' },
+                            { id: 'subtle', label: isHe ? 'עדין' : 'Subtle' },
+                            { id: 'deep', label: isHe ? 'עמוק' : 'Deep' },
+                          ] as Array<{ id: ShadowDepth; label: string }>
                         ).map((opt) => {
-                          const active = preferences.glassType === opt.id;
+                          const active = preferences.shadowDepth === opt.id;
                           return (
                             <button
                               key={opt.id}
                               type="button"
-                              onClick={() =>
-                                updatePreferences({
-                                  glassType: opt.id,
-                                  buttonBlur: GLASS_TYPE_BLUR_PX[opt.id],
-                                })
-                              }
+                              onClick={() => updatePreferences({ shadowDepth: opt.id })}
                               aria-pressed={active}
                               className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
                                 active ? 'lg-seg-active font-semibold' : ''
@@ -1065,26 +1146,55 @@ export const SettingsView: React.FC<{
                       </div>
                     </div>
 
-                    {/* Surface Opacity — Signature Liquid Glass Slider */}
-                    <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
-                      <LiquidSlider
-                        label={copy.surfaceOpacityLabel}
-                        valueLabel={`${preferences.surfaceOpacity}%`}
-                        value={preferences.surfaceOpacity}
-                        min={45}
-                        max={96}
-                        onChange={(v) => updatePreferences({ surfaceOpacity: v })}
-                      />
+                    {/* Border Contrast */}
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'ניגודיות מסגרות' : 'Border Contrast'}
+                      </span>
+                      <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'subtle', label: isHe ? 'עדינה' : 'Subtle' },
+                            { id: 'standard', label: isHe ? 'רגילה' : 'Standard' },
+                            { id: 'crisp', label: isHe ? 'חדה' : 'Crisp' },
+                          ] as Array<{ id: BorderContrast; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.borderContrast === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ borderContrast: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    {/* Floating Chrome Switch */}
+                    {/* Hover Effects Toggle */}
                     <div className="lg-grouped-row">
-                      <span className="text-[14.5px] font-medium">{copy.floatingChromeLabel}</span>
+                      <div className="min-w-0">
+                        <span className="text-[14.5px] font-medium block">
+                          {isHe ? 'אפקטי ריחוף והברקה' : 'Hover Lift & Glare'}
+                        </span>
+                        <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                          {isHe
+                            ? 'כיבוי מפחית אנימציות בעת מעבר עכבר על כרטיסים וכפתורים'
+                            : 'Disable hover lift and specular glare on cards and buttons'}
+                        </span>
+                      </div>
                       <NativeSwitch
-                        checked={preferences.floatingChrome}
-                        label={copy.floatingChromeLabel}
+                        checked={preferences.hoverEffectsEnabled}
+                        label={isHe ? 'אפקטי ריחוף והברקה' : 'Hover Lift & Glare'}
                         onToggle={() =>
-                          updatePreferences({ floatingChrome: !preferences.floatingChrome })
+                          updatePreferences({ hoverEffectsEnabled: !preferences.hoverEffectsEnabled })
                         }
                       />
                     </div>
@@ -1160,7 +1270,7 @@ export const SettingsView: React.FC<{
                   </div>
                 </div>
 
-                {/* Language-Aware UI Font Picker (affects buttons & app text, not PDF content) */}
+                {/* Language-Aware UI Font Picker */}
                 <div className="lg-grouped-row flex-wrap">
                   <div className="min-w-0 flex-1">
                     <span className="text-[14.5px] font-medium block">
@@ -1219,16 +1329,351 @@ export const SettingsView: React.FC<{
               </div>
             </SettingsAccordion>
 
-            {/* 3. Bars & Tools (Taskbars, Navigation & Calculator) */}
+            {/* 3. Taskbars & Navigation */}
             <SettingsAccordion
-              id="tools"
-              open={openSections.tools}
-              onToggle={() => toggleSection('tools')}
+              id="taskbars"
+              open={openSections.taskbars}
+              onToggle={() => toggleSection('taskbars')}
               icon={<LayoutGrid className="w-4 h-4" />}
-              title={isHe ? 'סרגלים וכלים' : 'Bars & Tools'}
-              subtitle={isHe ? 'סרגל עליון, סרגל נייד ומחשבון מדעי' : 'Top bar, mobile dock & calculator'}
+              title={isHe ? 'סרגלי ניווט' : 'Taskbars & Navigation'}
+              subtitle={isHe ? 'סרגל עליון, גובה אנכי, הסתרה אוטומטית וסרגל נייד' : 'Top bar style, vertical offset, auto-hide & mobile dock'}
             >
-              <div className="lg-grouped-list">
+              <div className="divide-y divide-[var(--separator)]">
+                {!preferences.simpleMode && (
+                  <>
+                    <div className="lg-grouped-row flex-wrap">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'סגנון סרגל עליון' : 'Top Bar Style'}
+                      </span>
+                      <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'floating', label: isHe ? 'צף' : 'Floating' },
+                            { id: 'compact', label: isHe ? 'קומפקטי' : 'Compact' },
+                            { id: 'docked', label: isHe ? 'מלא' : 'Docked' },
+                          ] as Array<{ id: TopBarStyle; label: string }>
+                        ).map((opt) => {
+                          const active = preferences.topBarStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updatePreferences({ topBarStyle: opt.id })}
+                              aria-pressed={active}
+                              className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                                active ? 'lg-seg-active font-semibold' : ''
+                              }`}
+                              style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {preferences.topBarStyle !== 'docked' && (
+                      <div className="p-4 sm:p-5">
+                        <LiquidSlider
+                          label={isHe ? 'מיקום אנכי של הסרגל העליון' : 'Top Bar Vertical Position'}
+                          valueLabel={`${preferences.topBarOffsetPct}%`}
+                          value={preferences.topBarOffsetPct}
+                          min={0}
+                          max={100}
+                          onChange={(v) => updatePreferences({ topBarOffsetPct: Math.round(v) })}
+                        />
+                      </div>
+                    )}
+
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'הסתרה אוטומטית בגלילה' : 'Auto-Hide Top Bar on Scroll'}
+                      </span>
+                      <NativeSwitch
+                        checked={preferences.topBarAutoHide}
+                        label={isHe ? 'הסתרה אוטומטית בגלילה' : 'Auto-Hide Top Bar on Scroll'}
+                        onToggle={() =>
+                          updatePreferences({ topBarAutoHide: !preferences.topBarAutoHide })
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'לוגו ושם בסרגל העליון' : 'Show Brand in Top Bar'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.topBarShowBrand}
+                    label={isHe ? 'לוגו ושם בסרגל העליון' : 'Show Brand in Top Bar'}
+                    onToggle={() =>
+                      updatePreferences({ topBarShowBrand: !preferences.topBarShowBrand })
+                    }
+                  />
+                </div>
+
+                {isMdOrWider && (
+                  <div className="lg-grouped-row">
+                    <span className="text-[14.5px] font-medium">
+                      {isHe ? 'הצג תוויות בסרגל העליון' : 'Top Bar Text Labels'}
+                    </span>
+                    <NativeSwitch
+                      checked={preferences.topBarShowLabels}
+                      label={isHe ? 'תוויות בסרגל העליון' : 'Top Bar Text Labels'}
+                      onToggle={() => updatePreferences({ topBarShowLabels: !preferences.topBarShowLabels })}
+                    />
+                  </div>
+                )}
+
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'כפתור חיפוש בסרגל העליון' : 'Show Search in Top Bar'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.topBarShowSearch}
+                    label={isHe ? 'כפתור חיפוש' : 'Show Search'}
+                    onToggle={() => updatePreferences({ topBarShowSearch: !preferences.topBarShowSearch })}
+                  />
+                </div>
+
+                {isSmOrWider && (
+                  <>
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'כפתור מחשבון בסרגל העליון' : 'Show Calculator in Top Bar'}
+                      </span>
+                      <NativeSwitch
+                        checked={preferences.topBarShowCalc}
+                        label={isHe ? 'כפתור מחשבון' : 'Show Calculator'}
+                        onToggle={() => updatePreferences({ topBarShowCalc: !preferences.topBarShowCalc })}
+                      />
+                    </div>
+
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'מחליף שפה בסרגל העליון' : 'Show Language Switch'}
+                      </span>
+                      <NativeSwitch
+                        checked={preferences.topBarShowLanguage}
+                        label={isHe ? 'מחליף שפה' : 'Show Language Switch'}
+                        onToggle={() => updatePreferences({ topBarShowLanguage: !preferences.topBarShowLanguage })}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {isMobileDockViewport && (
+                  <>
+                    <div className="lg-grouped-row">
+                      <span className="text-[14.5px] font-medium">
+                        {isHe ? 'סרגל ניווט תחתון בנייד' : 'Mobile Bottom Dock'}
+                      </span>
+                      <NativeSwitch
+                        checked={preferences.mobileDockVisible}
+                        label={isHe ? 'סרגל ניווט תחתון בנייד' : 'Mobile Bottom Dock'}
+                        onToggle={() => updatePreferences({ mobileDockVisible: !preferences.mobileDockVisible })}
+                      />
+                    </div>
+
+                    {preferences.mobileDockVisible && !preferences.simpleMode && (
+                      <>
+                        <div className="lg-grouped-row">
+                          <span className="text-[14.5px] font-medium">
+                            {isHe ? 'מצב דק לסרגל הנייד' : 'Compact Mobile Dock'}
+                          </span>
+                          <NativeSwitch
+                            checked={preferences.mobileDockCompact}
+                            label={isHe ? 'מצב דק לסרגל הנייד' : 'Compact Mobile Dock'}
+                            onToggle={() => updatePreferences({ mobileDockCompact: !preferences.mobileDockCompact })}
+                          />
+                        </div>
+                        <div className="lg-grouped-row">
+                          <span className="text-[14.5px] font-medium">
+                            {isHe ? 'תוויות בסרגל הנייד' : 'Mobile Dock Labels'}
+                          </span>
+                          <NativeSwitch
+                            checked={preferences.mobileDockShowLabels}
+                            label={isHe ? 'תוויות בסרגל הנייד' : 'Mobile Dock Labels'}
+                            onToggle={() => updatePreferences({ mobileDockShowLabels: !preferences.mobileDockShowLabels })}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'סרגל קורא קומפקטי' : 'Compact Reader Header'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.readerHeaderCompact}
+                    label={isHe ? 'סרגל קורא קומפקטי' : 'Compact Reader Header'}
+                    onToggle={() => updatePreferences({ readerHeaderCompact: !preferences.readerHeaderCompact })}
+                  />
+                </div>
+              </div>
+            </SettingsAccordion>
+
+            {/* 4. Reader & Study Tools */}
+            <SettingsAccordion
+              id="readerTools"
+              open={openSections.readerTools}
+              onToggle={() => toggleSection('readerTools')}
+              icon={<BookOpen className="w-4 h-4" />}
+              title={isHe ? 'קורא וכלי לימוד' : 'Reader & Study Tools'}
+              subtitle={isHe ? 'מצב דף, טיימר ברירת מחדל, גלילה חלקה ומחשבון מדעי' : 'Paper mode, default timer, smooth scroll & calculator'}
+            >
+              <div className="divide-y divide-[var(--separator)]">
+                {/* Library Card Size */}
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'גודל כרטיסי ספרים' : 'Library Card Size'}
+                  </span>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                    {(
+                      [
+                        { id: 'compact' as const, label: isHe ? 'קטן' : 'Compact' },
+                        { id: 'standard' as const, label: isHe ? 'רגיל' : 'Standard' },
+                        { id: 'large' as const, label: isHe ? 'גדול' : 'Large' },
+                      ]
+                    ).map((opt) => {
+                      const active = (preferences.libraryCardSize ?? 'standard') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ libraryCardSize: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Show Book File Badges & Size */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'הצגת תגי סוג וגודל קובץ' : 'Show file badges & size'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'מציג PDF / DOCX, עמוד וגודל קובץ על כרטיסי הספרים'
+                        : 'Display PDF/DOCX badge, page count, and file size on book cards'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.showBookMetaBadges}
+                    label={isHe ? 'הצגת תגי סוג וגודל קובץ' : 'Show file badges & size'}
+                    onToggle={() =>
+                      updatePreferences({ showBookMetaBadges: !preferences.showBookMetaBadges })
+                    }
+                  />
+                </div>
+
+                {!preferences.simpleMode && (
+                  <div className="lg-grouped-row">
+                    <div className="min-w-0">
+                      <span className="text-[14.5px] font-medium block">
+                        {isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
+                      </span>
+                      <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                        {isHe
+                          ? 'מציג את רקע האתר מאחורי דפי הספר בקורא'
+                          : 'Display your workspace wallpaper behind pages in the reader'}
+                      </span>
+                    </div>
+                    <NativeSwitch
+                      checked={preferences.showWallpaperInReader}
+                      label={isHe ? 'הצגת רקע בקורא PDF' : 'Show wallpaper in PDF reader'}
+                      onToggle={() =>
+                        updatePreferences({
+                          showWallpaperInReader: !preferences.showWallpaperInReader,
+                        })
+                      }
+                    />
+                  </div>
+                )}
+
+                {/* Reader Paper Mode */}
+                <div className="p-4 sm:p-5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[14.5px] font-medium">{copy.paperFilter}</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      {isHe
+                        ? getPaperTheme(preferences.paperFilter).labelHe
+                        : getPaperTheme(preferences.paperFilter).labelEn}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {READER_PAPER_THEMES.map((mode) => {
+                      const active = preferences.paperFilter === mode.id;
+                      const label = isHe ? mode.labelHe : mode.labelEn;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => updatePreferences({ paperFilter: mode.id })}
+                          aria-pressed={active}
+                          className={`flex items-center gap-2.5 rounded-[14px] border px-3 py-2 text-start cursor-pointer transition-all min-h-[44px] ${
+                            active
+                              ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                              : 'border-[var(--separator)] bg-[var(--fill-quaternary)] hover:bg-[var(--fill-hover)]'
+                          }`}
+                        >
+                          <span
+                            className="w-7 h-5 rounded-md border flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: mode.swatchHex,
+                              borderColor: 'rgba(128,128,128,0.35)',
+                            }}
+                          >
+                            <span
+                              className="block w-3.5 h-[2px] rounded-full"
+                              style={{ backgroundColor: mode.swatchFg }}
+                            />
+                          </span>
+                          <span className="text-xs font-semibold truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Default Study Timer Duration */}
+                <div className="p-4 sm:p-5">
+                  <LiquidSlider
+                    label={isHe ? 'משך טיימר לימוד ברירת מחדל' : 'Default Study Timer Length'}
+                    valueLabel={`${preferences.defaultTimerMinutes}m`}
+                    value={preferences.defaultTimerMinutes}
+                    min={1}
+                    max={180}
+                    onChange={(v) => updatePreferences({ defaultTimerMinutes: Math.round(v) })}
+                  />
+                </div>
+
+                {/* Smooth Page Scroll */}
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'גלילת עמודים חלקה' : 'Smooth Page Scrolling'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.smoothPageScroll}
+                    label={isHe ? 'גלילת עמודים חלקה' : 'Smooth Page Scrolling'}
+                    onToggle={() =>
+                      updatePreferences({ smoothPageScroll: !preferences.smoothPageScroll })
+                    }
+                  />
+                </div>
+
                 {/* Calculator Palette & History */}
                 <div className="lg-grouped-row flex-wrap">
                   <div className="flex items-center gap-2.5">
@@ -1295,7 +1740,7 @@ export const SettingsView: React.FC<{
                 </div>
 
                 {/* Calculator History Retention */}
-                <div className="p-3.5 sm:p-4 border-t border-[var(--separator)]">
+                <div className="p-4 sm:p-5">
                   <LiquidSlider
                     label={isHe ? 'מספר חישובים בהיסטוריה' : 'Calculator History Limit'}
                     valueLabel={`${preferences.calcHistoryLimit}`}
@@ -1307,128 +1752,6 @@ export const SettingsView: React.FC<{
                       updatePreferences({ calcHistoryLimit: next });
                       void trimCalcHistory(next);
                     }}
-                  />
-                </div>
-
-                <div className="lg-grouped-row flex-wrap">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'סגנון סרגל עליון' : 'Top Bar Style'}
-                  </span>
-                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
-                    {(
-                      [
-                        { id: 'floating', label: isHe ? 'צף' : 'Floating' },
-                        { id: 'compact', label: isHe ? 'קומפקטי' : 'Compact' },
-                        { id: 'docked', label: isHe ? 'מלא' : 'Docked' },
-                      ] as Array<{ id: TopBarStyle; label: string }>
-                    ).map((opt) => {
-                      const active = preferences.topBarStyle === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updatePreferences({ topBarStyle: opt.id })}
-                          aria-pressed={active}
-                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
-                            active ? 'lg-seg-active font-semibold' : ''
-                          }`}
-                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'הצג תוויות בסרגל העליון' : 'Top Bar Text Labels'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.topBarShowLabels}
-                    label={isHe ? 'תוויות בסרגל העליון' : 'Top Bar Text Labels'}
-                    onToggle={() => updatePreferences({ topBarShowLabels: !preferences.topBarShowLabels })}
-                  />
-                </div>
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'כפתור חיפוש בסרגל העליון' : 'Show Search in Top Bar'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.topBarShowSearch}
-                    label={isHe ? 'כפתור חיפוש' : 'Show Search'}
-                    onToggle={() => updatePreferences({ topBarShowSearch: !preferences.topBarShowSearch })}
-                  />
-                </div>
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'כפתור מחשבון בסרגל העליון' : 'Show Calculator in Top Bar'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.topBarShowCalc}
-                    label={isHe ? 'כפתור מחשבון' : 'Show Calculator'}
-                    onToggle={() => updatePreferences({ topBarShowCalc: !preferences.topBarShowCalc })}
-                  />
-                </div>
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'מחליף שפה בסרגל העליון' : 'Show Language Switch'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.topBarShowLanguage}
-                    label={isHe ? 'מחליף שפה' : 'Show Language Switch'}
-                    onToggle={() => updatePreferences({ topBarShowLanguage: !preferences.topBarShowLanguage })}
-                  />
-                </div>
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'סרגל ניווט תחתון בנייד' : 'Mobile Bottom Dock'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.mobileDockVisible}
-                    label={isHe ? 'סרגל ניווט תחתון בנייד' : 'Mobile Bottom Dock'}
-                    onToggle={() => updatePreferences({ mobileDockVisible: !preferences.mobileDockVisible })}
-                  />
-                </div>
-
-                {preferences.mobileDockVisible && (
-                  <>
-                    <div className="lg-grouped-row">
-                      <span className="text-[14.5px] font-medium">
-                        {isHe ? 'מצב דק לסרגל הנייד' : 'Compact Mobile Dock'}
-                      </span>
-                      <NativeSwitch
-                        checked={preferences.mobileDockCompact}
-                        label={isHe ? 'מצב דק לסרגל הנייד' : 'Compact Mobile Dock'}
-                        onToggle={() => updatePreferences({ mobileDockCompact: !preferences.mobileDockCompact })}
-                      />
-                    </div>
-                    <div className="lg-grouped-row">
-                      <span className="text-[14.5px] font-medium">
-                        {isHe ? 'תוויות בסרגל הנייד' : 'Mobile Dock Labels'}
-                      </span>
-                      <NativeSwitch
-                        checked={preferences.mobileDockShowLabels}
-                        label={isHe ? 'תוויות בסרגל הנייד' : 'Mobile Dock Labels'}
-                        onToggle={() => updatePreferences({ mobileDockShowLabels: !preferences.mobileDockShowLabels })}
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div className="lg-grouped-row">
-                  <span className="text-[14.5px] font-medium">
-                    {isHe ? 'סרגל קורא קומפקטי' : 'Compact Reader Header'}
-                  </span>
-                  <NativeSwitch
-                    checked={preferences.readerHeaderCompact}
-                    label={isHe ? 'סרגל קורא קומפקטי' : 'Compact Reader Header'}
-                    onToggle={() => updatePreferences({ readerHeaderCompact: !preferences.readerHeaderCompact })}
                   />
                 </div>
               </div>
@@ -1443,35 +1766,34 @@ export const SettingsView: React.FC<{
               title={isHe ? 'ערכות נושא וטפטים' : 'Themes & Wallpapers'}
               subtitle={isHe ? 'ערכות מוכנות, גלריית רקעים ויוצר ערכות' : 'Themes, wallpapers & custom palette builder'}
             >
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
-                  {(
-                    [
-                      { id: 'all', label: copy.themeFilterAll },
-                      { id: 'glass', label: copy.themeFilterGlass },
-                      { id: 'light', label: copy.themeFilterLight },
-                      { id: 'dark', label: copy.themeFilterDark },
-                    ] as const
-                  ).map((cat) => {
-                    const active = themeCategory === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setThemeCategory(cat.id)}
-                        className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all ${
-                          active ? 'lg-seg-active font-semibold' : ''
-                        }`}
-                        style={!active ? { color: 'var(--text-secondary)' } : undefined}
-                      >
-                        {cat.label}
-                      </button>
-                    );
-                  })}
+              <div className="p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs">
+                    {(
+                      [
+                        { id: 'all', label: copy.themeFilterAll },
+                        { id: 'glass', label: copy.themeFilterGlass },
+                        { id: 'light', label: copy.themeFilterLight },
+                        { id: 'dark', label: copy.themeFilterDark },
+                      ] as const
+                    ).map((cat) => {
+                      const active = themeCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setThemeCategory(cat.id)}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-
-              <div className="lg-grouped-list p-3.5 sm:p-4">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {filteredThemes.map((t) => {
                     const selected = activeTheme.id === t.id;
@@ -1606,32 +1928,31 @@ export const SettingsView: React.FC<{
               </div>
               {/* Wallpapers subsection */}
               {!preferences.simpleMode && (
-                <div className="pt-4 mt-4 border-t border-[var(--border-hairline)] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 px-1">
+                <div className="border-t border-[var(--separator)] divide-y divide-[var(--separator)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <div className="flex items-center gap-2">
                       <ImageIcon className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
                       <h3 className="text-[13.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                         {copy.wallpaperGalleryTitle}
                       </h3>
                     </div>
-                <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:opacity-80" style={{ color: 'var(--accent-primary)' }}>
-                  <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{copy.uploadWallpaper}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleWallpaperUpload(f, true);
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-              </div>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:opacity-80" style={{ color: 'var(--accent-primary)' }}>
+                      <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{copy.uploadWallpaper}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleWallpaperUpload(f, true);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
 
-              <div className="lg-grouped-list">
-                <div className="p-3.5 sm:p-4">
+                  <div className="p-3.5 sm:p-4">
                   <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2">
                     <button
                       type="button"
@@ -1737,26 +2058,6 @@ export const SettingsView: React.FC<{
                   </div>
                 </div>
 
-                {/* Separate Button Blur & Button Dim Sliders */}
-                <div className="p-3.5 sm:p-4 border-t border-[var(--separator)] grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <LiquidSlider
-                    label={isHe ? 'טשטוש כפתורים ולוחות' : 'Button & Panel Blur'}
-                    valueLabel={`${preferences.buttonBlur}px`}
-                    value={preferences.buttonBlur}
-                    min={0}
-                    max={40}
-                    onChange={(v) => updatePreferences({ buttonBlur: v })}
-                  />
-                  <LiquidSlider
-                    label={isHe ? 'החשכת כפתורים ולוחות' : 'Button & Panel Dim'}
-                    valueLabel={`${preferences.buttonDim}%`}
-                    value={preferences.buttonDim}
-                    min={0}
-                    max={85}
-                    onChange={(v) => updatePreferences({ buttonDim: v })}
-                  />
-                </div>
-
                 {/* Multi-Resolution Wallpaper Selector (disabled offline) */}
                 <div
                   className={`lg-grouped-row flex-wrap transition-opacity ${
@@ -1815,23 +2116,22 @@ export const SettingsView: React.FC<{
                     })}
                   </div>
                 </div>
-              </div>
-              </div>
+                </div>
               )}
 
               {/* Custom Theme Studio subsection */}
               {!preferences.simpleMode && (
                 <div
                   ref={customStudioRef}
-                  className="pt-4 mt-4 border-t border-[var(--border-hairline)] space-y-2.5 scroll-mt-24"
+                  className="border-t border-[var(--separator)] scroll-mt-24"
                 >
-                  <div className="flex items-center gap-2 px-1">
-                    <BookOpen className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--separator)]">
+                    <Palette className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
                     <h3 className="text-[13.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                       {copy.customThemeStudio}
                     </h3>
                   </div>
-              <form onSubmit={handleSaveCustomTheme} className="lg-grouped-list">
+                  <form onSubmit={handleSaveCustomTheme} className="divide-y divide-[var(--separator)]">
                 <div className="lg-grouped-row flex-wrap">
                   <span className="text-[14.5px] font-medium">{copy.themeName}</span>
                   <input

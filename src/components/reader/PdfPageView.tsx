@@ -2,6 +2,7 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { highlightTextLayerMatches, schedulePdfPageRender } from '../../services/pdfService';
 import {
+  doesEraserHitRects,
   eraseFromAnnotationStrokes,
   sampleEraserCenters,
   type EraserBehavior,
@@ -590,6 +591,21 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
 
     for (const entry of session.working.values()) {
       if (entry.deleted) continue;
+      if (entry.original.type === 'area-highlight') {
+        if (
+          doesEraserHitRects(entry.original.rects, {
+            pageWidth: pageW,
+            pageHeight: pageH,
+            eraserRadiusPx: radiusPx,
+            centersPx,
+          })
+        ) {
+          anyChanged = true;
+          entry.modified = true;
+          entry.deleted = true;
+        }
+        continue;
+      }
       const defaultW = entry.original.type === 'free-highlight' ? 14 : 3;
       const res = eraseFromAnnotationStrokes(entry.currentStrokes, {
         behavior: eraserBehaviorRef.current,
@@ -665,9 +681,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       }
     >();
     for (const ann of annotationsRef.current) {
+      if (typeof ann.id !== 'number' || ann.page !== pageNumber) continue;
       if (
-        typeof ann.id === 'number' &&
-        ann.page === pageNumber &&
         (ann.type === 'drawing' || ann.type === 'free-highlight') &&
         Array.isArray(ann.strokes) &&
         ann.strokes.length > 0
@@ -675,6 +690,17 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         working.set(ann.id, {
           original: ann,
           currentStrokes: ann.strokes,
+          modified: false,
+          deleted: false,
+        });
+      } else if (
+        ann.type === 'area-highlight' &&
+        Array.isArray(ann.rects) &&
+        ann.rects.length > 0
+      ) {
+        working.set(ann.id, {
+          original: ann,
+          currentStrokes: [],
           modified: false,
           deleted: false,
         });
@@ -976,9 +1002,16 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     }
   };
 
-  const pageHighlights = annotations.filter(
-    (a) => a.page === pageNumber && (a.type === 'highlight' || a.type === 'area-highlight')
-  );
+  const pageHighlights = annotations.filter((a) => {
+    if (a.page !== pageNumber || (a.type !== 'highlight' && a.type !== 'area-highlight')) {
+      return false;
+    }
+    if (liveErasePreview && typeof a.id === 'number' && liveErasePreview.get(a.id) === null) {
+      return false;
+    }
+    return true;
+  });
+  const areaHighlightCount = pageHighlights.filter((a) => a.type === 'area-highlight').length;
   const pageStrokes = annotations
     .filter(
       (a) =>
@@ -1057,9 +1090,31 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
       data-page-number={pageNumber}
       data-stroke-count={pageStrokes.length}
       data-segment-count={totalPolylineCount}
+      data-area-highlight-count={areaHighlightCount}
       data-stylus-erase={isEraserActive || barrelEraseUi ? 'true' : 'false'}
       data-eraser-cursor={eraserCursor ? 'true' : 'false'}
       onMouseUp={captureTextSelection}
+      onClick={(e) => {
+        if (annotationMode !== 'select' || barrelEraseUi) return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+        const local = toLocalPxPoint(e.clientX, e.clientY);
+        const hit = [...pageHighlights]
+          .reverse()
+          .find(
+            (ann) =>
+              ann.type === 'area-highlight' &&
+              doesEraserHitRects(ann.rects, {
+                pageWidth: local.width,
+                pageHeight: local.height,
+                eraserRadiusPx: 2,
+                centersPx: [{ x: local.x, y: local.y }],
+              })
+          );
+        if (hit) {
+          onSelectAnnotation(hit);
+        }
+      }}
       onTouchEnd={() => {
         if (annotationMode === 'select' && !isStylusSessionActive()) {
           setTimeout(captureTextSelection, 60);
@@ -1127,7 +1182,11 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
                 onSelectAnnotation(ann);
               }}
               aria-label={ann.note || ann.text || `Highlight page ${pageNumber}`}
-              className="absolute pointer-events-auto cursor-pointer rounded-[2px] transition-opacity hover:opacity-90"
+              className={`absolute rounded-[2px] transition-opacity hover:opacity-90 ${
+                annotationMode === 'select' && !barrelEraseUi
+                  ? 'pointer-events-auto cursor-pointer'
+                  : 'pointer-events-none'
+              }`}
               style={{
                 left: `${r.xPct}%`,
                 top: `${r.yPct}%`,

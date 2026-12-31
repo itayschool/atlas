@@ -33,14 +33,27 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
   } = useWorkspace();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [scrolled, setScrolled] = useState(false);
+  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (preferences.topBarAutoHide && !preferences.simpleMode) {
+        if (y > 90 && y > lastScrollYRef.current + 6) {
+          setHiddenOnScroll(true);
+        } else if (y < lastScrollYRef.current - 6 || y <= 40) {
+          setHiddenOnScroll(false);
+        }
+      } else {
+        setHiddenOnScroll(false);
+      }
+      lastScrollYRef.current = y;
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [preferences.topBarAutoHide, preferences.simpleMode]);
 
   const resolvedImport = useMemo(() => {
     const spec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_import')!;
@@ -81,15 +94,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-30 safe-pt transition-all duration-300 pointer-events-none ${
-        isDocked
-          ? 'pt-0 pb-0'
-          : isCompactBar
-            ? 'pt-2 pb-1'
-            : scrolled
-              ? 'pt-3 pb-2'
-              : 'pt-4 sm:pt-6 pb-2'
+      className={`fixed top-0 inset-x-0 z-30 safe-pt transition-transform duration-300 pointer-events-none ${
+        hiddenOnScroll ? '-translate-y-full' : 'translate-y-0'
       }`}
+      style={{
+        paddingTop: isDocked ? 'env(safe-area-inset-top, 0px)' : 'calc(env(safe-area-inset-top, 0px) + var(--topbar-offset-px, 20px))',
+        paddingBottom: isDocked ? 0 : '0.35rem',
+      }}
     >
       <div
         className={`mx-auto w-full ${
@@ -101,8 +112,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
             isDocked
               ? 'rounded-none border-x-0 border-t-0 safe-px py-1.5'
               : isCompactBar
-                ? 'rounded-full p-1 sm:px-2 sm:w-auto max-w-full'
-                : 'rounded-full p-1.5 sm:px-2.5 sm:w-auto max-w-full'
+                ? 'rounded-full py-1 px-1.5 sm:px-2 sm:w-auto max-w-full'
+                : 'rounded-full p-1.5 sm:px-3 sm:w-auto max-w-full'
           }`}
         >
           {/* Start Cluster: Drawer Orb + Atlas Real Icon & Wordmark */}
@@ -116,24 +127,26 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
               <Menu className="w-[17px] h-[17px]" strokeWidth={1.9} />
             </LiquidOrb>
 
-            <button
-              type="button"
-              onClick={() => {
-                setFilter({ kind: 'all' });
-                setRoute({ view: 'library' });
-              }}
-              className="h-9 rounded-full px-1.5 pe-2.5 flex items-center gap-2 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <img
-                src="./icons/app-icon.svg"
-                alt="Atlas"
-                className="h-6.5 w-6.5 rounded-[7px] shadow-[0_2px_10px_rgba(37,99,235,0.35)] shrink-0"
-                draggable={false}
-              />
-              <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)] whitespace-nowrap">
-                {isHe ? copy.appName : 'Atlas'}
-              </span>
-            </button>
+            {preferences.topBarShowBrand && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter({ kind: 'all' });
+                  setRoute({ view: 'library' });
+                }}
+                className="h-9 rounded-full px-1.5 pe-2.5 flex items-center gap-2 cursor-pointer shrink-0 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <img
+                  src="./icons/app-icon.svg"
+                  alt="Atlas"
+                  className="h-6.5 w-6.5 rounded-[7px] shadow-[0_2px_10px_rgba(37,99,235,0.35)] shrink-0"
+                  draggable={false}
+                />
+                <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)] whitespace-nowrap">
+                  {isHe ? copy.appName : 'Atlas'}
+                </span>
+              </button>
+            )}
           </div>
 
           <span aria-hidden="true" className="hidden lg:block h-5 w-px bg-[var(--separator)] mx-0.5 shrink-0" />
@@ -150,7 +163,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                 onClick={onClick}
                 className={`relative h-8.5 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                   active
-                    ? 'lg-active-pill-host text-[var(--accent-primary)]'
+                    ? 'lg-active-pill-host text-[var(--accent-on-white)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >

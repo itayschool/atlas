@@ -63,9 +63,9 @@ export function detectDeviceProfile(): DeviceProfile {
 export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommendedDefaults {
   if (profile.tier === 'low') {
     return {
-      simpleMode: true,
+      simpleMode: false,
       wallpaperResolution: '720p',
-      glassType: 'crystal',
+      glassType: 'frosted',
       pdfMaxCanvasDim: 1500,
       pdfRenderConcurrency: 1,
       pdfDprCap: 1.5,
@@ -73,7 +73,7 @@ export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommende
   }
   if (profile.tier === 'balanced') {
     return {
-      simpleMode: true,
+      simpleMode: false,
       wallpaperResolution: '720p',
       glassType: 'frosted',
       pdfMaxCanvasDim: 1850,
@@ -84,7 +84,7 @@ export function getRecommendedDefaults(profile: DeviceProfile): DeviceRecommende
   return {
     simpleMode: false,
     wallpaperResolution: '1080p',
-    glassType: 'liquid',
+    glassType: 'frosted',
     pdfMaxCanvasDim: 2200,
     pdfRenderConcurrency: 3,
     pdfDprCap: 2,

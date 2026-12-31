@@ -112,6 +112,48 @@ export const DOC_TEMPLATES: DocTemplate[] = [
     htmlHe: `<h1>סיכום פגישה</h1><p><strong>תאריך:</strong> ${new Date().toLocaleDateString('he-IL')} &nbsp;|&nbsp; <strong>משתתפים:</strong> &nbsp;</p><h2>נושאים שנדונו</h2><ul><li>נושא 1</li><li>נושא 2</li></ul><h2>החלטות</h2>${buildCalloutHtml('tip', 'להכניס כאן החלטות עיקריות שנקבעו')}<h2>משימות לביצוע</h2>${buildChecklistItemHtml('משימה 1 — אחראי ותאריך יעד')}${buildChecklistItemHtml('משימה 2 — אחראי ותאריך יעד')}`,
     htmlEn: `<h1>Meeting Notes</h1><p><strong>Date:</strong> ${new Date().toLocaleDateString('en-US')} &nbsp;|&nbsp; <strong>Attendees:</strong> &nbsp;</p><h2>Agenda</h2><ul><li>Topic 1</li><li>Topic 2</li></ul><h2>Decisions</h2>${buildCalloutHtml('tip', 'Record key decisions here')}<h2>Action Items</h2>${buildChecklistItemHtml('Task 1 — owner & due date')}${buildChecklistItemHtml('Task 2 — owner & due date')}`,
   },
+  {
+    id: 'exam-prep',
+    labelHe: 'דף הכנה למבחן',
+    labelEn: 'Exam Prep Sheet',
+    htmlHe: `<h1>דף הכנה למבחן</h1><p><strong>מקצוע:</strong> &nbsp;|&nbsp; <strong>תאריך המבחן:</strong> &nbsp;</p><h2>נושאים למבחן</h2>${buildChecklistItemHtml('נושא 1 — שליטה מלאה')}${buildChecklistItemHtml('נושא 2 — דורש חזרה')}${buildChecklistItemHtml('נושא 3 — תרגול נוסף')}<h2>נוסחאות ומשפטים מרכזיים</h2>${buildTableHtml(4, 2)}${buildCalloutHtml('warning', 'טעויות נפוצות שכדאי להימנע מהן במבחן')}<h2>תרגולי מפתח</h2><p>&nbsp;</p>`,
+    htmlEn: `<h1>Exam Prep Sheet</h1><p><strong>Subject:</strong> &nbsp;|&nbsp; <strong>Exam Date:</strong> &nbsp;</p><h2>Topics Checklist</h2>${buildChecklistItemHtml('Topic 1 — mastered')}${buildChecklistItemHtml('Topic 2 — needs review')}${buildChecklistItemHtml('Topic 3 — extra practice')}<h2>Key Formulas & Theorems</h2>${buildTableHtml(4, 2)}${buildCalloutHtml('warning', 'Common mistakes to watch out for on the exam')}<h2>Practice Problems</h2><p>&nbsp;</p>`,
+  },
+  {
+    id: 'lab-report',
+    labelHe: 'דוח מעבדה',
+    labelEn: 'Lab Report',
+    htmlHe: `<h1>דוח מעבדה</h1><p><strong>מטרת הניסוי:</strong> &nbsp;</p><h2>השערה</h2><p>&nbsp;</p><h2>ציוד וחומרים</h2><ul><li>פריט 1</li><li>פריט 2</li></ul><h2>מהלך הניסוי</h2><ol><li>שלב 1</li><li>שלב 2</li></ol><h2>תוצאות ומדידות</h2>${buildTableHtml(4, 3)}<h2>מסקנות ודיון</h2>${buildCalloutHtml('info', 'גורמי שגיאה אפשריים ושיפורים מוצעים')}`,
+    htmlEn: `<h1>Lab Report</h1><p><strong>Objective:</strong> &nbsp;</p><h2>Hypothesis</h2><p>&nbsp;</p><h2>Materials & Equipment</h2><ul><li>Item 1</li><li>Item 2</li></ul><h2>Procedure</h2><ol><li>Step 1</li><li>Step 2</li></ol><h2>Data & Results</h2>${buildTableHtml(4, 3)}<h2>Conclusion & Discussion</h2>${buildCalloutHtml('info', 'Sources of error and suggested improvements')}`,
+  },
+  {
+    id: 'vocabulary-list',
+    labelHe: 'רשימת מושגים ואוצר מילים',
+    labelEn: 'Vocabulary & Terms',
+    htmlHe: `<h1>רשימת מושגים ואוצר מילים</h1><p><strong>יחידה / פרק:</strong> &nbsp;</p><table><thead><tr><th>מושג / מילה</th><th>הגדרה / תרגום</th><th>דוגמה בשימוש</th></tr></thead><tbody><tr><td>מושג 1</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>מושג 2</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>מושג 3</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>${buildCalloutHtml('tip', 'סמנו מושגים קשים וחזרו עליהם לפני המבחן')}`,
+    htmlEn: `<h1>Vocabulary & Terms</h1><p><strong>Unit / Chapter:</strong> &nbsp;</p><table><thead><tr><th>Term / Word</th><th>Definition / Translation</th><th>Example Sentence</th></tr></thead><tbody><tr><td>Term 1</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Term 2</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Term 3</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>${buildCalloutHtml('tip', 'Flag tricky terms to review before your test')}`,
+  },
+  {
+    id: 'problem-set',
+    labelHe: 'תרגילים והוכחות',
+    labelEn: 'Problem Set & Proofs',
+    htmlHe: `<h1>דף תרגילים והוכחות</h1><h2>תרגיל 1</h2><p><strong>נתון:</strong> &nbsp;</p><p><strong>צריך להוכיח / למצוא:</strong> &nbsp;</p><h3>פתרון</h3><ol><li>שלב ראשון</li><li>שלב שני</li></ol>${buildCalloutHtml('tip', 'בדיקת היגיון / יחידות בסיום הפתרון')}<h2>תרגיל 2</h2><p><strong>נתון:</strong> &nbsp;</p><h3>פתרון</h3><p>&nbsp;</p>`,
+    htmlEn: `<h1>Problem Set & Proofs</h1><h2>Problem 1</h2><p><strong>Given:</strong> &nbsp;</p><p><strong>Find / Prove:</strong> &nbsp;</p><h3>Solution</h3><ol><li>Step 1</li><li>Step 2</li></ol>${buildCalloutHtml('tip', 'Sanity check units and boundary cases')}<h2>Problem 2</h2><p><strong>Given:</strong> &nbsp;</p><h3>Solution</h3><p>&nbsp;</p>`,
+  },
+  {
+    id: 'research-brief',
+    labelHe: 'תקציר מחקר',
+    labelEn: 'Research Brief',
+    htmlHe: `<h1>תקציר מחקר</h1><p><strong>שאלת מחקר:</strong> &nbsp;</p><h2>רקע ותקציר</h2><p>&nbsp;</p><h2>ממצאים עיקריים</h2><ul><li>ממצא 1</li><li>ממצא 2</li></ul><h2>מקורות וביבליוגרפיה</h2><ol><li>מקור 1</li><li>מקור 2</li></ol>`,
+    htmlEn: `<h1>Research Brief</h1><p><strong>Research Question:</strong> &nbsp;</p><h2>Background & Abstract</h2><p>&nbsp;</p><h2>Key Findings</h2><ul><li>Finding 1</li><li>Finding 2</li></ul><h2>Sources & References</h2><ol><li>Source 1</li><li>Source 2</li></ol>`,
+  },
+  {
+    id: 'comparison-matrix',
+    labelHe: 'טבלת השוואה',
+    labelEn: 'Comparison Matrix',
+    htmlHe: `<h1>טבלת השוואה</h1><table><thead><tr><th>קריטריון</th><th>אפשרות א׳</th><th>אפשרות ב׳</th></tr></thead><tbody><tr><td>הגדרה</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>יתרונות</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>חסרונות</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>מתי להשתמש</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table><blockquote>סיכום והמלצה קצרה.</blockquote>`,
+    htmlEn: `<h1>Comparison Matrix</h1><table><thead><tr><th>Criterion</th><th>Option A</th><th>Option B</th></tr></thead><tbody><tr><td>Definition</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Strengths</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Limitations</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>Best Use Case</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table><blockquote>Brief conclusion and takeaway.</blockquote>`,
+  },
 ];
 
 export function buildExportHtmlDocument(title: string, bodyHtml: string, dir: 'rtl' | 'ltr'): string {

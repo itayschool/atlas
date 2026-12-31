@@ -57,6 +57,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
   }, []);
 
   const isMobileSheet = viewport.width < 680;
+  const isShortLandscape = viewport.height <= 460;
   useBodyScrollLock(calculatorWindow.open && !calculatorWindow.minimized && isMobileSheet);
 
   useEffect(() => {
@@ -311,7 +312,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
             });
           }}
           onDoubleClick={() => updateCalculatorWindow({ maximized: !isMax })}
-          className="h-10.5 px-3.5 border-b flex items-center justify-between gap-2 select-none shrink-0"
+          className={`${isShortLandscape ? 'h-8.5 px-2.5' : 'h-10.5 px-3.5'} border-b flex items-center justify-between gap-2 select-none shrink-0`}
           style={{
             borderColor: 'color-mix(in srgb, var(--border-hairline) 60%, transparent)',
             cursor: isMax ? 'default' : interactionState?.kind === 'drag' ? 'grabbing' : 'grab',
@@ -329,7 +330,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
               onClick={() => updateCalculatorWindow({ minimized: true })}
               title={copy.calcMinimize}
               aria-label={copy.calcMinimize}
-              className="glass-tile w-7 h-7 flex items-center justify-center cursor-pointer"
+              className={`glass-tile ${isShortLandscape ? 'w-6 h-6' : 'w-7 h-7'} flex items-center justify-center cursor-pointer`}
               style={{ color: 'var(--text-secondary)' }}
             >
               <Minus className="w-3.5 h-3.5" />
@@ -339,7 +340,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
               onClick={() => updateCalculatorWindow({ maximized: !isMax })}
               title={isMax ? copy.calcRestore : copy.calcMaximize}
               aria-label={isMax ? copy.calcRestore : copy.calcMaximize}
-              className="glass-tile w-7 h-7 flex items-center justify-center cursor-pointer"
+              className={`glass-tile ${isShortLandscape ? 'w-6 h-6' : 'w-7 h-7'} flex items-center justify-center cursor-pointer`}
               style={{ color: 'var(--text-secondary)' }}
             >
               {isMax ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -349,7 +350,7 @@ export const FloatingCalculatorWindow: React.FC = () => {
               onClick={closeCalculator}
               title={copy.close}
               aria-label={copy.close}
-              className="glass-tile w-7 h-7 flex items-center justify-center hover:text-red-500 cursor-pointer"
+              className={`glass-tile ${isShortLandscape ? 'w-6 h-6' : 'w-7 h-7'} flex items-center justify-center hover:text-red-500 cursor-pointer`}
               style={{ color: 'var(--text-secondary)' }}
             >
               <X className="w-3.5 h-3.5" />
@@ -358,9 +359,9 @@ export const FloatingCalculatorWindow: React.FC = () => {
         </div>
 
         {/* Calculator Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 flex justify-center">
+        <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${isShortLandscape ? 'p-1' : 'p-2'} flex justify-center`}>
           <div className={isMax ? 'w-full max-w-[440px] my-auto' : 'w-full'}>
-            <CasioCalculator compact={clampedBounds.width < 365} />
+            <CasioCalculator compact={clampedBounds.width < 365 || isShortLandscape} />
           </div>
         </div>
 

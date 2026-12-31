@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCrystalPrismBuffer, buildLiquidCapsuleBuffer } from './liquidGlassMaps';
+import {
+  buildAuroraWaveBuffer,
+  buildCrystalPrismBuffer,
+  buildLiquidCapsuleBuffer,
+} from './liquidGlassMaps';
 
 function samplePixel(buf: { width: number; data: Uint8ClampedArray }, x: number, y: number) {
   const i = (y * buf.width + x) * 4;
@@ -35,4 +39,18 @@ test('buildCrystalPrismBuffer differs from smooth liquid capsule with faceted in
     }
   }
   assert.ok(diffCount > 1500, `Expected crystal prism map to differ strongly from liquid map, got ${diffCount} px`);
+});
+
+test('buildAuroraWaveBuffer produces distinct wave-modulated refraction along the rim', () => {
+  const liquid = buildLiquidCapsuleBuffer(256, 80, 0.44);
+  const aurora = buildAuroraWaveBuffer(256, 80);
+  const center = samplePixel(aurora, 128, 40);
+  assert.equal(center.a, 255);
+  let diffCount = 0;
+  for (let i = 0; i < liquid.data.length; i += 4) {
+    if (Math.abs(liquid.data[i] - aurora.data[i]) > 6 || Math.abs(liquid.data[i + 1] - aurora.data[i + 1]) > 6) {
+      diffCount++;
+    }
+  }
+  assert.ok(diffCount > 1500, `Expected aurora wave map to differ strongly from liquid map, got ${diffCount} px`);
 });

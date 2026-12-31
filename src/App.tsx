@@ -10,7 +10,7 @@ import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { SplashScreen } from './components/common/SplashScreen';
 import { ToastHost } from './components/common/ToastHost';
 import { installPullToRefreshGuard } from './services/pullToRefreshGuard';
-import { getCrystalPrismDataUrl, getLiquidCapsuleDataUrl } from './services/liquidGlassMaps';
+import { getLiquidCapsuleDataUrl } from './services/liquidGlassMaps';
 import { NavigationRail } from './components/layout/NavigationRail';
 import { TopBar } from './components/layout/TopBar';
 import { LibraryView } from './components/library/LibraryView';
@@ -37,10 +37,14 @@ const AppShell: React.FC = () => {
     splashPreviewNonce,
     builtinRefModal,
     setBuiltinRefModal,
+    books,
+    isLoadingLibrary,
+    openBookReader,
   } = useWorkspace();
   const shellRef = useRef<HTMLDivElement>(null);
   const layout = useContainerLayout(shellRef);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const autoOpenedRef = useRef(false);
   const [splashActive, setSplashActive] = useState<boolean>(() => {
     if (!preferences.splashEnabled || preferences.simpleMode) return false;
     if (typeof window !== 'undefined') {
@@ -53,20 +57,36 @@ const AppShell: React.FC = () => {
 
   useEffect(() => installPullToRefreshGuard(), []);
 
+  useEffect(() => {
+    if (autoOpenedRef.current || isLoadingLibrary || !preferences.autoOpenLastBook) return;
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1') {
+      autoOpenedRef.current = true;
+      return;
+    }
+    const activeBooks = books.filter((b) => b.deletedAt === null && typeof b.id === 'number');
+    if (activeBooks.length === 0) return;
+    const latest = [...activeBooks].sort((a, b) => (b.lastOpenedAtMs || 0) - (a.lastOpenedAtMs || 0))[0];
+    if (latest && typeof latest.id === 'number' && route.view === 'library') {
+      autoOpenedRef.current = true;
+      openBookReader(latest.id);
+    }
+  }, [books, isLoadingLibrary, preferences.autoOpenLastBook, openBookReader, route.view]);
+
   return (
     <div
       ref={shellRef}
       className={`relative w-full ${
         isReader ? 'h-dvh overflow-hidden' : 'min-h-dvh'
       } flex flex-col transition-colors duration-300 ${
-        resolvedWallpaperUrl ? 'has-wallpaper' : ''
+        resolvedWallpaperUrl && !preferences.simpleMode ? 'has-wallpaper' : ''
       }`}
       style={{
         backgroundColor: 'var(--bg-canvas)',
         color: 'var(--text-primary)',
       }}
     >
-      {/* Hidden SVG filter defs powering true optical Liquid Glass & Crystal Prism refraction */}
+      {/* Hidden SVG filter defs mounted only when Liquid Glass refraction mode is active (zero overhead in Frosted & Simple Mode) */}
+      {preferences.liquidGlassEnabled && !preferences.simpleMode && preferences.glassType === 'liquid' && (
       <svg
         width="0"
         height="0"
@@ -134,74 +154,15 @@ const AppShell: React.FC = () => {
             <feComposite in="chanR" in2="chanG" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="chanRG" />
             <feComposite in="chanRG" in2="chanB" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
           </filter>
-
-          {/* Crystal Prism: Crisp geometric diamond-cut bevel + clean prismatic edge split */}
-          <filter
-            id="liquid-glass-prism"
-            x="0%"
-            y="0%"
-            width="100%"
-            height="100%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feImage
-              href={getCrystalPrismDataUrl()}
-              result="prismMap"
-              preserveAspectRatio="none"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="prismMap"
-              scale="24"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="pDispR"
-            />
-            <feColorMatrix
-              in="pDispR"
-              type="matrix"
-              values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
-              result="pChanR"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="prismMap"
-              scale="16"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="pDispG"
-            />
-            <feColorMatrix
-              in="pDispG"
-              type="matrix"
-              values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
-              result="pChanG"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="prismMap"
-              scale="8"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="pDispB"
-            />
-            <feColorMatrix
-              in="pDispB"
-              type="matrix"
-              values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
-              result="pChanB"
-            />
-            <feComposite in="pChanR" in2="pChanG" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="pChanRG" />
-            <feComposite in="pChanRG" in2="pChanB" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
-          </filter>
         </defs>
       </svg>
-      {/* Crisp single-layer wallpaper (blur & dim now affect buttons/controls instead of background) */}
+      )}
+      {/* Crisp single-layer wallpaper (completely hidden in Simple Mode for lightweight rendering) */}
       <div
         className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
         aria-hidden="true"
       >
-        {resolvedWallpaperUrl ? (
+        {resolvedWallpaperUrl && !preferences.simpleMode ? (
           <img
             key={resolvedWallpaperUrl}
             src={encodeURI(resolvedWallpaperUrl)}
@@ -214,14 +175,16 @@ const AppShell: React.FC = () => {
           <div
             className="w-full h-full"
             style={{
-              background: `radial-gradient(circle at 18% 12%, var(--mesh-a), transparent 46%),
+              background: preferences.simpleMode
+                ? 'var(--bg-canvas)'
+                : `radial-gradient(circle at 18% 12%, var(--mesh-a), transparent 46%),
                  radial-gradient(circle at 82% 24%, var(--mesh-b), transparent 42%),
                  var(--bg-canvas)`,
             }}
           />
         )}
 
-        {activeTheme.tokens.isDark && resolvedWallpaperUrl && (
+        {activeTheme.tokens.isDark && resolvedWallpaperUrl && !preferences.simpleMode && (
           <div
             className="absolute inset-0"
             style={{
@@ -279,7 +242,8 @@ const AppShell: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.28, ease: CINEMA_EASE }}
-                    className="flex-1 flex flex-col pt-24 sm:pt-28 pb-28 lg:pb-14 settings-page-pad"
+                    className="flex-1 flex flex-col pb-28 lg:pb-14 settings-page-pad"
+                    style={{ paddingTop: 'calc(5rem + var(--topbar-offset-px, 20px))' }}
                   >
                     <Suspense fallback={null}>
                       <SettingsView

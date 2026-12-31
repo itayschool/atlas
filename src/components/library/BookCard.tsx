@@ -290,10 +290,12 @@ export const BookCard: React.FC<BookCardProps> = ({
             <div className="font-display text-[14.5px] font-bold truncate text-[var(--text-primary)]">
               {title}
             </div>
-            <div className="text-xs truncate mt-0.5 tabular-nums text-[var(--text-muted)]">
-              {metaParts.join(' · ')}
-              {book.tags.length > 0 ? ` · ${book.tags.join(', ')}` : ''}
-            </div>
+            {preferences.showBookMetaBadges && (
+              <div className="text-xs truncate mt-0.5 tabular-nums text-[var(--text-muted)]">
+                {metaParts.join(' · ')}
+                {book.tags.length > 0 ? ` · ${book.tags.join(', ')}` : ''}
+              </div>
+            )}
           </div>
         </button>
 
@@ -350,9 +352,11 @@ export const BookCard: React.FC<BookCardProps> = ({
             />
           </div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
-          <span className="absolute bottom-2.5 start-2.5 rounded-full bg-white/92 px-2.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0A1830] shadow-sm">
-            {book.contentType === 'docx' ? copy.docxBadge : copy.pdfBadge}
-          </span>
+          {preferences.showBookMetaBadges && (
+            <span className="absolute bottom-2.5 start-2.5 rounded-full bg-white/92 px-2.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0A1830] shadow-sm">
+              {book.contentType === 'docx' ? copy.docxBadge : copy.pdfBadge}
+            </span>
+          )}
         </div>
 
         <div className="px-1.5 flex-1 flex flex-col justify-between gap-2.5 w-full">
@@ -360,9 +364,11 @@ export const BookCard: React.FC<BookCardProps> = ({
             <h3 className="font-display text-[15.5px] sm:text-[16.5px] font-bold leading-snug line-clamp-2 text-[var(--text-primary)]">
               {title}
             </h3>
-            <p className="text-xs mt-1 truncate tabular-nums text-[var(--text-muted)]">
-              {metaParts.slice(1, 3).join(' · ')}
-            </p>
+            {preferences.showBookMetaBadges && (
+              <p className="text-xs mt-1 truncate tabular-nums text-[var(--text-muted)]">
+                {metaParts.slice(1, 3).join(' · ')}
+              </p>
+            )}
             {book.tags.length > 0 && (
               <p className="text-xs mt-0.5 truncate text-[var(--text-secondary)]">
                 {book.tags.join(' · ')}

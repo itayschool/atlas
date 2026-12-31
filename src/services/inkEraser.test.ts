@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clipPolylineOutsideCircle,
+  doesEraserHitRects,
   eraseFromAnnotationStrokes,
   polylineIntersectsCircle,
   sampleEraserCenters,
 } from './inkEraser';
-import type { StrokePoint } from '../types/library';
+import type { NormalizedRect, StrokePoint } from '../types/library';
 
 test('sampleEraserCenters subdivides long drags without skipping gaps', () => {
   const pts = sampleEraserCenters({ x: 0, y: 0 }, { x: 100, y: 0 }, 10);
@@ -167,4 +168,102 @@ test('eraseFromAnnotationStrokes removes entire annotation in partial mode once 
   assert.equal(res.changed, true);
   assert.equal(res.deleted, true);
   assert.equal(res.nextStrokes.length, 0);
+});
+
+test('doesEraserHitRects detects interior, edge, and fast swipe hits on area highlights', () => {
+  // 20%-60% X (100..300px) and 20%-30% Y (160..240px) on a 500x800 page
+  const rects: NormalizedRect[] = [{ xPct: 20, yPct: 20, wPct: 40, hPct: 10 }];
+
+  // Inside the highlight
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 800,
+      eraserRadiusPx: 6,
+      centersPx: [{ x: 200, y: 200 }],
+    }),
+    true
+  );
+
+  // Just outside the left edge, still within eraser radius (100 - 92 = 8 <= 10)
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 800,
+      eraserRadiusPx: 10,
+      centersPx: [{ x: 92, y: 200 }],
+    }),
+    true
+  );
+
+  // Clearly outside the edge (100 - 80 = 20 > 10)
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 800,
+      eraserRadiusPx: 10,
+      centersPx: [{ x: 80, y: 200 }],
+    }),
+    false
+  );
+
+  // Fast vertical swipe jumping over the highlight box
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 800,
+      eraserRadiusPx: 8,
+      centersPx: sampleEraserCenters({ x: 200, y: 50 }, { x: 200, y: 400 }, 5),
+    }),
+    true
+  );
+
+  // Empty rects or invalid dimensions return false safely
+  assert.equal(
+    doesEraserHitRects([], {
+      pageWidth: 500,
+      pageHeight: 800,
+      eraserRadiusPx: 12,
+      centersPx: [{ x: 200, y: 200 }],
+    }),
+    false
+  );
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 0,
+      pageHeight: 800,
+      eraserRadiusPx: 12,
+      centersPx: [{ x: 200, y: 200 }],
+    }),
+    false
+  );
+});
+
+test('doesEraserHitRects handles multi-rect highlights and non-square geometry accurately', () => {
+  const rects: NormalizedRect[] = [
+    { xPct: 10, yPct: 10, wPct: 10, hPct: 5 },
+    { xPct: 70, yPct: 80, wPct: 20, hPct: 8 },
+  ];
+
+  // Hits second rect on a tall 500x1000 page (x=350..450, y=800..880)
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 1000,
+      eraserRadiusPx: 10,
+      centersPx: [{ x: 400, y: 840 }],
+    }),
+    true
+  );
+
+  // 25px below first rect (y=150 -> 175) must miss when radius=20px even though 2.5% is small
+  assert.equal(
+    doesEraserHitRects(rects, {
+      pageWidth: 500,
+      pageHeight: 1000,
+      eraserRadiusPx: 20,
+      centersPx: [{ x: 75, y: 175 }],
+    }),
+    false
+  );
 });

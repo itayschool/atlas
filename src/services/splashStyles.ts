@@ -11,7 +11,7 @@ export interface SplashStyleOption {
   previewBadge?: 'shine' | 'rays' | 'flare' | 'spot';
 }
 
-export const DEFAULT_SPLASH_STYLE: SplashStyleId = 'glass-fold';
+export const DEFAULT_SPLASH_STYLE: SplashStyleId = 'emblem-snap';
 
 export const SPLASH_STYLES: SplashStyleOption[] = [
   {

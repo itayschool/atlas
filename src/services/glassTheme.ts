@@ -9,27 +9,32 @@ import type {
 
 export const GLASS_TYPE_BLUR_PX: Record<GlassType, number> = {
   liquid: 2,
-  frosted: 28,
-  crystal: 0,
+  frosted: 20,
 };
 
 export const GLASS_TYPE_SATURATE_PCT: Record<GlassType, number> = {
-  liquid: 185,
-  frosted: 138,
-  crystal: 225,
+  liquid: 188,
+  frosted: 155,
 };
 
 const GLASS_TYPE_ALPHA_DELTA: Record<GlassType, number> = {
-  liquid: -0.22,
-  frosted: 0.14,
-  crystal: -0.28,
+  liquid: -0.2,
+  frosted: 0.0,
 };
 
+export function blurPxToPct(px: number): number {
+  return Math.round((clampNumber(px, 0, 40, 20) / 40) * 100);
+}
+
+export function pctToBlurPx(pct: number): number {
+  return Math.round((clampNumber(pct, 0, 100, 50) / 100) * 40);
+}
+
 export function resolveGlassType(value: unknown): GlassType {
-  if (value === 'liquid' || value === 'frosted' || value === 'crystal') return value;
-  if (value === 'clear' || value === 'subtle') return 'liquid';
-  if (value === 'balanced') return 'crystal';
-  return 'liquid';
+  if (value === 'liquid' || value === 'aurora' || value === 'crystal' || value === 'clear') {
+    return 'liquid';
+  }
+  return 'frosted';
 }
 
 export const CORNER_RADII: Record<
@@ -66,12 +71,24 @@ export const FONT_SCALE_MIN_PCT = 80;
 export const FONT_SCALE_MAX_PCT = 130;
 export const FONT_SCALE_DEFAULT_PCT = 100;
 
+export const INTERFACE_SCALE_PRESETS: Array<{
+  id: 'compact' | 'standard' | 'comfortable' | 'large';
+  pct: number;
+  labelEn: string;
+  labelHe: string;
+}> = [
+  { id: 'compact', pct: 90, labelEn: 'Compact', labelHe: 'צפוף' },
+  { id: 'standard', pct: 100, labelEn: 'Standard', labelHe: 'רגיל' },
+  { id: 'comfortable', pct: 110, labelEn: 'Comfortable', labelHe: 'נוח' },
+  { id: 'large', pct: 120, labelEn: 'Large', labelHe: 'גדול' },
+];
+
 export function resolveFontScalePct(value: unknown, legacy?: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return Math.max(FONT_SCALE_MIN_PCT, Math.min(FONT_SCALE_MAX_PCT, Math.round(value)));
   }
-  if (legacy === 'compact') return 92;
-  if (legacy === 'comfortable') return 112;
+  if (legacy === 'compact') return 90;
+  if (legacy === 'comfortable') return 110;
   return FONT_SCALE_DEFAULT_PCT;
 }
 
@@ -561,6 +578,32 @@ export function computeContrastText(hex: string, fallback = '#FFFFFF'): string {
   return darkContrast > whiteContrast ? '#0B0F17' : '#FFFFFF';
 }
 
+/**
+ * Returns a hue-matched shade of `hex` guaranteed to meet >= 5.2:1 contrast
+ * against a pure white (#FFFFFF) pill or button surface.
+ */
+export function computeAccentOnWhite(hex: string, fallback = '#1D4ED8'): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return fallback;
+  const contrastVsWhite = (c: { r: number; g: number; b: number }) =>
+    1.05 / (relativeLuminance(c) + 0.05);
+  if (contrastVsWhite(rgb) >= 5.2) return hex;
+  // Iteratively darken while preserving hue so yellow/mint/cyan stay rich & legible on white
+  for (let step = 1; step <= 18; step++) {
+    const scale = 1 - step * 0.052;
+    const candidate = {
+      r: Math.max(0, Math.round(rgb.r * scale)),
+      g: Math.max(0, Math.round(rgb.g * scale)),
+      b: Math.max(0, Math.round(rgb.b * scale)),
+    };
+    if (contrastVsWhite(candidate) >= 5.2) {
+      const toHex = (n: number) => n.toString(16).padStart(2, '0');
+      return `#${toHex(candidate.r)}${toHex(candidate.g)}${toHex(candidate.b)}`;
+    }
+  }
+  return '#0B0F17';
+}
+
 export function hexToRgba(hex: string, alpha: number): string {
   const rgb = parseHexRgb(hex);
   const clamped = Math.max(0, Math.min(1, alpha));
@@ -580,6 +623,7 @@ export function isValidHexColor(hex: string): boolean {
 export interface ComputedGlassVars {
   accentPrimary: string;
   accentText: string;
+  accentOnWhite: string;
   accentSoft: string;
   accentGlow: string;
   glassBlur: string;
@@ -620,17 +664,27 @@ export function computeGlassVars(
   const glassType = resolveGlassType(prefs.glassType);
   const hasValidOverride = Boolean(prefs.accentOverride && isValidHexColor(prefs.accentOverride));
   const accentPrimary = hasValidOverride ? prefs.accentOverride.trim() : t.accentPrimary;
-  const accentText = hasValidOverride
+  const accentTextCandidate = hasValidOverride
     ? computeContrastText(accentPrimary, t.accentText)
     : t.accentText;
+  const accentText = (() => {
+    const bgRgb = parseHexRgb(accentPrimary);
+    const fgRgb = parseHexRgb(accentTextCandidate);
+    if (!bgRgb || !fgRgb) return accentTextCandidate;
+    const l1 = relativeLuminance(bgRgb);
+    const l2 = relativeLuminance(fgRgb);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    return ratio >= 4.5 ? accentTextCandidate : computeContrastText(accentPrimary, accentTextCandidate);
+  })();
+  const accentOnWhite = computeAccentOnWhite(accentPrimary);
   const accentSoft = hasValidOverride
     ? hexToRgba(accentPrimary, t.isDark ? 0.22 : 0.13)
     : t.accentSoft;
   const accentGlow = hexToRgba(accentPrimary, t.isDark ? 0.34 : 0.22);
 
-  const opacity = clampNumber(prefs.surfaceOpacity, 25, 100, t.isDark ? 68 : 74);
-  const strongOpacity = Math.min(99, opacity + 14);
-  const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(12, opacity - 36) : Math.max(24, opacity - 8);
+  const opacity = clampNumber(prefs.surfaceOpacity, 1, 100, 50);
+  const strongOpacity = Math.min(100, opacity + 14);
+  const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(4, opacity - 36) : Math.max(4, opacity - 8);
 
   const radii = CORNER_RADII[prefs.cornerStyle] ?? CORNER_RADII.squircle;
   const fallbackBlur = GLASS_TYPE_BLUR_PX[glassType];
@@ -638,59 +692,60 @@ export function computeGlassVars(
     typeof prefs.buttonBlur === 'number' && Number.isFinite(prefs.buttonBlur)
       ? clampNumber(prefs.buttonBlur, 0, 40, fallbackBlur)
       : fallbackBlur;
-  const dim = clampNumber(prefs.buttonDim, 0, 85, t.isDark ? 24 : 18);
-  const dimRatio = Math.max(0, Math.min(1, dim / 85));
-  const opacityAlpha = Math.max(0.18, Math.min(0.98, opacity / 100));
+  const dim = clampNumber(prefs.buttonDim, 0, 100, 0);
+  const dimRatio = Math.max(0, Math.min(1, dim / 100));
+  const opacityAlpha = Math.max(0.01, Math.min(1, opacity / 100));
   const frostDelta = GLASS_TYPE_ALPHA_DELTA[glassType];
-  const effectivePanelAlpha = Math.max(0.14, Math.min(0.98, opacityAlpha + frostDelta));
-  const popoverAlpha = Math.max(0.38, Math.min(0.97, 0.72 + frostDelta * 0.85));
+  const effectivePanelAlpha = Math.max(0.02, Math.min(0.98, opacityAlpha + frostDelta * (0.35 + opacityAlpha * 0.65)));
+  const popoverAlpha = Math.max(0.42, Math.min(0.97, 0.58 + opacityAlpha * 0.34 + frostDelta * 0.45));
   const tintOn = Boolean(prefs.tintGlassWithTheme);
 
-  // True darkening scrim: dark mode deepens obsidian opacity; light mode smoothly darkens white glass toward smoky slate
+  // Blend glass directly with active theme surface so themes (Forest, Rose, Sepia, etc.) color glass & sidemenu
+  const themeSurfaceRgb = parseHexRgb(t.bgSurface) ?? (t.isDark ? { r: 12, g: 18, b: 32 } : { r: 255, g: 255, b: 255 });
+  const dimDarkenedR = Math.round(themeSurfaceRgb.r * (1 - dimRatio * 0.68));
+  const dimDarkenedG = Math.round(themeSurfaceRgb.g * (1 - dimRatio * 0.68));
+  const dimDarkenedB = Math.round(themeSurfaceRgb.b * (1 - dimRatio * 0.68));
+
   let baseGlassBg: string;
   if (t.isDark) {
-    const darkAlpha = Math.max(0.10, Math.min(0.96, effectivePanelAlpha * 0.34 + dimRatio * 0.74));
-    baseGlassBg = `rgba(4, 7, 16, ${darkAlpha.toFixed(2)})`;
+    const darkAlpha = Math.max(0.02, Math.min(0.96, effectivePanelAlpha * 0.68 + dimRatio * 0.58));
+    baseGlassBg = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${darkAlpha.toFixed(2)})`;
   } else {
-    const r = Math.round(255 - dimRatio * 222);
-    const g = Math.round(255 - dimRatio * 214);
-    const b = Math.round(255 - dimRatio * 195);
-    const lightAlpha = Math.max(0.18, Math.min(0.92, effectivePanelAlpha * 0.62 + dimRatio * 0.34));
+    const r = Math.round(themeSurfaceRgb.r * (1 - dimRatio * 0.78));
+    const g = Math.round(themeSurfaceRgb.g * (1 - dimRatio * 0.76));
+    const b = Math.round(themeSurfaceRgb.b * (1 - dimRatio * 0.72));
+    const lightAlpha = Math.max(0.02, Math.min(0.95, effectivePanelAlpha * 0.78 + dimRatio * 0.36));
     baseGlassBg = `rgba(${r}, ${g}, ${b}, ${lightAlpha.toFixed(2)})`;
   }
 
   const btnDimBg = tintOn
-    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '14%' : '9%'}, ${baseGlassBg})`
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '14%' : '8%'}, ${baseGlassBg})`
     : baseGlassBg;
 
-  const panelSurfaceBase = t.isDark
-    ? `rgba(12, 18, 32, ${effectivePanelAlpha.toFixed(2)})`
-    : `rgba(255, 255, 255, ${effectivePanelAlpha.toFixed(2)})`;
+  const panelSurfaceBase = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${Math.max(0.02, Math.min(0.98, effectivePanelAlpha + dimRatio * 0.25)).toFixed(2)})`;
   const glassSurfaceBg = tintOn
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '11%' : '6%'}, ${panelSurfaceBase})`
     : panelSurfaceBase;
 
-  const glassPopoverBase = t.isDark
-    ? `rgba(10, 15, 28, ${popoverAlpha.toFixed(2)})`
-    : `rgba(250, 252, 255, ${popoverAlpha.toFixed(2)})`;
+  const glassPopoverBase = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${Math.max(0.45, Math.min(0.98, popoverAlpha + dimRatio * 0.2)).toFixed(2)})`;
   const glassPopoverBg = tintOn
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '10%' : '5%'}, ${glassPopoverBase})`
     : glassPopoverBase;
 
-  // Taskbars and toolbars always keep a minimum readable tint & respond clearly to buttonDim and buttonBlur
+  // Taskbars and toolbars keep readable contrast & respond clearly to buttonDim, buttonBlur & theme palette
   let barBaseBg: string;
   if (t.isDark) {
-    const barAlpha = Math.max(0.22, Math.min(0.95, effectivePanelAlpha * 0.48 + dimRatio * 0.52));
-    barBaseBg = `rgba(5, 8, 18, ${barAlpha.toFixed(2)})`;
+    const barAlpha = Math.max(0.28, Math.min(0.94, effectivePanelAlpha * 0.52 + dimRatio * 0.44));
+    barBaseBg = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${barAlpha.toFixed(2)})`;
   } else {
-    const br = Math.round(248 - dimRatio * 204);
-    const bg = Math.round(251 - dimRatio * 198);
-    const bb = Math.round(255 - dimRatio * 182);
-    const barAlpha = Math.max(0.32, Math.min(0.94, effectivePanelAlpha * 0.70 + dimRatio * 0.28));
+    const br = Math.round(themeSurfaceRgb.r * (1 - dimRatio * 0.70));
+    const bg = Math.round(themeSurfaceRgb.g * (1 - dimRatio * 0.68));
+    const bb = Math.round(themeSurfaceRgb.b * (1 - dimRatio * 0.64));
+    const barAlpha = Math.max(0.36, Math.min(0.94, effectivePanelAlpha * 0.68 + dimRatio * 0.26));
     barBaseBg = `rgba(${br}, ${bg}, ${bb}, ${barAlpha.toFixed(2)})`;
   }
   const barTintBg = tintOn
-    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '16%' : '10%'}, ${barBaseBg})`
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '15%' : '9%'}, ${barBaseBg})`
     : barBaseBg;
   const barBlur = `${blur}px`;
 
@@ -699,30 +754,25 @@ export function computeGlassVars(
   const borderAlpha = t.isDark
     ? prefs.tileStyle === 'outlined'
       ? '34%'
-      : glassType === 'crystal'
-        ? '32%'
-        : glassType === 'liquid'
-          ? '22%'
-          : '14%'
+      : glassType === 'liquid'
+        ? '24%'
+        : '14%'
     : prefs.tileStyle === 'outlined'
       ? '24%'
-      : glassType === 'crystal'
-        ? '78%'
-        : '58%';
+      : glassType === 'liquid'
+        ? '72%'
+        : '52%';
 
   const specularAlpha = t.isDark
-    ? glassType === 'crystal'
-      ? '42%'
-      : glassType === 'liquid'
-        ? '28%'
-        : '14%'
-    : glassType === 'crystal'
-      ? '92%'
-      : '80%';
+    ? glassType === 'liquid'
+      ? '30%'
+      : '16%'
+    : '80%';
 
   return {
     accentPrimary,
     accentText,
+    accentOnWhite,
     accentSoft,
     accentGlow,
     glassBlur: `${blur}px`,

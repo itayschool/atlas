@@ -56,8 +56,14 @@ const REF_ICONS: Array<React.ComponentType<{ className?: string; strokeWidth?: n
 ];
 
 // Scales generously across mobile, tablet, 4:3, 16:9, and ultrawide displays
-const FLUID_BOOK_GRID_CLASS =
-  'grid grid-cols-[repeat(auto-fill,minmax(clamp(165px,16.5vw,256px),1fr))] gap-4 sm:gap-5 lg:gap-6';
+const LIBRARY_GRID_CLASSES: Record<'compact' | 'standard' | 'large', string> = {
+  compact:
+    'grid grid-cols-[repeat(auto-fill,minmax(clamp(132px,13vw,196px),1fr))] gap-3 sm:gap-4',
+  standard:
+    'grid grid-cols-[repeat(auto-fill,minmax(clamp(165px,16.5vw,256px),1fr))] gap-4 sm:gap-5 lg:gap-6',
+  large:
+    'grid grid-cols-[repeat(auto-fill,minmax(clamp(210px,22vw,320px),1fr))] gap-5 sm:gap-6 lg:gap-7',
+};
 
 export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference }) => {
   const {
@@ -258,7 +264,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
               transition={LIQUID_SPRING}
               className="lg-optical-panel rounded-[36px] max-w-md w-full border-2 border-dashed border-white/75 p-12 text-center"
             >
-              <div className="w-18 h-18 mx-auto mb-5 rounded-full bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_32px_rgba(255,255,255,0.45)]">
+              <div className="w-18 h-18 mx-auto mb-5 rounded-full bg-white text-[var(--accent-on-white)] flex items-center justify-center shadow-[0_0_32px_rgba(255,255,255,0.45)]">
                 <Upload className="w-8 h-8" />
               </div>
               <p className="font-display text-2xl font-bold text-white">{copy.dropFilesOverlay}</p>
@@ -268,7 +274,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
       </AnimatePresence>
 
       {/* Main Fluid Workspace Container — Generous proportions across every screen aspect ratio */}
-      <div className="mx-auto w-full max-w-[1840px] flex-1 flex flex-col px-4 sm:px-8 lg:px-10 xl:px-12 pt-24 sm:pt-28 lg:pt-30 pb-28 lg:pb-12 space-y-6 sm:space-y-9 lg:space-y-10">
+      <div
+        className="mx-auto w-full max-w-[1840px] flex-1 flex flex-col px-4 sm:px-8 lg:px-10 xl:px-12 pb-28 lg:pb-12 space-y-6 sm:space-y-9 lg:space-y-10"
+        style={{ paddingTop: 'calc(5rem + var(--topbar-offset-px, 20px))' }}
+      >
         {/* ══════════════════════════════════════════════════════════════
             1. GRAND ADAPTIVE HERO STAGE + 2x2 QUICK STUDY TOOLS
            ══════════════════════════════════════════════════════════════ */}
@@ -413,7 +422,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                     className="w-15 h-15 sm:w-18 sm:h-18 rounded-[18px] sm:rounded-[22px] shadow-[0_18px_40px_-10px_rgba(59,130,246,0.5)] shrink-0"
                   />
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold tracking-[0.14em] uppercase text-[var(--accent-primary)] block">
+                    <span
+                      className="text-xs font-semibold tracking-[0.14em] uppercase block"
+                      style={{
+                        color: 'color-mix(in srgb, var(--accent-primary) 42%, var(--text-primary))',
+                      }}
+                    >
                       {isHe ? 'ספריית לימוד מזכוכית' : 'Your Study Library'}
                     </span>
                     <h1 className="font-display text-2xl sm:text-4xl lg:text-[44px] font-bold tracking-tight leading-[1.1] text-[var(--text-primary)]">
@@ -474,7 +488,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
                     className="group glass-card lg-glare-host rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-5 lg:p-6 flex flex-col justify-between gap-2.5 sm:gap-4 text-start cursor-pointer min-h-[96px] sm:min-h-[132px] min-w-0"
                   >
                     <div className="flex items-start justify-between gap-2 w-full">
-                      <span className="w-9.5 h-9.5 sm:w-13 sm:h-13 rounded-xl sm:rounded-2xl bg-white text-[var(--accent-primary)] flex items-center justify-center shrink-0 shadow-[0_8px_22px_-6px_rgba(255,255,255,0.45)] transition-transform duration-300 group-hover:scale-108">
+                      <span className="w-9.5 h-9.5 sm:w-13 sm:h-13 rounded-xl sm:rounded-2xl bg-white text-[var(--accent-on-white)] flex items-center justify-center shrink-0 shadow-[0_8px_22px_-6px_rgba(255,255,255,0.45)] transition-transform duration-300 group-hover:scale-108">
                         <ToolIcon className="w-4.5 h-4.5 sm:w-6 sm:h-6" strokeWidth={2.1} />
                       </span>
                       <ForwardArrow className="w-4 h-4 text-[var(--text-muted)] opacity-60 transition-all duration-300 group-hover:opacity-100 group-hover:text-[var(--text-primary)] group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5" />
@@ -676,7 +690,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
 
             {/* Library Content Grid / List */}
             {isLoadingLibrary ? (
-              <div className={FLUID_BOOK_GRID_CLASS}>
+              <div className={LIBRARY_GRID_CLASSES[preferences.libraryCardSize ?? 'standard']}>
                 {[1, 2, 3, 4, 5, 6].map((idx) => (
                   <div key={idx} className="glass-card aspect-[3/4] animate-pulse opacity-60" />
                 ))}
@@ -684,7 +698,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
             ) : showEmptyFilterState ? (
               <div className="py-6">
                 <div className="lg-empty-state text-center flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-full mb-4 bg-white text-[var(--accent-primary)] flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
+                  <div className="w-14 h-14 rounded-full mb-4 bg-white text-[var(--accent-on-white)] flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
                     <FilePlus2 className="w-6.5 h-6.5" strokeWidth={2} />
                   </div>
                   <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">
@@ -737,7 +751,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
             ) : (
               <motion.div
                 layout={!calm}
-                className={FLUID_BOOK_GRID_CLASS}
+                className={LIBRARY_GRID_CLASSES[preferences.libraryCardSize ?? 'standard']}
                 data-testid="library-book-grid"
               >
                 {filteredBooks.map((book, idx) => (
@@ -766,7 +780,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ onOpenBuiltinReference
         {/* ══════════════════════════════════════════════════════════════
             3. ATMOSPHERE BACKDROP STRIP
            ══════════════════════════════════════════════════════════════ */}
-        {!isFilteredView && !preferences.simpleMode && (
+        {!isFilteredView && !preferences.simpleMode && preferences.showHomeWallpaperStrip && (
           <CinemaReveal className="pt-6 border-t border-[var(--separator)]">
             <LiquidSurface
               variant="panel"

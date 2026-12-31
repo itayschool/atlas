@@ -21,6 +21,8 @@ test('SPLASH_STYLES contains unique ids and localized labels', () => {
 });
 
 test('resolveSplashStyleId falls back safely on invalid values', () => {
+  assert.equal(DEFAULT_SPLASH_STYLE, 'emblem-snap');
+  assert.equal(resolveSplashStyleId(undefined), 'emblem-snap');
   assert.equal(resolveSplashStyleId('orbit-ring'), 'orbit-ring');
   assert.equal(resolveSplashStyleId('nonexistent'), DEFAULT_SPLASH_STYLE);
   assert.equal(resolveSplashStyleId(null), DEFAULT_SPLASH_STYLE);
