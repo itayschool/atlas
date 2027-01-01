@@ -250,3 +250,79 @@ test('computeGlassVars guarantees readable accentOnWhite and accentText on every
     );
   }
 });
+
+test('computeGlassVars honors popupOpacity independently of surfaceOpacity for reader popups and TOC', () => {
+  const theme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
+  const parseRgbaAlpha = (value: string) => {
+    const match = value.match(/rgba\(\d+,\s*\d+,\s*\d+,\s*([\d.]+)\)/);
+    assert.ok(match, `Expected rgba string, got ${value}`);
+    return Number(match[1]);
+  };
+  const base = {
+    glassType: 'liquid' as const,
+    surfaceOpacity: 35,
+    cornerStyle: 'squircle' as const,
+    tileStyle: 'glass' as const,
+    accentOverride: '',
+    fontScalePct: 100,
+    buttonBlur: 18,
+    buttonDim: 20,
+  };
+  const defaultVars = computeGlassVars(theme, base);
+  const clearerVars = computeGlassVars(theme, { ...base, popupOpacity: 30 });
+  const solidVars = computeGlassVars(theme, { ...base, popupOpacity: 95 });
+  assert.ok(parseRgbaAlpha(defaultVars.glassPopoverBg) >= 0.78);
+  assert.ok(parseRgbaAlpha(clearerVars.glassPopoverBg) < 0.35);
+  assert.ok(parseRgbaAlpha(solidVars.glassPopoverBg) >= 0.9);
+  assert.ok(
+    parseRgbaAlpha(clearerVars.glassPopoverBg) < parseRgbaAlpha(defaultVars.glassPopoverBg) &&
+      parseRgbaAlpha(defaultVars.glassPopoverBg) < parseRgbaAlpha(solidVars.glassPopoverBg)
+  );
+  assert.equal(defaultVars.surfaceAlpha, '35%');
+});
+
+test('computeGlassVars drives readerBarBg, readerTileBg, and readerPopoverBg from readerUiOpacity and readerUiDim', () => {
+  const parseRgba = (value: string) => {
+    const match = value.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+    assert.ok(match, `Expected rgba string, got ${value}`);
+    return {
+      r: Number(match[1]),
+      g: Number(match[2]),
+      b: Number(match[3]),
+      a: Number(match[4]),
+    };
+  };
+  const base = {
+    glassType: 'frosted' as const,
+    surfaceOpacity: 50,
+    cornerStyle: 'squircle' as const,
+    tileStyle: 'glass' as const,
+    accentOverride: '',
+    fontScalePct: 100,
+    buttonBlur: 18,
+    buttonDim: 0,
+    tintGlassWithTheme: false,
+  };
+  const darkTheme = THEME_PRESETS.find((t) => t.tokens.isDark)!;
+  const lightTheme = THEME_PRESETS.find((t) => !t.tokens.isDark)!;
+
+  const lowOpacity = computeGlassVars(darkTheme, { ...base, readerUiOpacity: 10, readerUiDim: 0 });
+  const highOpacity = computeGlassVars(darkTheme, { ...base, readerUiOpacity: 95, readerUiDim: 0 });
+  assert.ok(parseRgba(lowOpacity.readerBarBg).a < 0.14);
+  assert.ok(parseRgba(highOpacity.readerBarBg).a >= 0.94);
+  assert.ok(parseRgba(lowOpacity.readerTileBg).a < 0.12);
+  assert.ok(parseRgba(highOpacity.readerPopoverBg).a >= 0.95);
+  assert.ok(parseInt(lowOpacity.readerChromeBlur, 10) < parseInt(highOpacity.readerChromeBlur, 10));
+
+  const darkBright = computeGlassVars(darkTheme, { ...base, readerUiOpacity: 50, readerUiDim: 0 });
+  const darkDimmed = computeGlassVars(darkTheme, { ...base, readerUiOpacity: 50, readerUiDim: 90 });
+  assert.ok(parseRgba(darkDimmed.readerBarBg).b < parseRgba(darkBright.readerBarBg).b - 40);
+  assert.ok(parseRgba(darkDimmed.readerBarBg).a > parseRgba(darkBright.readerBarBg).a + 0.25);
+
+  const brightReader = computeGlassVars(lightTheme, { ...base, readerUiOpacity: 84, readerUiDim: 0 });
+  const dimmedReader = computeGlassVars(lightTheme, { ...base, readerUiOpacity: 84, readerUiDim: 80 });
+  assert.ok(parseRgba(dimmedReader.readerBarBg).r < parseRgba(brightReader.readerBarBg).r - 150);
+  assert.ok(parseRgba(dimmedReader.readerPopoverBg).r < parseRgba(brightReader.readerPopoverBg).r - 150);
+});
+
+

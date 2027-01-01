@@ -451,6 +451,9 @@ export const SettingsView: React.FC<{
       themeId: 'obsidian-glass',
       glassType: 'frosted',
       surfaceOpacity: 50,
+      popupOpacity: 82,
+      readerUiOpacity: 84,
+      readerUiDim: 0,
       cornerStyle: 'squircle',
       tileStyle: 'glass',
       accentOverride: '',
@@ -987,6 +990,14 @@ export const SettingsView: React.FC<{
                             onChange={(v) => updatePreferences({ surfaceOpacity: Math.round(v) })}
                           />
                           <LiquidSlider
+                            label={isHe ? 'אטימות חלונות ותוכן עניינים' : 'Popup & TOC Opacity'}
+                            valueLabel={`${preferences.popupOpacity}%`}
+                            value={preferences.popupOpacity}
+                            min={1}
+                            max={100}
+                            onChange={(v) => updatePreferences({ popupOpacity: Math.round(v) })}
+                          />
+                          <LiquidSlider
                             label={isHe ? 'החשכת זכוכית' : 'Glass Dim'}
                             valueLabel={`${preferences.buttonDim}%`}
                             value={preferences.buttonDim}
@@ -994,17 +1005,17 @@ export const SettingsView: React.FC<{
                             max={100}
                             onChange={(v) => updatePreferences({ buttonDim: Math.round(v) })}
                           />
+                          {preferences.glassType === 'frosted' && (
+                            <LiquidSlider
+                              label={isHe ? 'עוצמת טשטוש (Frosted)' : 'Frost Blur'}
+                              valueLabel={`${blurPxToPct(preferences.buttonBlur)}%`}
+                              value={blurPxToPct(preferences.buttonBlur)}
+                              min={0}
+                              max={100}
+                              onChange={(v) => updatePreferences({ buttonBlur: pctToBlurPx(v) })}
+                            />
+                          )}
                         </div>
-                        {preferences.glassType === 'frosted' && (
-                          <LiquidSlider
-                            label={isHe ? 'עוצמת טשטוש (Frosted)' : 'Frost Blur'}
-                            valueLabel={`${blurPxToPct(preferences.buttonBlur)}%`}
-                            value={blurPxToPct(preferences.buttonBlur)}
-                            min={0}
-                            max={100}
-                            onChange={(v) => updatePreferences({ buttonBlur: pctToBlurPx(v) })}
-                          />
-                        )}
                       </div>
                     )}
 
@@ -1602,6 +1613,71 @@ export const SettingsView: React.FC<{
                     />
                   </div>
                 )}
+
+                {/* Reader Elements Opacity & Dimming */}
+                <div className="p-4 sm:p-5 space-y-3.5">
+                  <div>
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'נראות רכיבי הקורא' : 'Reader Elements Appearance'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'שולט באטימות, בטשטוש ובהחשכה של הסרגל העליון, סרגל הכלים, תוכן העניינים והחלונות הקופצים בקורא'
+                        : 'Controls opacity, blur, and dimming for the reader toolbars, buttons, TOC drawer, and popovers'}
+                    </span>
+                  </div>
+
+                  {/* Live Mini Reader Preview */}
+                  <div
+                    aria-hidden="true"
+                    className="reader-shell relative rounded-[18px] overflow-hidden border border-[var(--separator)] h-28 flex flex-col justify-between"
+                    style={{
+                      background:
+                        'linear-gradient(135deg, #2563eb 0%, #7c3aed 48%, #ec4899 100%)',
+                    }}
+                  >
+                    <div className="glass-bar px-3 py-1.5 flex items-center justify-between gap-2 border-x-0 border-t-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="glass-tile rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                          {isHe ? 'סרגל עליון' : 'Top Bar'}
+                        </span>
+                        <span className="glass-tile rounded-full w-5 h-5 inline-flex items-center justify-center text-[9px] font-bold">
+                          Aa
+                        </span>
+                      </div>
+                      <span className="glass-tile rounded-full px-2 py-0.5 text-[10px] font-mono-num">
+                        1 / 4
+                      </span>
+                    </div>
+                    <div className="flex-1 px-3 py-2 flex items-end justify-between gap-2">
+                      <div className="lg-drawer rounded-[12px] px-2.5 py-1.5 text-[10px] font-semibold">
+                        {isHe ? 'תוכן עניינים' : 'Contents'}
+                      </div>
+                      <div className="lg-popover rounded-[12px] px-2.5 py-1.5 text-[10px] font-semibold">
+                        {isHe ? 'חלון קופץ' : 'Popover'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <LiquidSlider
+                      label={isHe ? 'אטימות רכיבי הקורא' : 'Reader Elements Opacity'}
+                      valueLabel={`${preferences.readerUiOpacity}%`}
+                      value={preferences.readerUiOpacity}
+                      min={1}
+                      max={100}
+                      onChange={(v) => updatePreferences({ readerUiOpacity: Math.round(v) })}
+                    />
+                    <LiquidSlider
+                      label={isHe ? 'החשכת רכיבי הקורא' : 'Reader Elements Dimming'}
+                      valueLabel={`${preferences.readerUiDim}%`}
+                      value={preferences.readerUiDim}
+                      min={0}
+                      max={100}
+                      onChange={(v) => updatePreferences({ readerUiDim: Math.round(v) })}
+                    />
+                  </div>
+                </div>
 
                 {/* Reader Paper Mode */}
                 <div className="p-4 sm:p-5 space-y-2.5">

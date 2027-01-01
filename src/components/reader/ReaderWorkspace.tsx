@@ -3,7 +3,6 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   Bookmark,
   BookOpen,
   Calculator,
@@ -23,7 +22,6 @@ import {
   MoreHorizontal,
   MousePointer2,
   PenTool,
-  Printer,
   Redo2,
   RotateCw,
   Ruler,
@@ -1213,6 +1211,12 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       .sort((a, b) => a.order - b.order);
   }, [preferences.buttonOverrides]);
 
+  const builtinToolbarMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof resolveBuiltinButton>>();
+    for (const btn of resolvedToolbarButtons) map.set(btn.id, btn);
+    return map;
+  }, [resolvedToolbarButtons]);
+
   const renderBuiltinToolbarButton = (btn: ReturnType<typeof resolveBuiltinButton>) => {
     if (btn.hidden) return null;
     if (
@@ -1289,11 +1293,8 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
 
     const showTextPill = btn.id === 'rdr_references' || btn.id === 'rdr_tiktek';
     const hiddenResponsiveClass =
-      btn.id === 'rdr_search' ||
-      btn.id === 'rdr_calculator' ||
       btn.id === 'rdr_download_page' ||
       btn.id === 'rdr_fullscreen' ||
-      btn.id === 'rdr_bookmark' ||
       btn.id === 'rdr_area_highlight' ||
       btn.id === 'rdr_tiktek'
         ? 'hidden sm:inline-flex'
@@ -1350,7 +1351,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
   return (
     <div
       ref={workspaceRef}
-      className="relative flex flex-col h-full min-h-0 overflow-hidden"
+      className="reader-shell relative flex flex-col h-full min-h-0 overflow-hidden"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       {/* Floating Focus-Mode Exit Button */}
@@ -1474,98 +1475,150 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
 
               <div className="w-px h-5 opacity-40" style={{ backgroundColor: 'var(--border-hairline)' }} />
 
-              {/* Direct Drawing & Highlighting Tools */}
+              {/* Direct Drawing & Highlighting Tools (respects Button Editor overrides) */}
               <div className="flex items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setAnnotationMode((m) => (m === 'draw' ? 'select' : 'draw'))}
-                  title={preferences.language === 'he' ? 'ציור חופשי (עט)' : 'Freehand Draw (Pen)'}
-                  aria-label={preferences.language === 'he' ? 'ציור חופשי' : 'Freehand Draw'}
-                  aria-pressed={annotationMode === 'draw'}
-                  className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
-                    annotationMode === 'draw' ? 'glass-tile-active' : 'hover:bg-[var(--fill-hover)]'
-                  }`}
-                  style={
-                    annotationMode === 'draw'
-                      ? { color: 'var(--accent-primary)' }
-                      : { color: 'var(--text-secondary)' }
-                  }
-                >
-                  <PenTool className="w-3.5 h-3.5" />
-                </button>
+                {(() => {
+                  const drawBtn = builtinToolbarMap.get('rdr_draw');
+                  if (drawBtn?.hidden) return null;
+                  const lbl = drawBtn
+                    ? preferences.language === 'he' ? drawBtn.labelHe : drawBtn.labelEn
+                    : preferences.language === 'he' ? 'ציור חופשי (עט)' : 'Freehand Draw (Pen)';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setAnnotationMode((m) => (m === 'draw' ? 'select' : 'draw'))}
+                      title={drawBtn?.shortcut ? `${lbl} (${drawBtn.shortcut})` : lbl}
+                      aria-label={lbl}
+                      aria-pressed={annotationMode === 'draw'}
+                      className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
+                        annotationMode === 'draw' ? 'glass-tile-active' : 'hover:bg-[var(--fill-hover)]'
+                      }`}
+                      style={{
+                        ...(annotationMode !== 'draw' && drawBtn?.bgColor ? { backgroundColor: drawBtn.bgColor } : {}),
+                        color:
+                          annotationMode === 'draw'
+                            ? 'var(--accent-primary)'
+                            : drawBtn?.textColor || 'var(--text-secondary)',
+                      }}
+                    >
+                      {drawBtn ? <ButtonIconGlyph icon={drawBtn.icon} className="w-3.5 h-3.5" /> : <PenTool className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAnnotationMode((m) => (m === 'free-highlight' ? 'select' : 'free-highlight'))
-                  }
-                  title={
-                    preferences.language === 'he' ? 'מרקר חופשי' : 'Freehand Highlighter'
-                  }
-                  aria-label={
-                    preferences.language === 'he' ? 'מרקר חופשי' : 'Freehand Highlighter'
-                  }
-                  aria-pressed={annotationMode === 'free-highlight'}
-                  className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
-                    annotationMode === 'free-highlight'
-                      ? 'glass-tile-active'
-                      : 'hover:bg-[var(--fill-hover)]'
-                  }`}
-                  style={
-                    annotationMode === 'free-highlight'
-                      ? { color: 'var(--accent-primary)' }
-                      : { color: 'var(--text-secondary)' }
-                  }
-                >
-                  <Highlighter className="w-3.5 h-3.5" />
-                </button>
+                {(() => {
+                  const hlBtn = builtinToolbarMap.get('rdr_free_highlight');
+                  if (hlBtn?.hidden) return null;
+                  const lbl = hlBtn
+                    ? preferences.language === 'he' ? hlBtn.labelHe : hlBtn.labelEn
+                    : preferences.language === 'he' ? 'מרקר חופשי' : 'Freehand Highlighter';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAnnotationMode((m) => (m === 'free-highlight' ? 'select' : 'free-highlight'))
+                      }
+                      title={hlBtn?.shortcut ? `${lbl} (${hlBtn.shortcut})` : lbl}
+                      aria-label={lbl}
+                      aria-pressed={annotationMode === 'free-highlight'}
+                      className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
+                        annotationMode === 'free-highlight'
+                          ? 'glass-tile-active'
+                          : 'hover:bg-[var(--fill-hover)]'
+                      }`}
+                      style={{
+                        ...(annotationMode !== 'free-highlight' && hlBtn?.bgColor ? { backgroundColor: hlBtn.bgColor } : {}),
+                        color:
+                          annotationMode === 'free-highlight'
+                            ? 'var(--accent-primary)'
+                            : hlBtn?.textColor || 'var(--text-secondary)',
+                      }}
+                    >
+                      {hlBtn ? <ButtonIconGlyph icon={hlBtn.icon} className="w-3.5 h-3.5" /> : <Highlighter className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
 
-                <button
-                  type="button"
-                  onClick={() => setAnnotationMode((m) => (m === 'eraser' ? 'select' : 'eraser'))}
-                  title={preferences.language === 'he' ? 'מחק לציורים' : 'Ink Eraser'}
-                  aria-label={preferences.language === 'he' ? 'מחק לציורים' : 'Ink Eraser'}
-                  aria-pressed={annotationMode === 'eraser'}
-                  className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
-                    annotationMode === 'eraser' ? 'glass-tile-active' : 'hover:bg-[var(--fill-hover)]'
-                  }`}
-                  style={
-                    annotationMode === 'eraser'
-                      ? { color: 'var(--accent-primary)' }
-                      : { color: 'var(--text-secondary)' }
-                  }
-                >
-                  <Eraser className="w-3.5 h-3.5" />
-                </button>
+                {(() => {
+                  const erBtn = builtinToolbarMap.get('rdr_eraser');
+                  if (erBtn?.hidden) return null;
+                  const lbl = erBtn
+                    ? preferences.language === 'he' ? erBtn.labelHe : erBtn.labelEn
+                    : preferences.language === 'he' ? 'מחק לציורים' : 'Ink Eraser';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setAnnotationMode((m) => (m === 'eraser' ? 'select' : 'eraser'))}
+                      title={erBtn?.shortcut ? `${lbl} (${erBtn.shortcut})` : lbl}
+                      aria-label={lbl}
+                      aria-pressed={annotationMode === 'eraser'}
+                      className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer transition-all ${
+                        annotationMode === 'eraser' ? 'glass-tile-active' : 'hover:bg-[var(--fill-hover)]'
+                      }`}
+                      style={{
+                        ...(annotationMode !== 'eraser' && erBtn?.bgColor ? { backgroundColor: erBtn.bgColor } : {}),
+                        color:
+                          annotationMode === 'eraser'
+                            ? 'var(--accent-primary)'
+                            : erBtn?.textColor || 'var(--text-secondary)',
+                      }}
+                    >
+                      {erBtn ? <ButtonIconGlyph icon={erBtn.icon} className="w-3.5 h-3.5" /> : <Eraser className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
 
-                <button
-                  type="button"
-                  onClick={() => setRotationOffset((cur) => stepRotation(cur, 90))}
-                  title={preferences.language === 'he' ? 'סיבוב עמוד 90°' : 'Rotate 90°'}
-                  aria-label={preferences.language === 'he' ? 'סיבוב עמוד' : 'Rotate page'}
-                  className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
-                  style={{
-                    color: rotationOffset !== 0 ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                </button>
+                {(() => {
+                  const rotBtn = builtinToolbarMap.get('rdr_rotate');
+                  if (rotBtn?.hidden) return null;
+                  const lbl = rotBtn
+                    ? preferences.language === 'he' ? rotBtn.labelHe : rotBtn.labelEn
+                    : preferences.language === 'he' ? 'סיבוב עמוד 90°' : 'Rotate 90°';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setRotationOffset((cur) => stepRotation(cur, 90))}
+                      title={rotBtn?.shortcut ? `${lbl} (${rotBtn.shortcut})` : lbl}
+                      aria-label={lbl}
+                      className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
+                      style={{
+                        ...(rotBtn?.bgColor ? { backgroundColor: rotBtn.bgColor } : {}),
+                        color:
+                          rotationOffset !== 0
+                            ? 'var(--accent-primary)'
+                            : rotBtn?.textColor || 'var(--text-secondary)',
+                      }}
+                    >
+                      {rotBtn ? <ButtonIconGlyph icon={rotBtn.icon} className="w-3.5 h-3.5" /> : <RotateCw className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
 
-                <button
-                  type="button"
-                  onClick={cyclePaperFilter}
-                  title={preferences.language === 'he' ? 'מצב דף (מקורי/חם/כהה)' : 'Cycle paper filter'}
-                  aria-label={preferences.language === 'he' ? 'מצב דף' : 'Paper filter'}
-                  className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
-                  style={{
-                    color:
-                      preferences.paperFilter !== 'original'
-                        ? 'var(--accent-primary)'
-                        : 'var(--text-secondary)',
-                  }}
-                >
-                  <SunMoon className="w-3.5 h-3.5" />
-                </button>
+                {(() => {
+                  const pfBtn = builtinToolbarMap.get('rdr_paper_filter');
+                  if (pfBtn?.hidden) return null;
+                  const lbl = pfBtn
+                    ? preferences.language === 'he' ? pfBtn.labelHe : pfBtn.labelEn
+                    : preferences.language === 'he' ? 'מצב דף (מקורי/חם/כהה)' : 'Cycle paper filter';
+                  return (
+                    <button
+                      type="button"
+                      onClick={cyclePaperFilter}
+                      title={pfBtn?.shortcut ? `${lbl} (${pfBtn.shortcut})` : lbl}
+                      aria-label={lbl}
+                      className="hidden 2xl:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-full cursor-pointer hover:bg-[var(--fill-hover)]"
+                      style={{
+                        ...(pfBtn?.bgColor ? { backgroundColor: pfBtn.bgColor } : {}),
+                        color:
+                          preferences.paperFilter !== 'original'
+                            ? 'var(--accent-primary)'
+                            : pfBtn?.textColor || 'var(--text-secondary)',
+                      }}
+                    >
+                      {pfBtn ? <ButtonIconGlyph icon={pfBtn.icon} className="w-3.5 h-3.5" /> : <SunMoon className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
 
                 <button
                   type="button"
@@ -1635,60 +1688,87 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           {resolvedToolbarButtons
             .filter(
               (b) =>
-                b.id !== 'rdr_toc' &&
-                b.id !== 'rdr_search' &&
-                b.id !== 'rdr_download_page'
+                b.id === 'rdr_bookmark' ||
+                b.id === 'rdr_area_highlight' ||
+                b.id === 'rdr_calculator' ||
+                b.id === 'rdr_tiktek' ||
+                b.id === 'rdr_references' ||
+                b.id === 'rdr_fullscreen'
             )
             .map(renderBuiltinToolbarButton)}
 
-          {/* Dedicated Book Comments Toggle */}
-          <button
-            type="button"
-            onClick={() => setRightTool((t) => (t === 'comments' ? 'none' : 'comments'))}
-            aria-label={isHe ? 'תגובות בספר' : 'Book Comments'}
-            title={isHe ? 'תגובות בספר' : 'Book Comments'}
-            aria-pressed={rightTool === 'comments'}
-            data-testid="reader-comments-toggle"
-            className={`relative glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center gap-1 px-2 cursor-pointer ${
-              rightTool === 'comments' ? 'glass-tile-active' : ''
-            }`}
-            style={
-              rightTool === 'comments'
-                ? { color: 'var(--accent-primary)' }
-                : { color: 'var(--text-secondary)' }
-            }
-          >
-            <MessageSquare className="w-4 h-4" />
-            {bookCommentsCount > 0 && (
-              <span className="font-mono-num text-[10.5px] font-bold">
-                {bookCommentsCount}
-              </span>
-            )}
-          </button>
+          {/* Dedicated Book Comments Toggle (visible on mobile too!) */}
+          {(() => {
+            const cmtBtn = builtinToolbarMap.get('rdr_comments');
+            if (cmtBtn?.hidden) return null;
+            const lbl = cmtBtn
+              ? preferences.language === 'he' ? cmtBtn.labelHe : cmtBtn.labelEn
+              : isHe ? 'תגובות בספר' : 'Book Comments';
+            return (
+              <button
+                type="button"
+                onClick={() => setRightTool((t) => (t === 'comments' ? 'none' : 'comments'))}
+                aria-label={lbl}
+                title={cmtBtn?.shortcut ? `${lbl} (${cmtBtn.shortcut})` : lbl}
+                aria-pressed={rightTool === 'comments'}
+                data-testid="reader-comments-toggle"
+                className={`relative glass-tile rounded-full min-w-[34px] min-h-[34px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2 cursor-pointer ${
+                  rightTool === 'comments' ? 'glass-tile-active' : ''
+                }`}
+                style={{
+                  ...(rightTool !== 'comments' && cmtBtn?.bgColor ? { backgroundColor: cmtBtn.bgColor } : {}),
+                  color:
+                    rightTool === 'comments'
+                      ? 'var(--accent-primary)'
+                      : cmtBtn?.textColor || 'var(--text-secondary)',
+                }}
+              >
+                {cmtBtn ? <ButtonIconGlyph icon={cmtBtn.icon} className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
+                {bookCommentsCount > 0 && (
+                  <span className="font-mono-num text-[10.5px] font-bold">
+                    {bookCommentsCount}
+                  </span>
+                )}
+              </button>
+            );
+          })()}
 
           {/* Dedicated Docs Studio Toggle */}
-          <button
-            type="button"
-            onClick={() => setRightTool((t) => (t === 'docs' ? 'none' : 'docs'))}
-            aria-label={isHe ? 'עורך מסמכים' : 'Docs Studio'}
-            title={isHe ? 'עורך מסמכים' : 'Docs Studio'}
-            aria-pressed={rightTool === 'docs'}
-            data-testid="reader-docs-toggle"
-            className={`glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center cursor-pointer ${
-              rightTool === 'docs' ? 'glass-tile-active' : ''
-            }`}
-            style={
-              rightTool === 'docs'
-                ? { color: 'var(--accent-primary)' }
-                : { color: 'var(--text-secondary)' }
-            }
-          >
-            <FileText className="w-4 h-4" />
-          </button>
+          {(() => {
+            const docsBtn = builtinToolbarMap.get('rdr_docs');
+            if (docsBtn?.hidden) return null;
+            const lbl = docsBtn
+              ? preferences.language === 'he' ? docsBtn.labelHe : docsBtn.labelEn
+              : isHe ? 'עורך מסמכים' : 'Docs Studio';
+            return (
+              <button
+                type="button"
+                onClick={() => setRightTool((t) => (t === 'docs' ? 'none' : 'docs'))}
+                aria-label={lbl}
+                title={docsBtn?.shortcut ? `${lbl} (${docsBtn.shortcut})` : lbl}
+                aria-pressed={rightTool === 'docs'}
+                data-testid="reader-docs-toggle"
+                className={`glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center cursor-pointer ${
+                  rightTool === 'docs' ? 'glass-tile-active' : ''
+                }`}
+                style={{
+                  ...(rightTool !== 'docs' && docsBtn?.bgColor ? { backgroundColor: docsBtn.bgColor } : {}),
+                  color:
+                    rightTool === 'docs'
+                      ? 'var(--accent-primary)'
+                      : docsBtn?.textColor || 'var(--text-secondary)',
+                }}
+              >
+                {docsBtn ? <ButtonIconGlyph icon={docsBtn.icon} className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
+              </button>
+            );
+          })()}
 
-          <div className="hidden sm:inline-flex reader-landscape-compact-hide">
-            <StudyTimerPopover />
-          </div>
+          {!builtinToolbarMap.get('rdr_timer')?.hidden && (
+            <div className="hidden sm:inline-flex reader-landscape-compact-hide">
+              <StudyTimerPopover />
+            </div>
+          )}
 
           {customToolbarButtons.map((btn) => (
             <div key={btn.id} className="hidden sm:inline-flex">
@@ -1841,58 +1921,8 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    setFocusMode(true);
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[36px] rounded-lg hover:opacity-80 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <EyeOff className="w-4 h-4" />
-                    <span>{copy.focusMode}</span>
-                  </span>
-                  <span className="text-[11px] font-mono-num" style={{ color: 'var(--text-muted)' }}>F</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    setStatsModalOpen(true);
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[36px] rounded-lg hover:opacity-80 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4" />
-                    <span>{isHe ? 'סטטיסטיקות וספירת מילים' : 'Document Stats & Word Count'}</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="reader-print-btn"
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    if (isPdf && pdf) {
-                      setPrintModalOpen(true);
-                    } else {
-                      window.print();
-                    }
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[36px] rounded-lg hover:opacity-80 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <Printer className="w-4 h-4" />
-                    <span>{isHe ? (isPdf ? 'הדפסת עמודים / טווח' : 'הדפסה') : isPdf ? 'Print / Page Range' : 'Print'}</span>
-                  </span>
-                  <span className="text-[11px] font-mono-num" style={{ color: 'var(--text-muted)' }}>Ctrl+P</span>
-                </button>
-
                 {resolvedMenuButtons.map((btn) => {
                   if (btn.hidden) return null;
-                  if (btn.id === 'menu_paper_filter') return null;
                   if (
                     (btn.id === 'menu_fit_width' ||
                       btn.id === 'menu_fit_page' ||
@@ -1906,15 +1936,23 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                     <button
                       key={btn.id}
                       type="button"
+                      data-testid={btn.id === 'menu_print' ? 'reader-print-btn' : undefined}
                       onClick={() => {
                         setOverflowOpen(false);
-                        if (btn.id === 'menu_fit_width') setZoomMode('fit-width');
+                        if (btn.id === 'menu_focus_mode') setFocusMode((v) => !v);
+                        else if (btn.id === 'menu_reading_ruler') {
+                          updatePreferences({ readingRulerEnabled: !preferences.readingRulerEnabled });
+                        } else if (btn.id === 'menu_stats') setStatsModalOpen(true);
+                        else if (btn.id === 'menu_print') {
+                          if (isPdf && pdf) setPrintModalOpen(true);
+                          else window.print();
+                        } else if (btn.id === 'menu_fit_width') setZoomMode('fit-width');
                         else if (btn.id === 'menu_fit_page') setZoomMode('fit-page');
                         else if (btn.id === 'menu_download_page') void handleDownloadCurrentPage();
                         else if (btn.id === 'menu_tiktek') handleOpenTiktek();
                         else if (btn.id === 'menu_shortcuts') setShortcutsModalOpen(true);
                       }}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-start min-h-[34px] rounded-xl hover:opacity-80 cursor-pointer text-[13px]"
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[36px] rounded-xl hover:opacity-80 cursor-pointer text-[13px]"
                       style={{
                         backgroundColor: btn.bgColor || 'transparent',
                         color: btn.textColor || 'var(--text-primary)',
@@ -1924,6 +1962,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                         <ButtonIconGlyph icon={btn.icon} />
                         <span className="truncate">{label}</span>
                       </span>
+                      {btn.shortcut && (
+                        <span className="text-[11px] font-mono-num shrink-0" style={{ color: 'var(--text-muted)' }}>
+                          {btn.shortcut}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

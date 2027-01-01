@@ -352,6 +352,9 @@ export interface WorkspacePreferences {
   customThemes: ThemePreset[];
   glassType: GlassType;
   surfaceOpacity: number;
+  popupOpacity: number;
+  readerUiOpacity: number;
+  readerUiDim: number;
   cornerStyle: CornerStyle;
   tileStyle: TileStyle;
   accentOverride: string;

@@ -53,11 +53,23 @@ const AppShell: React.FC = () => {
     }
     return true;
   });
+  const [deferredFxReady, setDeferredFxReady] = useState<boolean>(() => !splashActive);
 
   const isReader = route.view === 'reader';
 
   useEffect(() => installPullToRefreshGuard(), []);
   useEffect(() => installPinchZoomGuard(), []);
+  useEffect(() => {
+    if (deferredFxReady) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => setDeferredFxReady(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [deferredFxReady]);
 
   useEffect(() => {
     if (autoOpenedRef.current || isLoadingLibrary || !preferences.autoOpenLastBook) return;
@@ -83,12 +95,13 @@ const AppShell: React.FC = () => {
         resolvedWallpaperUrl && !preferences.simpleMode ? 'has-wallpaper' : ''
       }`}
       style={{
-        backgroundColor: 'var(--bg-canvas)',
+        backgroundColor:
+          resolvedWallpaperUrl && !preferences.simpleMode ? 'transparent' : 'var(--bg-canvas)',
         color: 'var(--text-primary)',
       }}
     >
-      {/* Hidden SVG filter defs mounted only when Liquid Glass refraction mode is active (zero overhead in Frosted & Simple Mode) */}
-      {preferences.liquidGlassEnabled && !preferences.simpleMode && preferences.glassType === 'liquid' && (
+      {/* Hidden SVG filter defs mounted after splash first paint so opening stays 60fps smooth */}
+      {deferredFxReady && preferences.liquidGlassEnabled && !preferences.simpleMode && preferences.glassType === 'liquid' && (
       <svg
         width="0"
         height="0"
@@ -161,7 +174,7 @@ const AppShell: React.FC = () => {
       )}
       {/* Crisp single-layer wallpaper (completely hidden in Simple Mode for lightweight rendering) */}
       <div
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+        className="atlas-edge-bg z-0"
         aria-hidden="true"
       >
         {resolvedWallpaperUrl && !preferences.simpleMode ? (
@@ -218,7 +231,7 @@ const AppShell: React.FC = () => {
               onCloseDrawer={() => setDrawerOpen(false)}
             />
 
-            <main className="relative z-0 flex-1 flex flex-col">
+            <main className="relative z-0 flex-1 flex flex-col overflow-x-clip">
               <AnimatePresence mode="wait">
                 {route.view === 'library' && (
                   <motion.div

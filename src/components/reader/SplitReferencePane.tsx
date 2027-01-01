@@ -245,7 +245,7 @@ export const SplitReferencePane: React.FC<SplitReferencePaneProps> = ({
 
   return (
     <div
-      className="glass-surface flex flex-col h-full border-y-0 border-e-0 daf-anim-slide-inline"
+      className="lg-drawer flex flex-col h-full border-y-0 border-e-0 daf-anim-slide-inline"
     >
       {/* Top Reference Selector & Controls */}
       <div

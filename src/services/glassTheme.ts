@@ -632,6 +632,10 @@ export interface ComputedGlassVars {
   btnDimStrength: string;
   glassSurfaceBg: string;
   glassPopoverBg: string;
+  readerBarBg: string;
+  readerTileBg: string;
+  readerPopoverBg: string;
+  readerChromeBlur: string;
   barTintBg: string;
   barBlur: string;
   surfaceAlpha: string;
@@ -658,7 +662,15 @@ export function computeGlassVars(
   prefs: Pick<
     WorkspacePreferences,
     'glassType' | 'surfaceOpacity' | 'cornerStyle' | 'tileStyle' | 'accentOverride' | 'fontScalePct'
-  > & { buttonBlur?: number; buttonDim?: number; tintGlassWithTheme?: boolean; simpleMode?: boolean }
+  > & {
+    popupOpacity?: number;
+    readerUiOpacity?: number;
+    readerUiDim?: number;
+    buttonBlur?: number;
+    buttonDim?: number;
+    tintGlassWithTheme?: boolean;
+    simpleMode?: boolean;
+  }
 ): ComputedGlassVars {
   const t = theme.tokens;
   const glassType = resolveGlassType(prefs.glassType);
@@ -683,6 +695,8 @@ export function computeGlassVars(
   const accentGlow = hexToRgba(accentPrimary, t.isDark ? 0.34 : 0.22);
 
   const opacity = clampNumber(prefs.surfaceOpacity, 1, 100, 50);
+  const popupOpacity = clampNumber(prefs.popupOpacity, 1, 100, 82);
+  const readerUiDim = clampNumber(prefs.readerUiDim, 0, 100, 0);
   const strongOpacity = Math.min(100, opacity + 14);
   const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(4, opacity - 36) : Math.max(4, opacity - 8);
 
@@ -694,10 +708,11 @@ export function computeGlassVars(
       : fallbackBlur;
   const dim = clampNumber(prefs.buttonDim, 0, 100, 0);
   const dimRatio = Math.max(0, Math.min(1, dim / 100));
+  const readerDimRatio = Math.max(0, Math.min(1, readerUiDim / 100));
   const opacityAlpha = Math.max(0.01, Math.min(1, opacity / 100));
   const frostDelta = GLASS_TYPE_ALPHA_DELTA[glassType];
   const effectivePanelAlpha = Math.max(0.02, Math.min(0.98, opacityAlpha + frostDelta * (0.35 + opacityAlpha * 0.65)));
-  const popoverAlpha = Math.max(0.42, Math.min(0.97, 0.58 + opacityAlpha * 0.34 + frostDelta * 0.45));
+  const popoverAlpha = Math.max(0.08, Math.min(0.99, popupOpacity / 100 + frostDelta * 0.25));
   const tintOn = Boolean(prefs.tintGlassWithTheme);
 
   // Blend glass directly with active theme surface so themes (Forest, Rose, Sepia, etc.) color glass & sidemenu
@@ -727,10 +742,58 @@ export function computeGlassVars(
     ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '11%' : '6%'}, ${panelSurfaceBase})`
     : panelSurfaceBase;
 
-  const glassPopoverBase = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${Math.max(0.45, Math.min(0.98, popoverAlpha + dimRatio * 0.2)).toFixed(2)})`;
+  const glassPopoverBase = `rgba(${dimDarkenedR}, ${dimDarkenedG}, ${dimDarkenedB}, ${Math.max(0.08, Math.min(0.99, popoverAlpha + dimRatio * 0.14)).toFixed(2)})`;
   const glassPopoverBg = tintOn
-    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '10%' : '5%'}, ${glassPopoverBase})`
+    ? `color-mix(in srgb, ${accentPrimary} ${t.isDark ? '8%' : '4%'}, ${glassPopoverBase})`
     : glassPopoverBase;
+
+  // Dedicated reader chrome opacity & dimming — dramatic, unmistakable range in both light & dark themes
+  const rdrOpacity = clampNumber(prefs.readerUiOpacity, 1, 100, 84);
+  const rdrOpacityFrac = Math.max(0.01, Math.min(1, rdrOpacity / 100));
+  const rdrDarkMix = Math.pow(readerDimRatio, 0.85);
+  // Push RGB aggressively toward pure obsidian/black even on dark themes so dimming is clearly visible 0 -> 100%
+  const targetR = t.isDark ? 0 : 8;
+  const targetG = t.isDark ? 0 : 10;
+  const targetB = t.isDark ? 0 : 18;
+  const rdrR = Math.round(themeSurfaceRgb.r * (1 - rdrDarkMix) + targetR * rdrDarkMix);
+  const rdrG = Math.round(themeSurfaceRgb.g * (1 - rdrDarkMix) + targetG * rdrDarkMix);
+  const rdrB = Math.round(themeSurfaceRgb.b * (1 - rdrDarkMix) + targetB * rdrDarkMix);
+  // On dark themes also give a clear dark-veil lift when dimming is high, while keeping opacity slider dominant
+  const rdrDimAlphaBoost = t.isDark ? readerDimRatio * 0.48 : readerDimRatio * 0.42;
+  const rdrBarAlpha = Math.max(0.02, Math.min(0.99, rdrOpacityFrac + rdrDimAlphaBoost * (1 - rdrOpacityFrac * 0.45)));
+  const rdrTileAlpha = Math.max(
+    0.02,
+    Math.min(0.98, rdrOpacityFrac * (t.isDark ? 0.82 : 0.88) + rdrDimAlphaBoost * (1 - rdrOpacityFrac * 0.35))
+  );
+  const rdrPopAlpha = Math.max(
+    0.04,
+    Math.min(1.0, rdrOpacityFrac * 1.06 + rdrDimAlphaBoost * 0.35)
+  );
+  // Scale blur smoothly with opacity so low opacity looks genuinely crystal-clear transparent
+  const rdrBlurPx = Math.round(Math.max(0, Math.min(32, blur * (0.12 + rdrOpacityFrac * 0.88))));
+  const readerChromeBlur = `${rdrBlurPx}px`;
+
+  // In dark mode at low dimming, lift the base slightly into luminous frosted slate so 0% vs 100% dimming has vivid contrast
+  const rdrLightBaseR = t.isDark ? Math.round((themeSurfaceRgb.r + (96 - themeSurfaceRgb.r) * 0.42) * (1 - rdrDarkMix)) : rdrR;
+  const rdrLightBaseG = t.isDark ? Math.round((themeSurfaceRgb.g + (116 - themeSurfaceRgb.g) * 0.42) * (1 - rdrDarkMix)) : rdrG;
+  const rdrLightBaseB = t.isDark ? Math.round((themeSurfaceRgb.b + (156 - themeSurfaceRgb.b) * 0.42) * (1 - rdrDarkMix)) : rdrB;
+  const finalR = t.isDark ? Math.max(0, rdrLightBaseR) : rdrR;
+  const finalG = t.isDark ? Math.max(0, rdrLightBaseG) : rdrG;
+  const finalB = t.isDark ? Math.max(0, rdrLightBaseB) : rdrB;
+
+  const readerBarBase = `rgba(${finalR}, ${finalG}, ${finalB}, ${rdrBarAlpha.toFixed(2)})`;
+  const readerTileBase = `rgba(${finalR}, ${finalG}, ${finalB}, ${rdrTileAlpha.toFixed(2)})`;
+  const readerPopoverBase = `rgba(${finalR}, ${finalG}, ${finalB}, ${rdrPopAlpha.toFixed(2)})`;
+  const readerTintPct = Math.round((t.isDark ? 10 : 6) * (1 - rdrDarkMix * 0.85));
+  const readerBarBg = tintOn && readerTintPct > 0
+    ? `color-mix(in srgb, ${accentPrimary} ${readerTintPct}%, ${readerBarBase})`
+    : readerBarBase;
+  const readerTileBg = tintOn && readerTintPct > 0
+    ? `color-mix(in srgb, ${accentPrimary} ${Math.min(14, readerTintPct + 3)}%, ${readerTileBase})`
+    : readerTileBase;
+  const readerPopoverBg = tintOn && readerTintPct > 0
+    ? `color-mix(in srgb, ${accentPrimary} ${Math.max(2, readerTintPct - 2)}%, ${readerPopoverBase})`
+    : readerPopoverBase;
 
   // Taskbars and toolbars keep readable contrast & respond clearly to buttonDim, buttonBlur & theme palette
   let barBaseBg: string;
@@ -781,6 +844,10 @@ export function computeGlassVars(
     btnDimStrength: `${Math.round(dim)}%`,
     glassSurfaceBg,
     glassPopoverBg,
+    readerBarBg,
+    readerTileBg,
+    readerPopoverBg,
+    readerChromeBlur,
     barTintBg,
     barBlur,
     surfaceAlpha: `${Math.round(opacity)}%`,

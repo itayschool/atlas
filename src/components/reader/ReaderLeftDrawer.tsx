@@ -246,7 +246,7 @@ export const ReaderLeftDrawer: React.FC<ReaderLeftDrawerProps> = ({
 
   return (
     <div
-      className="glass-surface flex flex-col h-full min-w-0 overflow-hidden border-y-0 border-s-0"
+      className="lg-drawer flex flex-col h-full min-w-0 overflow-hidden border-y-0 border-s-0"
     >
       {/* Tabs header */}
       <div

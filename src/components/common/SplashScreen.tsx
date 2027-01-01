@@ -55,7 +55,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     if (!visible) return;
     const baseMs = Math.max(500, Math.min(4500, Number.isFinite(durationMs) ? durationMs : 1200));
     const clamped = previewNonce > 0 ? Math.max(2200, baseMs) : baseMs;
-    const timer = window.setTimeout(() => setVisible(false), clamped);
+    let timer = 0;
+    const rafId = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setVisible(false), clamped);
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         setVisible(false);
@@ -63,7 +66,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      window.clearTimeout(timer);
+      window.cancelAnimationFrame(rafId);
+      if (timer) window.clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
   }, [visible, durationMs, previewNonce]);
@@ -99,41 +103,45 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           exit={{ opacity: 0, scale: rm ? 1 : 1.03 }}
           transition={{ duration: rm ? 0.14 : 0.44, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[120] w-full h-dvh flex flex-col items-center justify-center safe-px select-none cursor-pointer overflow-hidden"
-          style={{ backgroundColor: 'var(--bg-canvas)' }}
+          className="fixed inset-0 z-[120] w-full h-dvh flex flex-col items-center justify-center safe-px select-none cursor-pointer overflow-visible"
+          style={{ backgroundColor: 'transparent' }}
         >
-          {/* Opaque current wallpaper layer so homepage never bleeds through */}
-          {wallpaperUrl ? (
-            <img
-              src={encodeURI(wallpaperUrl)}
-              alt=""
-              draggable={false}
-              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
-            />
-          ) : (
+          {/* Opaque current wallpaper layer bleeding past display cutouts so blank bars never appear */}
+          <div className="atlas-edge-bg" style={{ backgroundColor: 'var(--bg-canvas)' }} aria-hidden="true">
+            {wallpaperUrl ? (
+              <img
+                src={encodeURI(wallpaperUrl)}
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                className="w-full h-full object-cover object-center pointer-events-none"
+              />
+            ) : (
+              <div
+                className="w-full h-full pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(circle at 22% 18%, var(--mesh-a), transparent 48%), radial-gradient(circle at 78% 26%, var(--mesh-b), transparent 44%), var(--bg-canvas)',
+                }}
+              />
+            )}
+
+            {/* Style-matched atmospheric scrim */}
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  'radial-gradient(circle at 22% 18%, var(--mesh-a), transparent 48%), radial-gradient(circle at 78% 26%, var(--mesh-b), transparent 44%), var(--bg-canvas)',
+                  styleId === 'logo-spotlight'
+                    ? 'rgba(2, 6, 16, 0.78)'
+                    : styleId === 'columbia-shine'
+                      ? 'rgba(3, 7, 18, 0.62)'
+                      : styleId === 'minimal-fade'
+                        ? 'rgba(4, 8, 20, 0.44)'
+                        : 'rgba(4, 8, 20, 0.56)',
               }}
             />
-          )}
-
-          {/* Style-matched atmospheric scrim */}
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                styleId === 'logo-spotlight'
-                  ? 'rgba(2, 6, 16, 0.78)'
-                  : styleId === 'columbia-shine'
-                    ? 'rgba(3, 7, 18, 0.62)'
-                    : styleId === 'minimal-fade'
-                      ? 'rgba(4, 8, 20, 0.44)'
-                      : 'rgba(4, 8, 20, 0.56)',
-            }}
-          />
+          </div>
 
           {/* Center Emblem + Brand Lockup */}
           <div className="relative z-10 flex flex-col items-center text-center">
@@ -426,6 +434,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                 <img
                   src="./icons/app-icon.svg"
                   alt="Atlas icon"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
                   draggable={false}
                   className="w-full h-full object-cover"
                 />

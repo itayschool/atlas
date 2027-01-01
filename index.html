@@ -14,15 +14,29 @@
   <meta name="apple-mobile-web-app-title" content="Atlas · אטלס" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icons/app-icon.svg" />
+  <link rel="preload" as="image" href="./icons/app-icon.svg" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
     href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Miriam+Libre:wght@400;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700&family=Varela+Round&display=swap"
   />
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Heebo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    />
+  </noscript>
 </head>
-<body>
-  <div id="root"></div>
+<body style="margin:0;background:#040814">
+  <div id="root">
+    <div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#040814;color:#fff;font-family:system-ui,-apple-system,sans-serif">
+      <img src="./icons/app-icon.svg" alt="Atlas" width="88" height="88" fetchpriority="high" decoding="sync" style="border-radius:26px;box-shadow:0 24px 56px -12px rgba(0,0,0,.6),0 0 36px rgba(59,130,246,.38)" />
+      <div style="margin-top:24px;font-size:44px;font-weight:700;letter-spacing:.14em;direction:ltr">ATLAS</div>
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

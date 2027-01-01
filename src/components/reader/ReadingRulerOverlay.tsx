@@ -198,7 +198,7 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerOverlayProps> = ({
           borderBottom: '1.5px solid color-mix(in srgb, var(--accent-primary) 72%, transparent)',
         }}
       />
-      {/* Ergonomic touch drag handle (locks touch-action: none so upward/downward finger drags stay silky smooth) */}
+      {/* Ergonomic touch drag handle (zero transform transition so it stays 1:1 locked to the ruler band) */}
       <div
         ref={handleRef}
         data-testid="reading-ruler-handle"
@@ -206,7 +206,7 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerOverlayProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="pointer-events-auto absolute top-0 end-2.5 h-11 min-w-[44px] px-2.5 rounded-full flex items-center justify-center cursor-ns-resize shadow-md border will-change-transform active:scale-95 transition-transform"
+        className="group pointer-events-auto absolute top-0 end-2.5 h-11 min-w-[44px] px-2.5 rounded-full flex items-center justify-center cursor-ns-resize shadow-md border will-change-transform"
         style={{
           touchAction: 'none',
           backgroundColor: 'var(--glass-popover-bg)',
@@ -214,7 +214,7 @@ export const ReadingRulerOverlay: React.FC<ReadingRulerOverlayProps> = ({
           color: 'var(--accent-primary)',
         }}
       >
-        <GripHorizontal className="w-4 h-4" />
+        <GripHorizontal className="w-4 h-4 transition-transform duration-100 group-active:scale-90" />
       </div>
     </div>
   );

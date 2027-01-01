@@ -2,10 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
-  Calculator,
-  Languages,
   Menu,
-  Search,
   Settings,
 } from 'lucide-react';
 import { BUILTIN_BUTTON_CATALOG, resolveBuiltinButton } from '../../data/buttonCatalog';
@@ -62,6 +59,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
 
   const resolvedCalc = useMemo(() => {
     const spec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_calc')!;
+    return resolveBuiltinButton(spec, preferences.buttonOverrides);
+  }, [preferences.buttonOverrides]);
+
+  const resolvedSearch = useMemo(() => {
+    const spec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_search')!;
+    return resolveBuiltinButton(spec, preferences.buttonOverrides);
+  }, [preferences.buttonOverrides]);
+
+  const resolvedLang = useMemo(() => {
+    const spec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_language')!;
     return resolveBuiltinButton(spec, preferences.buttonOverrides);
   }, [preferences.buttonOverrides]);
 
@@ -142,7 +149,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                   className="h-6.5 w-6.5 rounded-[7px] shadow-[0_2px_10px_rgba(37,99,235,0.35)] shrink-0"
                   draggable={false}
                 />
-                <span className="font-display text-[14px] sm:text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)] whitespace-nowrap">
+                <span className="hidden min-[380px]:inline font-display text-[14px] sm:text-[15px] font-bold tracking-[0.04em] text-[var(--text-primary)] whitespace-nowrap">
                   {isHe ? copy.appName : 'Atlas'}
                 </span>
               </button>
@@ -184,16 +191,29 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
           {/* End Utility Cluster (tight, balanced spacing) */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Search Button */}
-            {preferences.topBarShowSearch && (
+            {!resolvedSearch.hidden && preferences.topBarShowSearch && (
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
-                aria-label={copy.commandShortcut}
+                aria-label={isHe ? resolvedSearch.labelHe : resolvedSearch.labelEn}
+                title={
+                  resolvedSearch.shortcut
+                    ? `${isHe ? resolvedSearch.labelHe : resolvedSearch.labelEn} (${resolvedSearch.shortcut})`
+                    : isHe
+                      ? resolvedSearch.labelHe
+                      : resolvedSearch.labelEn
+                }
                 className="h-9 w-9 sm:w-auto rounded-full px-0 sm:px-3 flex items-center justify-center gap-1.5 text-[12.5px] font-medium cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--fill-hover)] transition-colors whitespace-nowrap"
+                style={{
+                  ...(resolvedSearch.bgColor ? { backgroundColor: resolvedSearch.bgColor } : {}),
+                  ...(resolvedSearch.textColor ? { color: resolvedSearch.textColor } : {}),
+                }}
               >
-                <Search className="w-[15px] h-[15px] shrink-0" strokeWidth={2} />
+                <ButtonIconGlyph icon={resolvedSearch.icon} className="w-[15px] h-[15px] shrink-0" />
                 {preferences.topBarShowLabels && (
-                  <span className="hidden md:inline reader-landscape-compact-hide">{copy.commandShortcut}</span>
+                  <span className="hidden md:inline reader-landscape-compact-hide">
+                    {isHe ? resolvedSearch.labelHe : resolvedSearch.labelEn}
+                  </span>
                 )}
               </button>
             )}
@@ -205,21 +225,26 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer }) => {
                 active={calcActive}
                 onClick={toggleCalculator}
                 size="sm"
-                className="hidden sm:inline-flex h-9 w-9 border-transparent shadow-none"
+                className="inline-flex h-9 w-9 border-transparent shadow-none"
               >
-                <Calculator className="w-[16px] h-[16px]" strokeWidth={1.9} />
+                <ButtonIconGlyph icon={resolvedCalc.icon} className="w-[16px] h-[16px]" />
               </LiquidOrb>
             )}
 
           {/* Language Toggle Pill */}
-          {preferences.topBarShowLanguage && (
+          {!resolvedLang.hidden && preferences.topBarShowLanguage && (
             <button
               type="button"
               onClick={toggleLanguage}
-              aria-label={copy.languageLabel}
-              className="hidden sm:inline-flex h-9 rounded-full px-2.5 items-center gap-1 text-[12px] font-semibold cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--fill-hover)] transition-colors whitespace-nowrap"
+              aria-label={isHe ? resolvedLang.labelHe : resolvedLang.labelEn}
+              title={isHe ? resolvedLang.labelHe : resolvedLang.labelEn}
+              className="inline-flex h-9 rounded-full px-2 sm:px-2.5 items-center gap-1 text-[11.5px] sm:text-[12px] font-semibold cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--fill-hover)] transition-colors whitespace-nowrap"
+              style={{
+                ...(resolvedLang.bgColor ? { backgroundColor: resolvedLang.bgColor } : {}),
+                ...(resolvedLang.textColor ? { color: resolvedLang.textColor } : {}),
+              }}
             >
-              <Languages className="w-3.5 h-3.5" strokeWidth={1.85} />
+              <ButtonIconGlyph icon={resolvedLang.icon} className="w-3.5 h-3.5 shrink-0" />
               {preferences.topBarShowLabels && <span>{isHe ? 'EN' : 'עב'}</span>}
             </button>
           )}

@@ -67,6 +67,9 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   customThemes: [],
   glassType: 'frosted',
   surfaceOpacity: 50,
+  popupOpacity: 82,
+  readerUiOpacity: 84,
+  readerUiDim: 0,
   cornerStyle: 'squircle',
   tileStyle: 'glass',
   accentOverride: '',
@@ -164,6 +167,9 @@ function loadPreferences(): WorkspacePreferences {
       customThemes: Array.isArray(parsed.customThemes) ? parsed.customThemes : [],
       glassType: resolveGlassType(parsed.glassType ?? parsed.glassIntensity),
       surfaceOpacity: Math.round(clampNumber(parsed.surfaceOpacity, 1, 100, 50)),
+      popupOpacity: Math.round(clampNumber(parsed.popupOpacity, 1, 100, 82)),
+      readerUiOpacity: Math.round(clampNumber(parsed.readerUiOpacity, 1, 100, 84)),
+      readerUiDim: Math.round(clampNumber(parsed.readerUiDim, 0, 100, 0)),
       cornerStyle:
         parsed.cornerStyle === 'sharp' ||
         parsed.cornerStyle === 'rounded' ||
@@ -620,6 +626,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         !preferences.simpleMode &&
         preferences.buttonDim >= 42
     );
+    html.classList.toggle(
+      'reader-dim-dark',
+      !activeTheme.tokens.isDark &&
+        !preferences.simpleMode &&
+        preferences.readerUiDim >= 38
+    );
     html.style.colorScheme = activeTheme.tokens.isDark ? 'dark' : 'light';
     html.style.backgroundColor = activeTheme.tokens.bgCanvas;
     document.body.style.backgroundColor = activeTheme.tokens.bgCanvas;
@@ -646,6 +658,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     html.style.setProperty('--btn-dim-bg', g.btnDimBg);
     html.style.setProperty('--glass-surface-bg', g.glassSurfaceBg);
     html.style.setProperty('--glass-popover-bg', g.glassPopoverBg);
+    html.style.setProperty('--reader-bar-bg', g.readerBarBg);
+    html.style.setProperty('--reader-tile-bg', g.readerTileBg);
+    html.style.setProperty('--reader-popover-bg', g.readerPopoverBg);
+    html.style.setProperty('--reader-chrome-blur', g.readerChromeBlur);
     html.style.setProperty('--bar-tint-bg', g.barTintBg);
     html.style.setProperty('--bar-blur', g.barBlur);
     html.style.setProperty('--surface-alpha', g.surfaceAlpha);
@@ -679,6 +695,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.reduceMotion,
     preferences.glassType,
     preferences.surfaceOpacity,
+    preferences.popupOpacity,
+    preferences.readerUiOpacity,
+    preferences.readerUiDim,
     preferences.buttonBlur,
     preferences.buttonDim,
     preferences.liquidGlassEnabled,
@@ -1141,6 +1160,27 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
+      if (route.view !== 'reader') {
+        const searchSpec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_search');
+        if (searchSpec) {
+          const resolvedSearch = resolveBuiltinButton(searchSpec, preferences.buttonOverrides);
+          if (!resolvedSearch.hidden && matchesShortcutEvent(e, resolvedSearch.shortcut)) {
+            e.preventDefault();
+            setCommandPaletteOpen(true);
+            return;
+          }
+        }
+        const langSpec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'lib_language');
+        if (langSpec) {
+          const resolvedLang = resolveBuiltinButton(langSpec, preferences.buttonOverrides);
+          if (!resolvedLang.hidden && matchesShortcutEvent(e, resolvedLang.shortcut)) {
+            e.preventDefault();
+            toggleLanguage();
+            return;
+          }
+        }
+      }
+
       if (route.view === 'reader') {
         const tiktekSpec = BUILTIN_BUTTON_CATALOG.find((b) => b.id === 'rdr_tiktek');
         if (tiktekSpec) {
@@ -1160,7 +1200,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.buttonOverrides,
     preferences.customButtons,
     route.view,
+    setCommandPaletteOpen,
     toggleCalculator,
+    toggleLanguage,
   ]);
 
   const value: WorkspaceContextValue = {

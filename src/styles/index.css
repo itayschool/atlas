@@ -121,6 +121,7 @@ html.no-smooth-scroll {
 html,
 body,
 #root {
+  min-height: 100lvh;
   min-height: 100dvh;
   margin: 0;
   padding: 0;
@@ -133,10 +134,20 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Prevent horizontal overflow and mobile pull-to-refresh without breaking sticky positioning */
+/* Prevent mobile pull-to-refresh without clipping fixed edge-bleed backgrounds into camera cutouts */
 body {
-  overflow-x: clip;
   overscroll-behavior-y: none;
+}
+
+/* Full-bleed fixed wallpaper/backdrop extending past display cutouts (portrait top, landscape sides) */
+.atlas-edge-bg {
+  position: fixed;
+  top: calc(-1 * max(env(safe-area-inset-top, 0px), 72px));
+  right: calc(-1 * max(env(safe-area-inset-right, 0px), 72px));
+  bottom: calc(-1 * max(env(safe-area-inset-bottom, 0px), 72px));
+  left: calc(-1 * max(env(safe-area-inset-left, 0px), 72px));
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .font-display {
@@ -681,10 +692,10 @@ html:not(.dark):not(.dim-buttons-dark).glass-type-frosted:not(.no-liquid-glass):
   border-color: color-mix(in srgb, var(--text-primary) 13%, rgba(255, 255, 255, 0.72)) !important;
 }
 
-/* Keep floating popovers & side menu crisp and easy to read over busy content */
+/* Keep floating popovers, TOC drawer & side menu crisp and directly controlled by popupOpacity */
 html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
 html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
-  background-color: color-mix(in srgb, var(--glass-popover-bg) 88%, transparent) !important;
+  background-color: var(--glass-popover-bg) !important;
 }
 
 /* Frosted Glass: smooth former classic blur glass applied uniformly to ALL UI elements */
@@ -725,6 +736,46 @@ html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
   border: 1px solid var(--border-hairline);
   color: var(--text-primary);
   box-shadow: var(--lg-shadow);
+}
+
+/* ── Dedicated Reader Chrome Opacity, Blur & Dimming Controls ──
+   Specificity explicitly matches and beats html.glass-type-(liquid|frosted):not(.no-liquid-glass):not(.simple-mode)
+   nested rules so both sliders produce immediate, unmistakable visual feedback across every reader element. */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-bar, .lg-bar-tint),
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-bar, .lg-bar-tint),
+html:not(.simple-mode) .reader-shell :is(.glass-bar, .lg-bar-tint),
+.reader-shell :is(.glass-bar, .lg-bar-tint) {
+  background-color: var(--reader-bar-bg) !important;
+  -webkit-backdrop-filter: blur(var(--reader-chrome-blur)) saturate(165%) !important;
+  backdrop-filter: blur(var(--reader-chrome-blur)) saturate(165%) !important;
+}
+
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-bar, .lg-bar-tint, .lg-optical-pill, .lg-popover, .lg-drawer, .glass-sheet) :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented),
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-bar, .lg-bar-tint, .lg-optical-pill, .lg-popover, .lg-drawer, .glass-sheet) :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented),
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented),
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented),
+.reader-shell :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented) {
+  background-color: var(--reader-tile-bg) !important;
+}
+
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.lg-popover, .lg-drawer, .glass-sheet),
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .reader-shell :is(.lg-popover, .lg-drawer, .glass-sheet),
+html:not(.simple-mode) .reader-shell :is(.lg-popover, .lg-drawer, .glass-sheet),
+.reader-shell :is(.lg-popover, .lg-drawer, .glass-sheet) {
+  background-color: var(--reader-popover-bg) !important;
+  -webkit-backdrop-filter: blur(var(--reader-chrome-blur)) saturate(170%) !important;
+  backdrop-filter: blur(var(--reader-chrome-blur)) saturate(170%) !important;
+}
+
+/* Keep reader text & icons crisp when Reader Dimming darkens chrome in a light theme */
+html.reader-dim-dark .reader-shell :is(.glass-bar, .lg-bar-tint, .lg-popover, .lg-drawer, .glass-sheet),
+html.reader-dim-dark .reader-shell :is(.glass-bar, .lg-bar-tint, .lg-popover, .lg-drawer, .glass-sheet) :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active), .glass-segmented) {
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  --text-primary: #f8fafc;
+  --text-secondary: rgba(226, 232, 240, 0.90);
+  --text-muted: rgba(203, 213, 225, 0.76);
+  --separator: rgba(255, 255, 255, 0.18);
 }
 
 /* ── Shadow Depth, Border Contrast & Hover Motion Modifiers ── */

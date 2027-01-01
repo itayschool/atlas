@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ImagePlus, MoreHorizontal, RotateCcw, Trash2, X } from 'lucide-react';
+import { MoreHorizontal, RotateCcw, Trash2, X } from 'lucide-react';
 import {
   BUILTIN_BUTTON_CATALOG,
   getCustomButtonsForZone,
@@ -128,47 +128,11 @@ export const BookCard: React.FC<BookCardProps> = ({
         >
           {!isTrashView ? (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  coverInputRef.current?.click();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-start rounded-full hover:bg-white/15 min-h-[36px] cursor-pointer transition-colors"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                <ImagePlus className="w-4 h-4 shrink-0" />
-                <span className="truncate">
-                  {book.coverUpdatedAt
-                    ? isHe
-                      ? 'החלפת תמונת כריכה'
-                      : 'Change Cover'
-                    : isHe
-                      ? 'הוספת תמונת כריכה'
-                      : 'Set Cover Image'}
-                </span>
-              </button>
-              {book.coverUpdatedAt && typeof book.id === 'number' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    if (typeof book.id === 'number') void resetBookCover(book.id);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-start rounded-full hover:bg-white/15 min-h-[36px] cursor-pointer transition-colors"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <X className="w-4 h-4 shrink-0" />
-                  <span className="truncate">
-                    {isHe ? 'איפוס כריכה' : 'Reset Cover'}
-                  </span>
-                </button>
-              )}
-              <div className="my-1 border-t border-[var(--separator)]" />
               {resolvedMenuButtons.map((btn) => {
                 if (btn.hidden) return null;
                 const label = preferences.language === 'he' ? btn.labelHe : btn.labelEn;
                 const isTrashBtn = btn.id === 'card_trash';
+                const isCoverBtn = btn.id === 'card_cover';
                 return (
                   <React.Fragment key={btn.id}>
                     {isTrashBtn && <div className="my-1 border-t border-[var(--separator)]" />}
@@ -176,7 +140,8 @@ export const BookCard: React.FC<BookCardProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        if (btn.id === 'card_rename') onRequestRename(book);
+                        if (isCoverBtn) coverInputRef.current?.click();
+                        else if (btn.id === 'card_rename') onRequestRename(book);
                         else if (btn.id === 'card_tags') onRequestTags(book);
                         else if (btn.id === 'card_trash' && typeof book.id === 'number') {
                           void trashBook(book.id);
@@ -193,6 +158,23 @@ export const BookCard: React.FC<BookCardProps> = ({
                       <ButtonIconGlyph icon={btn.icon} />
                       <span className="truncate">{label}</span>
                     </button>
+                    {isCoverBtn && book.coverUpdatedAt && typeof book.id === 'number' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          if (typeof book.id === 'number') void resetBookCover(book.id);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-start rounded-full hover:bg-white/15 min-h-[36px] cursor-pointer transition-colors"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <X className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                          {isHe ? 'איפוס כריכה' : 'Reset Cover'}
+                        </span>
+                      </button>
+                    )}
+                    {isCoverBtn && <div className="my-1 border-t border-[var(--separator)]" />}
                   </React.Fragment>
                 );
               })}
