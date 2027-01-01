@@ -90,7 +90,7 @@ const AppShell: React.FC = () => {
     <div
       ref={shellRef}
       className={`relative w-full ${
-        isReader ? 'h-dvh overflow-hidden' : 'min-h-dvh'
+        isReader ? 'h-dvh overflow-hidden' : 'min-h-dvh min-h-[100lvh]'
       } flex flex-col transition-colors duration-300 ${
         resolvedWallpaperUrl && !preferences.simpleMode ? 'has-wallpaper' : ''
       }`}
@@ -180,7 +180,11 @@ const AppShell: React.FC = () => {
         {resolvedWallpaperUrl && !preferences.simpleMode ? (
           <img
             key={resolvedWallpaperUrl}
-            src={encodeURI(resolvedWallpaperUrl)}
+            src={
+              resolvedWallpaperUrl.startsWith('data:') || resolvedWallpaperUrl.startsWith('blob:')
+                ? resolvedWallpaperUrl
+                : encodeURI(resolvedWallpaperUrl)
+            }
             alt=""
             decoding="async"
             draggable={false}

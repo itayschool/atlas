@@ -8,11 +8,15 @@ import {
   AlignRight,
   Bold,
   Calendar,
+  CaseSensitive,
   CheckSquare,
   ChevronDown,
+  Code2,
   Copy,
   Download,
+  Eye,
   FilePlus2,
+  FileSliders,
   Heading1,
   Image as ImageIcon,
   IndentDecrease,
@@ -26,6 +30,10 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  MoveVertical,
+  Omega,
+  Paintbrush,
+  PenLine,
   Plus,
   Printer,
   Quote,
@@ -39,6 +47,7 @@ import {
   Subscript,
   Superscript,
   Table2,
+  Trash2,
   Underline,
   Undo2,
   X,
@@ -48,15 +57,25 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { triggerTextDownload } from '../../services/markdownExport';
 import { exportHtmlToDocxDownload, exportHtmlToPdfPrint } from '../../services/docsExport';
 import {
+  DOC_PAPER_STYLES,
+  DOC_SPECIAL_SYMBOLS,
   DOC_TEMPLATES,
   buildCalloutHtml,
   buildChecklistItemHtml,
+  buildCodeBlockHtml,
   buildExportHtmlDocument,
+  buildFootnoteMarkerHtml,
+  buildFootnoteNoteHtml,
+  buildPageBreakHtml,
   buildTableHtml,
   computeDocStats,
+  computeNextFootnoteNumber,
   countTextOccurrences,
   escapeRegex,
+  transformTextCase,
   type DocHeadingItem,
+  type DocPaperTone,
+  type TextCaseMode,
 } from '../../services/docsTemplates';
 import type { BookMeta } from '../../types/library';
 
@@ -69,8 +88,23 @@ interface DocsEditorPanelProps {
 }
 
 const SANITIZE_CONFIG = {
-  ADD_TAGS: ['input', 'div'],
-  ADD_ATTR: ['type', 'checked', 'data-doc-check', 'data-doc-callout', 'target', 'rel', 'dir', 'style'],
+  ADD_TAGS: ['input', 'div', 'sup', 'code', 'pre'],
+  ADD_ATTR: [
+    'type',
+    'checked',
+    'contenteditable',
+    'data-doc-check',
+    'data-doc-callout',
+    'data-doc-pagebreak',
+    'data-doc-footnote',
+    'data-doc-footnote-note',
+    'colspan',
+    'rowspan',
+    'target',
+    'rel',
+    'dir',
+    'style',
+  ],
 };
 
 const DOC_TEXT_PRESETS = ['#0F172A', '#FFFFFF', '#2563EB', '#DC2626', '#059669', '#D97706', '#7C3AED', '#475569'];
@@ -118,7 +152,18 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
   const [activeBlock, setActiveBlock] = useState('p');
 
   // Popovers & helper panels
-  const [openMenu, setOpenMenu] = useState<'none' | 'insert' | 'templates' | 'export' | 'table' | 'wordGoal'>('none');
+  const [openMenu, setOpenMenu] = useState<
+    | 'none'
+    | 'insert'
+    | 'templates'
+    | 'export'
+    | 'table'
+    | 'wordGoal'
+    | 'symbols'
+    | 'spacing'
+    | 'pageSetup'
+    | 'case'
+  >('none');
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [headings, setHeadings] = useState<DocHeadingItem[]>([]);
   const [findOpen, setFindOpen] = useState(false);
@@ -128,6 +173,30 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
   const [linkUrl, setLinkUrl] = useState('https://');
   const [linkLabel, setLinkLabel] = useState('');
   const [tableHover, setTableHover] = useState({ r: 3, c: 3 });
+  const [tableCustomRows, setTableCustomRows] = useState('3');
+  const [tableCustomCols, setTableCustomCols] = useState('3');
+  const [tableIncludeHeader, setTableIncludeHeader] = useState(true);
+  const [activeTableCell, setActiveTableCell] = useState(false);
+  const activeCellRef = useRef<HTMLTableCellElement | null>(null);
+
+  // Google Docs page & typography controls
+  const [lineHeight, setLineHeight] = useState<number>(1.65);
+  const [paperTone, setPaperTone] = useState<DocPaperTone>('default');
+  const [pageWidth, setPageWidth] = useState<'standard' | 'wide' | 'full'>('standard');
+  const [pageMargin, setPageMargin] = useState<'narrow' | 'normal' | 'wide'>('normal');
+  const [docHeaderText, setDocHeaderText] = useState('');
+  const [docFooterText, setDocFooterText] = useState('');
+  const [previewMode, setPreviewMode] = useState(false);
+  const [copiedFormat, setCopiedFormat] = useState<{
+    bold: boolean;
+    italic: boolean;
+    underline: boolean;
+    strike: boolean;
+    color: string;
+    hilite: string;
+  } | null>(null);
+
+  const activePaper = DOC_PAPER_STYLES.find((p) => p.id === paperTone) ?? DOC_PAPER_STYLES[0];
 
   const stats = computeDocStats(plainText);
   const findMatches = countTextOccurrences(plainText, findQuery);
@@ -263,6 +332,198 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
     exec('fontName', map[val] || map.default);
   };
 
+  const refreshActiveTableCell = useCallback(() => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editorRef.current) {
+      activeCellRef.current = null;
+      setActiveTableCell(false);
+      return;
+    }
+    const node = sel.anchorNode;
+    const el = node?.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node?.parentElement;
+    const cell = el?.closest('td, th') as HTMLTableCellElement | null;
+    if (cell && editorRef.current.contains(cell)) {
+      activeCellRef.current = cell;
+      setActiveTableCell(true);
+    } else {
+      activeCellRef.current = null;
+      setActiveTableCell(false);
+    }
+  }, []);
+
+  const mutateActiveTable = useCallback(
+    (action: 'addRowAbove' | 'addRowBelow' | 'delRow' | 'addColBefore' | 'addColAfter' | 'delCol' | 'toggleHeader' | 'delTable') => {
+      const cell = activeCellRef.current;
+      const root = editorRef.current;
+      if (!cell || !root || !root.contains(cell)) return;
+      const row = cell.parentElement as HTMLTableRowElement | null;
+      const table = cell.closest('table');
+      if (!row || !table) return;
+      const colIdx = cell.cellIndex;
+
+      if (action === 'delTable') {
+        const wrap = table.closest('.docs-table-wrap');
+        (wrap || table).remove();
+        activeCellRef.current = null;
+        setActiveTableCell(false);
+        scheduleSave(root.innerHTML);
+        return;
+      }
+
+      if (action === 'toggleHeader') {
+        const firstRow = table.rows[0];
+        if (!firstRow) return;
+        const isCurrentlyHead = firstRow.parentElement?.tagName === 'THEAD';
+        if (isCurrentlyHead) {
+          const tbody = table.tBodies[0] || table.createTBody();
+          const newTr = document.createElement('tr');
+          Array.from(firstRow.cells).forEach((c) => {
+            const td = document.createElement('td');
+            td.innerHTML = c.innerHTML || '&nbsp;';
+            newTr.appendChild(td);
+          });
+          tbody.insertBefore(newTr, tbody.firstChild);
+          firstRow.parentElement?.remove();
+        } else {
+          const thead = table.createTHead();
+          const newTr = document.createElement('tr');
+          Array.from(firstRow.cells).forEach((c) => {
+            const th = document.createElement('th');
+            th.innerHTML = c.innerHTML || '&nbsp;';
+            newTr.appendChild(th);
+          });
+          thead.appendChild(newTr);
+          firstRow.remove();
+        }
+        scheduleSave(root.innerHTML);
+        refreshActiveTableCell();
+        return;
+      }
+
+      if (action === 'addRowAbove' || action === 'addRowBelow') {
+        const colCount = row.cells.length;
+        const newTr = document.createElement('tr');
+        for (let i = 0; i < colCount; i++) {
+          const td = document.createElement('td');
+          td.innerHTML = '&nbsp;';
+          newTr.appendChild(td);
+        }
+        if (row.parentElement?.tagName === 'THEAD' && action === 'addRowBelow') {
+          const tbody = table.tBodies[0] || table.createTBody();
+          tbody.insertBefore(newTr, tbody.firstChild);
+        } else if (row.parentElement?.tagName === 'THEAD' && action === 'addRowAbove') {
+          row.parentElement.insertBefore(newTr, row);
+        } else if (action === 'addRowAbove') {
+          row.parentElement?.insertBefore(newTr, row);
+        } else {
+          row.parentElement?.insertBefore(newTr, row.nextSibling);
+        }
+        scheduleSave(root.innerHTML);
+        return;
+      }
+
+      if (action === 'delRow') {
+        if (table.rows.length <= 1) {
+          const wrap = table.closest('.docs-table-wrap');
+          (wrap || table).remove();
+          activeCellRef.current = null;
+          setActiveTableCell(false);
+        } else {
+          row.remove();
+          activeCellRef.current = null;
+          setActiveTableCell(false);
+        }
+        scheduleSave(root.innerHTML);
+        return;
+      }
+
+      if (action === 'addColBefore' || action === 'addColAfter') {
+        Array.from(table.rows).forEach((tr) => {
+          const isHead = tr.parentElement?.tagName === 'THEAD';
+          const newCell = document.createElement(isHead ? 'th' : 'td');
+          newCell.innerHTML = isHead ? '+' : '&nbsp;';
+          const refCell = tr.cells[colIdx] || null;
+          if (action === 'addColBefore') {
+            tr.insertBefore(newCell, refCell);
+          } else {
+            tr.insertBefore(newCell, refCell ? refCell.nextSibling : null);
+          }
+        });
+        scheduleSave(root.innerHTML);
+        return;
+      }
+
+      if (action === 'delCol') {
+        if (row.cells.length <= 1) {
+          const wrap = table.closest('.docs-table-wrap');
+          (wrap || table).remove();
+          activeCellRef.current = null;
+          setActiveTableCell(false);
+        } else {
+          Array.from(table.rows).forEach((tr) => {
+            if (tr.cells[colIdx]) tr.cells[colIdx].remove();
+          });
+          activeCellRef.current = null;
+          setActiveTableCell(false);
+        }
+        scheduleSave(root.innerHTML);
+      }
+    },
+    [refreshActiveTableCell, scheduleSave]
+  );
+
+  const handleApplyCase = (mode: TextCaseMode) => {
+    const el = editorRef.current;
+    if (!el) return;
+    restoreSelection();
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
+      pushToast(isHe ? 'סמן טקסט כדי לשנות אותיות' : 'Select text to change case', 'info');
+      setOpenMenu('none');
+      return;
+    }
+    const text = sel.toString();
+    document.execCommand('insertText', false, transformTextCase(text, mode));
+    scheduleSave(el.innerHTML);
+    setOpenMenu('none');
+  };
+
+  const handleInsertFootnote = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    const nextNum = computeNextFootnoteNumber(el.innerHTML);
+    restoreSelection();
+    document.execCommand('insertHTML', false, sanitizeDocHtml(buildFootnoteMarkerHtml(nextNum)));
+    const noteText = isHe ? 'הערת שוליים' : 'Footnote text';
+    if (!el.querySelector('[data-doc-footnote-note]')) {
+      el.innerHTML += `<hr class="my-4 border-[var(--border-hairline)]" />`;
+    }
+    el.innerHTML += sanitizeDocHtml(buildFootnoteNoteHtml(nextNum, noteText));
+    scheduleSave(el.innerHTML);
+    setOpenMenu('none');
+    pushToast(isHe ? `נוספה הערת שוליים [${nextNum}]` : `Added footnote [${nextNum}]`, 'success');
+  };
+
+  const handleToggleFormatPainter = () => {
+    if (copiedFormat) {
+      setCopiedFormat(null);
+      return;
+    }
+    const snapshot = {
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      underline: document.queryCommandState('underline'),
+      strike: document.queryCommandState('strikeThrough'),
+      color: String(document.queryCommandValue('foreColor') || ''),
+      hilite: String(document.queryCommandValue('hiliteColor') || ''),
+    };
+    setCopiedFormat(snapshot);
+    pushToast(
+      isHe ? 'העיצוב הועתק — סמן טקסט כדי להדביק' : 'Format copied — select text to apply',
+      'info'
+    );
+  };
+
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'checkbox') {
@@ -275,6 +536,22 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
         row.classList.toggle('opacity-60', cb.checked);
       }
       if (editorRef.current) scheduleSave(editorRef.current.innerHTML);
+    }
+    refreshActiveTableCell();
+    if (copiedFormat) {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) {
+        if (document.queryCommandState('bold') !== copiedFormat.bold) document.execCommand('bold');
+        if (document.queryCommandState('italic') !== copiedFormat.italic) document.execCommand('italic');
+        if (document.queryCommandState('underline') !== copiedFormat.underline) document.execCommand('underline');
+        if (document.queryCommandState('strikeThrough') !== copiedFormat.strike) document.execCommand('strikeThrough');
+        if (copiedFormat.color) document.execCommand('foreColor', false, copiedFormat.color);
+        if (copiedFormat.hilite && copiedFormat.hilite !== 'rgba(0, 0, 0, 0)') {
+          document.execCommand('hiliteColor', false, copiedFormat.hilite);
+        }
+        if (editorRef.current) scheduleSave(editorRef.current.innerHTML);
+        setCopiedFormat(null);
+      }
     }
   };
 
@@ -405,7 +682,11 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
     } else if (ext === 'html') {
       triggerTextDownload(
         `${safeName}-doc.html`,
-        buildExportHtmlDocument(title, rawHtml, dir),
+        buildExportHtmlDocument(title, rawHtml, dir, {
+          headerText: docHeaderText,
+          footerText: docFooterText,
+          lineHeight,
+        }),
         'text/html;charset=utf-8'
       );
     } else if (ext === 'md') {
@@ -511,14 +792,16 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
             )}
           </div>
 
-          {/* Insert Menu */}
+          {/* Insert Menu (popovers rendered outside tiny trigger wrappers so they never squish!) */}
           <div className="relative">
             <button
               type="button"
               onMouseDown={captureSelection}
               onClick={() => setOpenMenu((m) => (m === 'insert' ? 'none' : 'insert'))}
-              className={`inline-flex items-center gap-1 rounded-lg px-2 h-7 text-[11px] font-semibold cursor-pointer hover:bg-[var(--fill-hover)] ${
-                openMenu === 'insert' ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+              className={`inline-flex items-center gap-1 rounded-lg px-2 h-7 text-[11px] font-semibold cursor-pointer hover:bg-[var(--fill-hover)] whitespace-nowrap ${
+                openMenu === 'insert' || openMenu === 'table' || openMenu === 'symbols'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                  : ''
               }`}
               title={isHe ? 'הוספה' : 'Insert'}
               aria-label={isHe ? 'הוספה' : 'Insert'}
@@ -527,122 +810,53 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
               <span>{isHe ? 'הוספה' : 'Insert'}</span>
               <ChevronDown className="w-3 h-3 opacity-65" />
             </button>
-            {openMenu === 'insert' && (
-              <div className="lg-popover absolute start-0 top-full mt-1.5 z-40 w-52 rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop">
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu('table')}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <Table2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'טבלה...' : 'Table...'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu('none');
-                    setLinkOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <Link2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'קישור' : 'Link'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu('none');
-                    imageInputRef.current?.click();
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'תמונה' : 'Image'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertHtmlAtCursor(buildChecklistItemHtml(isHe ? 'משימה חדשה' : 'New task'))}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'פריט צ׳קליסט' : 'Checklist item'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertHtmlAtCursor(buildCalloutHtml('info', isHe ? 'הערה מודגשת...' : 'Highlighted note...'))}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'תיבת הערה' : 'Callout box'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertHtmlAtCursor('<hr class="my-3 border-[var(--border-hairline)]" /><p><br></p>')}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <SeparatorHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'קו מפריד' : 'Divider line'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertHtmlAtCursor(
-                      `<blockquote><strong>${book.displayName || book.title} · ${isHe ? `עמ' ${currentPage}` : `p. ${currentPage}`}</strong></blockquote><p><br></p>`
-                    )
-                  }
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <Quote className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? `ציטוט מעמ' ${currentPage}` : `Cite p. ${currentPage}`}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertHtmlAtCursor(
-                      `<span>${new Date().toLocaleString(isHe ? 'he-IL' : 'en-US')}</span>&nbsp;`
-                    )
-                  }
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer"
-                >
-                  <Calendar className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{isHe ? 'תאריך ושעה' : 'Date & time'}</span>
-                </button>
-              </div>
-            )}
-
-            {/* Table Grid Picker */}
-            {openMenu === 'table' && (
-              <div className="lg-popover absolute start-0 top-full mt-1.5 z-40 rounded-xl p-2.5 text-xs daf-anim-pop">
-                <div className="text-[11px] font-semibold mb-1.5 text-center">
-                  {tableHover.r} × {tableHover.c}
-                </div>
-                <div className="grid grid-cols-5 gap-1">
-                  {[1, 2, 3, 4, 5].map((r) =>
-                    [1, 2, 3, 4, 5].map((c) => {
-                      const active = r <= tableHover.r && c <= tableHover.c;
-                      return (
-                        <button
-                          key={`${r}-${c}`}
-                          type="button"
-                          onMouseEnter={() => setTableHover({ r, c })}
-                          onClick={() => insertHtmlAtCursor(buildTableHtml(r, c))}
-                          aria-label={`${r}x${c}`}
-                          className="w-5 h-5 rounded border cursor-pointer transition-colors"
-                          style={{
-                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
-                            backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
-                          }}
-                        />
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
           </div>
+
+          {/* Direct Table Maker Button (quick access like Word/Google Docs) */}
+          <button
+            type="button"
+            data-testid="docs-table-trigger"
+            onMouseDown={captureSelection}
+            onClick={() => setOpenMenu((m) => (m === 'table' ? 'none' : 'table'))}
+            className={`inline-flex items-center gap-1 rounded-lg px-2 h-7 text-[11px] font-semibold cursor-pointer hover:bg-[var(--fill-hover)] whitespace-nowrap ${
+              openMenu === 'table' ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+            }`}
+            title={isHe ? 'הוספת טבלה' : 'Insert table'}
+            aria-label={isHe ? 'הוספת טבלה' : 'Insert table'}
+          >
+            <Table2 className="w-3.5 h-3.5" />
+            <span className={expanded ? 'inline' : 'hidden sm:inline'}>{isHe ? 'טבלה' : 'Table'}</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="docs-page-setup-btn"
+            onClick={() => setOpenMenu((m) => (m === 'pageSetup' ? 'none' : 'pageSetup'))}
+            aria-pressed={openMenu === 'pageSetup'}
+            title={isHe ? 'הגדרות עמוד' : 'Page setup'}
+            aria-label={isHe ? 'הגדרות עמוד' : 'Page setup'}
+            className={`w-7 h-7 flex items-center justify-center rounded-lg cursor-pointer hover:bg-[var(--fill-hover)] ${
+              openMenu === 'pageSetup' ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+            }`}
+          >
+            <FileSliders className="w-3.5 h-3.5" />
+          </button>
+          {expanded && (
+            <button
+              type="button"
+              onClick={() => setPreviewMode((v) => !v)}
+              aria-pressed={previewMode}
+              title={previewMode ? (isHe ? 'מצב עריכה' : 'Edit mode') : (isHe ? 'מצב קריאה' : 'Reading mode')}
+              aria-label={previewMode ? (isHe ? 'מצב עריכה' : 'Edit mode') : (isHe ? 'מצב קריאה' : 'Reading mode')}
+              className={`w-7 h-7 flex items-center justify-center rounded-lg cursor-pointer hover:bg-[var(--fill-hover)] ${
+                previewMode ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+              }`}
+            >
+              {previewMode ? <PenLine className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setOutlineOpen((v) => !v)}
@@ -679,6 +893,305 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           </button>
         </div>
 
+        {/* ── Anchor-free Popovers (never crushed by small trigger buttons!) ── */}
+        {openMenu === 'insert' && (
+          <div
+            data-testid="docs-insert-popover"
+            className="lg-popover absolute start-2.5 top-full mt-1.5 z-50 w-56 max-w-[calc(100%-20px)] rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop shadow-2xl"
+          >
+            {[
+              { icon: Table2, label: isHe ? 'טבלה...' : 'Table...', run: () => setOpenMenu('table') },
+              { icon: Link2, label: isHe ? 'קישור' : 'Link', run: () => { setOpenMenu('none'); setLinkOpen(true); } },
+              { icon: ImageIcon, label: isHe ? 'תמונה' : 'Image', run: () => { setOpenMenu('none'); imageInputRef.current?.click(); } },
+              { icon: CheckSquare, label: isHe ? 'פריט צ׳קליסט' : 'Checklist item', run: () => insertHtmlAtCursor(buildChecklistItemHtml(isHe ? 'משימה חדשה' : 'New task')) },
+              { icon: Code2, label: isHe ? 'בלוק קוד' : 'Code block', run: () => insertHtmlAtCursor(buildCodeBlockHtml()) },
+              { icon: Omega, label: isHe ? 'סימנים מיוחדים...' : 'Special characters...', run: () => setOpenMenu('symbols') },
+              { icon: Sparkles, label: isHe ? 'תיבת הערה (מידע)' : 'Callout (Info)', run: () => insertHtmlAtCursor(buildCalloutHtml('info', isHe ? 'הערה מודגשת...' : 'Highlighted note...')) },
+              { icon: Sparkles, label: isHe ? 'תיבת טיפ' : 'Callout (Tip)', run: () => insertHtmlAtCursor(buildCalloutHtml('tip', isHe ? 'טיפ שימושי...' : 'Helpful tip...')) },
+              { icon: Sparkles, label: isHe ? 'תיבת אזהרה' : 'Callout (Warning)', run: () => insertHtmlAtCursor(buildCalloutHtml('warning', isHe ? 'שים לב...' : 'Watch out...')) },
+              { icon: SeparatorHorizontal, label: isHe ? 'קו מפריד' : 'Horizontal line', run: () => insertHtmlAtCursor('<hr class="my-3 border-[var(--border-hairline)]" /><p><br></p>') },
+              { icon: SeparatorHorizontal, label: isHe ? 'מעבר עמוד' : 'Page break', run: () => insertHtmlAtCursor(buildPageBreakHtml()) },
+              { icon: Quote, label: isHe ? `ציטוט מעמ' ${currentPage}` : `Cite p. ${currentPage}`, run: () => insertHtmlAtCursor(`<blockquote><strong>${book.displayName || book.title} · ${isHe ? `עמ' ${currentPage}` : `p. ${currentPage}`}</strong></blockquote><p><br></p>`) },
+              { icon: ListOrdered, label: isHe ? 'הערת שוליים' : 'Footnote', run: handleInsertFootnote },
+              { icon: Calendar, label: isHe ? 'תאריך ושעה' : 'Date & time', run: () => insertHtmlAtCursor(`<span>${new Date().toLocaleString(isHe ? 'he-IL' : 'en-US')}</span>&nbsp;`) },
+            ].map(({ icon: Icon, label, run }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={run}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer text-start"
+              >
+                <Icon className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Roomy Fixed-Track Table Maker Popover */}
+        {openMenu === 'table' && (
+          <div
+            data-testid="docs-table-popover"
+            className="lg-popover absolute start-2.5 top-full mt-1.5 z-50 rounded-2xl p-3 text-xs daf-anim-pop shadow-2xl space-y-3"
+            style={{ width: '254px', maxWidth: 'calc(100vw - 24px)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold">
+                <Table2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>{isHe ? 'יצירת טבלה' : 'Insert table'}</span>
+              </div>
+              <span
+                data-testid="docs-table-dim-label"
+                className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded-md"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+              >
+                {tableHover.r} × {tableHover.c}
+              </span>
+            </div>
+
+            <div
+              className="grid justify-center"
+              style={{
+                gridTemplateColumns: 'repeat(6, 32px)',
+                gridTemplateRows: 'repeat(6, 32px)',
+                gap: '5px',
+              }}
+              onMouseLeave={() => setTableHover({ r: Number(tableCustomRows) || 3, c: Number(tableCustomCols) || 3 })}
+            >
+              {[1, 2, 3, 4, 5, 6].map((r) =>
+                [1, 2, 3, 4, 5, 6].map((c) => {
+                  const active = r <= tableHover.r && c <= tableHover.c;
+                  return (
+                    <button
+                      key={`${r}-${c}`}
+                      type="button"
+                      onMouseEnter={() => setTableHover({ r, c })}
+                      onFocus={() => setTableHover({ r, c })}
+                      onClick={() =>
+                        insertHtmlAtCursor(
+                          buildTableHtml(r, c, { includeHeader: tableIncludeHeader })
+                        )
+                      }
+                      aria-label={`${r}x${c}`}
+                      data-testid={`docs-table-cell-${r}x${c}`}
+                      className="rounded-md border cursor-pointer transition-colors"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                        backgroundColor: active ? 'var(--accent-soft)' : 'var(--fill-quaternary)',
+                      }}
+                    />
+                  );
+                })
+              )}
+            </div>
+
+            <label className="flex items-center justify-between gap-2 text-[11px] cursor-pointer pt-1 border-t border-[var(--border-hairline)]">
+              <span className="font-medium">{isHe ? 'כולל שורת כותרת' : 'Header row'}</span>
+              <input
+                type="checkbox"
+                checked={tableIncludeHeader}
+                onChange={(e) => setTableIncludeHeader(e.target.checked)}
+                className="accent-[var(--accent-primary)] w-3.5 h-3.5 cursor-pointer"
+              />
+            </label>
+
+            <form
+              className="flex items-end gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const r = Math.max(1, Math.min(12, Math.round(Number(tableCustomRows) || 3)));
+                const c = Math.max(1, Math.min(8, Math.round(Number(tableCustomCols) || 3)));
+                insertHtmlAtCursor(buildTableHtml(r, c, { includeHeader: tableIncludeHeader }));
+              }}
+            >
+              <label className="flex-1 min-w-0">
+                <span className="block text-[10px] opacity-70 mb-0.5">{isHe ? 'שורות (1-12)' : 'Rows (1-12)'}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={tableCustomRows}
+                  onChange={(e) => {
+                    setTableCustomRows(e.target.value);
+                    const n = Math.max(1, Math.min(6, Number(e.target.value) || 1));
+                    setTableHover((h) => ({ ...h, r: n }));
+                  }}
+                  data-testid="docs-table-rows-input"
+                  className="glass-input w-full h-8 px-2 text-xs font-mono-num"
+                />
+              </label>
+              <label className="flex-1 min-w-0">
+                <span className="block text-[10px] opacity-70 mb-0.5">{isHe ? 'עמודות (1-8)' : 'Cols (1-8)'}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  value={tableCustomCols}
+                  onChange={(e) => {
+                    setTableCustomCols(e.target.value);
+                    const n = Math.max(1, Math.min(6, Number(e.target.value) || 1));
+                    setTableHover((h) => ({ ...h, c: n }));
+                  }}
+                  data-testid="docs-table-cols-input"
+                  className="glass-input w-full h-8 px-2 text-xs font-mono-num"
+                />
+              </label>
+              <button
+                type="submit"
+                data-testid="docs-table-insert-custom"
+                className="h-8 px-2.5 rounded-lg font-semibold cursor-pointer shrink-0"
+                style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-text)' }}
+              >
+                {isHe ? 'הוסף' : 'Insert'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Special Characters Picker */}
+        {openMenu === 'symbols' && (
+          <div
+            data-testid="docs-symbols-popover"
+            className="lg-popover absolute start-2.5 top-full mt-1.5 z-50 rounded-2xl p-3 text-xs daf-anim-pop shadow-2xl space-y-2"
+            style={{ width: '252px', maxWidth: 'calc(100vw - 24px)' }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold">{isHe ? 'סימנים מיוחדים' : 'Special characters'}</span>
+              <button
+                type="button"
+                onClick={() => setOpenMenu('none')}
+                className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--fill-hover)] cursor-pointer"
+                aria-label={isHe ? 'סגירה' : 'Close'}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <div
+              className="grid justify-center"
+              style={{ gridTemplateColumns: 'repeat(6, 34px)', gap: '4px' }}
+            >
+              {DOC_SPECIAL_SYMBOLS.map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  onClick={() => insertHtmlAtCursor(sym)}
+                  className="h-8 rounded-md border border-[var(--border-hairline)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent-primary)] font-mono-num text-sm cursor-pointer"
+                >
+                  {sym}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Page Setup Popover (Google Docs style) */}
+        {openMenu === 'pageSetup' && (
+          <div
+            data-testid="docs-page-setup-popover"
+            className="lg-popover absolute end-2.5 top-full mt-1.5 z-50 rounded-2xl p-3.5 text-xs daf-anim-pop shadow-2xl space-y-3"
+            style={{ width: '264px', maxWidth: 'calc(100vw - 24px)' }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold">{isHe ? 'הגדרות עמוד' : 'Page setup'}</span>
+              <button
+                type="button"
+                onClick={() => setOpenMenu('none')}
+                className="w-5 h-5 flex items-center justify-center rounded hover:bg-[var(--fill-hover)] cursor-pointer"
+                aria-label={isHe ? 'סגירה' : 'Close'}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold opacity-75">{isHe ? 'צבע דף' : 'Page color'}</span>
+              <div className="flex items-center gap-1.5">
+                {DOC_PAPER_STYLES.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPaperTone(p.id)}
+                    title={isHe ? p.labelHe : p.labelEn}
+                    aria-label={isHe ? p.labelHe : p.labelEn}
+                    className="w-7 h-7 rounded-full border-2 cursor-pointer transition-transform hover:scale-105"
+                    style={{
+                      backgroundColor: p.swatch,
+                      borderColor: paperTone === p.id ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold opacity-75">{isHe ? 'רוחב עמוד (מסך מלא)' : 'Page width (fullscreen)'}</span>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  ['standard', isHe ? 'רגיל' : 'Normal'],
+                  ['wide', isHe ? 'רחב' : 'Wide'],
+                  ['full', isHe ? 'מלא' : 'Full'],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setPageWidth(val)}
+                    className={`h-7 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                      pageWidth === val
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                        : 'border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold opacity-75">{isHe ? 'שוליים' : 'Margins'}</span>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  ['narrow', isHe ? 'צרים' : 'Narrow'],
+                  ['normal', isHe ? 'רגילים' : 'Normal'],
+                  ['wide', isHe ? 'רחבים' : 'Wide'],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setPageMargin(val)}
+                    className={`h-7 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                      pageMargin === val
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                        : 'border-[var(--border-hairline)] hover:bg-[var(--fill-hover)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1 border-t border-[var(--border-hairline)]">
+              <input
+                type="text"
+                value={docHeaderText}
+                onChange={(e) => setDocHeaderText(e.target.value)}
+                placeholder={isHe ? 'כותרת עליונה (אופציונלי)' : 'Header text (optional)'}
+                className="glass-input w-full h-8 px-2 text-xs"
+              />
+              <input
+                type="text"
+                value={docFooterText}
+                onChange={(e) => setDocFooterText(e.target.value)}
+                placeholder={isHe ? 'כותרת תחתונה (אופציונלי)' : 'Footer text (optional)'}
+                className="glass-input w-full h-8 px-2 text-xs"
+              />
+            </div>
+          </div>
+        )}
+
         <input
           ref={imageInputRef}
           type="file"
@@ -693,8 +1206,10 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
       </div>
 
       {/* ═══ RICH FORMATTING TOOLBAR ═══ */}
+      {!previewMode && (
+      <div className="relative z-10 shrink-0">
       <div
-        className={`flex items-center gap-0.5 px-2 py-1 border-b shrink-0 text-xs ${
+        className={`flex items-center gap-0.5 px-2 py-1 border-b text-xs ${
           expanded ? 'flex-wrap py-1.5' : 'flex-nowrap overflow-x-auto no-scrollbar'
         }`}
         style={{
@@ -849,16 +1364,137 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
           </button>
         ))}
 
+        {/* Format Painter (Google Docs Paintbrush) */}
+        <button
+          type="button"
+          onMouseDown={(e) => { e.preventDefault(); handleToggleFormatPainter(); }}
+          aria-pressed={Boolean(copiedFormat)}
+          title={isHe ? 'מברשת עיצוב' : 'Paint format'}
+          aria-label={isHe ? 'מברשת עיצוב' : 'Paint format'}
+          className={`w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--fill-hover)] cursor-pointer shrink-0 ${
+            copiedFormat ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+          }`}
+        >
+          <Paintbrush className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Line Spacing trigger */}
+        <button
+          type="button"
+          onClick={() => setOpenMenu((m) => (m === 'spacing' ? 'none' : 'spacing'))}
+          title={isHe ? 'מרווח שורות' : 'Line spacing'}
+          aria-label={isHe ? 'מרווח שורות' : 'Line spacing'}
+          className={`w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--fill-hover)] cursor-pointer shrink-0 ${
+            openMenu === 'spacing' ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+          }`}
+        >
+          <MoveVertical className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Text Case trigger */}
+        <button
+          type="button"
+          onMouseDown={captureSelection}
+          onClick={() => setOpenMenu((m) => (m === 'case' ? 'none' : 'case'))}
+          title={isHe ? 'אותיות גדולות/קטנות' : 'Change case'}
+          aria-label={isHe ? 'אותיות גדולות/קטנות' : 'Change case'}
+          className={`w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--fill-hover)] cursor-pointer shrink-0 ${
+            openMenu === 'case' ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]' : ''
+          }`}
+        >
+          <CaseSensitive className="w-3.5 h-3.5" />
+        </button>
+
         {/* Direction toggle RTL / LTR */}
         <button
           type="button"
           onClick={() => setDocDir((d) => (d === 'rtl' ? 'ltr' : 'rtl'))}
           title={isHe ? 'כיוון כתיבה (RTL / LTR)' : 'Text direction (RTL / LTR)'}
-          className="px-1.5 h-6.5 rounded-md border border-[var(--border-hairline)] text-[10px] font-bold uppercase cursor-pointer hover:bg-[var(--fill-hover)]"
+          className="px-1.5 h-6.5 rounded-md border border-[var(--border-hairline)] text-[10px] font-bold uppercase cursor-pointer hover:bg-[var(--fill-hover)] shrink-0"
         >
           {docDir === 'ltr' ? 'LTR' : 'RTL'}
         </button>
       </div>
+      {/* Line Spacing Popover */}
+      {openMenu === 'spacing' && (
+        <div
+          className="lg-popover absolute end-2.5 top-full mt-1.5 z-50 w-40 rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop shadow-2xl"
+        >
+          <div className="px-2 py-1 text-[10px] font-bold opacity-70">{isHe ? 'מרווח שורות' : 'Line spacing'}</div>
+          {[1.15, 1.35, 1.5, 1.65, 2.0, 2.5].map((lh) => (
+            <button
+              key={lh}
+              type="button"
+              onClick={() => {
+                setLineHeight(lh);
+                setOpenMenu('none');
+              }}
+              className={`w-full text-start px-2.5 py-1.5 rounded-lg font-mono-num cursor-pointer ${
+                lineHeight === lh
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] font-bold'
+                  : 'hover:bg-[var(--fill-hover)]'
+              }`}
+            >
+              {lh.toFixed(lh === 2 ? 1 : lh === 1.5 || lh === 2.5 ? 1 : 2)}×
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Text Case Popover */}
+      {openMenu === 'case' && (
+        <div className="lg-popover absolute end-2.5 top-full mt-1.5 z-50 w-44 rounded-xl p-1.5 space-y-0.5 text-xs daf-anim-pop shadow-2xl">
+          <div className="px-2 py-1 text-[10px] font-bold opacity-70">{isHe ? 'שינוי אותיות' : 'Text case'}</div>
+          <button type="button" onClick={() => handleApplyCase('upper')} className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer">
+            UPPERCASE
+          </button>
+          <button type="button" onClick={() => handleApplyCase('lower')} className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer">
+            lowercase
+          </button>
+          <button type="button" onClick={() => handleApplyCase('title')} className="w-full text-start px-2.5 py-1.5 rounded-lg hover:bg-[var(--fill-hover)] cursor-pointer">
+            Title Case
+          </button>
+        </div>
+      )}
+      </div>
+      )}
+
+      {/* Contextual Table Editing Toolbar (appears when cursor is inside a table) */}
+      {activeTableCell && !previewMode && (
+        <div
+          data-testid="docs-table-context-bar"
+          className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b text-[11px] shrink-0 daf-anim-fade"
+          style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--accent-soft)' }}
+        >
+          <Table2 className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 me-0.5" />
+          {[
+            { label: isHe ? '+ שורה מעל' : '+ Row above', fn: () => mutateActiveTable('addRowAbove') },
+            { label: isHe ? '+ שורה מתחת' : '+ Row below', fn: () => mutateActiveTable('addRowBelow') },
+            { label: isHe ? '− שורה' : '− Row', fn: () => mutateActiveTable('delRow') },
+            { label: isHe ? '+ עמודה לפני' : '+ Col before', fn: () => mutateActiveTable('addColBefore') },
+            { label: isHe ? '+ עמודה אחרי' : '+ Col after', fn: () => mutateActiveTable('addColAfter') },
+            { label: isHe ? '− עמודה' : '− Col', fn: () => mutateActiveTable('delCol') },
+            { label: isHe ? 'כותרת' : 'Header', fn: () => mutateActiveTable('toggleHeader') },
+          ].map((btn) => (
+            <button
+              key={btn.label}
+              type="button"
+              onMouseDown={(e) => { e.preventDefault(); btn.fn(); }}
+              className="px-2 py-0.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:bg-[var(--bg-surface)] font-semibold cursor-pointer"
+            >
+              {btn.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onMouseDown={(e) => { e.preventDefault(); mutateActiveTable('delTable'); }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-rose-500/40 text-rose-500 bg-[var(--bg-surface)]/80 hover:bg-rose-500/10 font-semibold cursor-pointer"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>{isHe ? 'מחק טבלה' : 'Delete'}</span>
+          </button>
+        </div>
+      )}
 
       {/* ═══ INLINE FIND & REPLACE BAR ═══ */}
       {findOpen && (
@@ -993,36 +1629,75 @@ export const DocsEditorPanel: React.FC<DocsEditorPanelProps> = ({
 
         <div className={`flex-1 overflow-y-auto overflow-x-auto ${expanded ? 'p-5 sm:p-10' : 'p-3'}`}>
           <div
-            ref={editorRef}
-            contentEditable
-            suppressContentEditableWarning
-            dir={docDir}
-            role="textbox"
-            aria-multiline="true"
-            aria-label={isHe ? 'מסמך הערות' : 'Notes document'}
-            data-testid="docs-editor-surface"
-            data-placeholder={
-              isHe
-                ? 'כתוב סיכומים, הערות, טבלאות וצ׳קליסטים... (נשמר אוטומטית)'
-                : 'Write summaries, tables, checklists, and study notes... (auto-saved)'
-            }
-            onClick={handleEditorClick}
-            onKeyDown={handleEditorKeyDown}
-            onInput={(e) => scheduleSave(e.currentTarget.innerHTML)}
-            onBlur={(e) => {
-              captureSelection();
-              scheduleSave(e.currentTarget.innerHTML);
-            }}
             className={`${
-              expanded ? 'max-w-[820px] mx-auto min-h-[78vh] px-6 sm:px-14 py-8 sm:py-12 shadow-2xl' : 'min-h-full p-3.5'
-            } rounded-xl border leading-relaxed break-words focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-2 [&_h1]:mt-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mb-1.5 [&_h2]:mt-3 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mb-1 [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-0.5 [&_blockquote]:border-s-4 [&_blockquote]:border-[var(--accent-primary)] [&_blockquote]:ps-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:bg-[var(--accent-soft)]/40 [&_blockquote]:rounded-e-md [&_pre]:font-mono [&_pre]:text-xs [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:bg-black/25 [&_pre]:overflow-x-auto [&_table]:w-full [&_table]:table-fixed [&_table]:border-collapse [&_table]:my-3 [&_th]:border [&_th]:border-[var(--border-hairline)] [&_th]:bg-[var(--fill-tertiary)] [&_th]:p-1.5 [&_th]:font-bold [&_th]:break-words [&_td]:border [&_td]:border-[var(--border-hairline)] [&_td]:p-1.5 [&_td]:break-words [&_.docs-callout]:rounded-lg [&_.docs-callout]:p-2.5 [&_.docs-callout]:my-2 [&_.docs-callout]:border-s-4 [&_.docs-callout]:border-[var(--accent-primary)] [&_.docs-callout]:bg-[var(--accent-soft)] [&_.docs-callout-tip]:border-emerald-500 [&_.docs-callout-tip]:bg-emerald-500/12 [&_.docs-callout-warning]:border-amber-500 [&_.docs-callout-warning]:bg-amber-500/12 [&_.docs-check-row]:flex [&_.docs-check-row]:items-center [&_.docs-check-row]:gap-2 [&_.docs-check-row]:my-1 empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--text-muted)]`}
+              expanded
+                ? `${
+                    pageWidth === 'full'
+                      ? 'max-w-none'
+                      : pageWidth === 'wide'
+                        ? 'max-w-[1040px]'
+                        : 'max-w-[820px]'
+                  } mx-auto min-h-[78vh] shadow-2xl`
+                : 'min-h-full'
+            } rounded-xl border flex flex-col`}
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-primary)',
-              fontSize: `${baseFontSize}px`,
+              backgroundColor: activePaper.bg || 'var(--bg-surface)',
+              borderColor: activePaper.border || 'var(--border-hairline)',
+              color: activePaper.fg || 'var(--text-primary)',
             }}
-          />
+          >
+            {docHeaderText.trim() && (
+              <div
+                className="text-[11px] opacity-65 border-b px-5 py-2"
+                style={{ borderColor: activePaper.border || 'var(--border-hairline)' }}
+              >
+                {docHeaderText}
+              </div>
+            )}
+            <div
+              ref={editorRef}
+              contentEditable={!previewMode}
+              suppressContentEditableWarning
+              dir={docDir}
+              role="textbox"
+              aria-multiline="true"
+              aria-label={isHe ? 'מסמך הערות' : 'Notes document'}
+              data-testid="docs-editor-surface"
+              data-placeholder={
+                isHe
+                  ? 'כתוב סיכומים, הערות, טבלאות וצ׳קליסטים... (נשמר אוטומטית)'
+                  : 'Write summaries, tables, checklists, and study notes... (auto-saved)'
+              }
+              onClick={handleEditorClick}
+              onKeyUp={refreshActiveTableCell}
+              onKeyDown={handleEditorKeyDown}
+              onInput={(e) => scheduleSave(e.currentTarget.innerHTML)}
+              onBlur={(e) => {
+                captureSelection();
+                scheduleSave(e.currentTarget.innerHTML);
+              }}
+              className={`flex-1 leading-relaxed break-words focus:outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-2 [&_h1]:mt-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:mb-1.5 [&_h2]:mt-3 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mb-1 [&_h3]:mt-2 [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-0.5 [&_blockquote]:border-s-4 [&_blockquote]:border-[var(--accent-primary)] [&_blockquote]:ps-3 [&_blockquote]:py-1 [&_blockquote]:my-2 [&_blockquote]:bg-[var(--accent-soft)]/40 [&_blockquote]:rounded-e-md [&_pre]:font-mono [&_pre]:text-xs [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:bg-black/25 [&_pre]:overflow-x-auto [&_.docs-table-wrap]:overflow-x-auto [&_.docs-table-wrap]:my-3 [&_table]:w-full [&_table]:min-w-[240px] [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-hairline)] [&_th]:bg-[var(--fill-tertiary)] [&_th]:p-2 [&_th]:font-bold [&_th]:text-start [&_td]:border [&_td]:border-[var(--border-hairline)] [&_td]:p-2 [&_td]:min-w-[56px] [&_td]:break-words [&_.docs-callout]:rounded-lg [&_.docs-callout]:p-2.5 [&_.docs-callout]:my-2 [&_.docs-callout]:border-s-4 [&_.docs-callout]:border-[var(--accent-primary)] [&_.docs-callout]:bg-[var(--accent-soft)] [&_.docs-callout-tip]:border-emerald-500 [&_.docs-callout-tip]:bg-emerald-500/12 [&_.docs-callout-warning]:border-amber-500 [&_.docs-callout-warning]:bg-amber-500/12 [&_.docs-check-row]:flex [&_.docs-check-row]:items-center [&_.docs-check-row]:gap-2 [&_.docs-check-row]:my-1 [&_.docs-page-break]:my-5 [&_.docs-page-break]:border-t-2 [&_.docs-page-break]:border-dashed [&_.docs-page-break]:border-[var(--border-hairline)] [&_.docs-fn-ref]:text-[var(--accent-primary)] [&_.docs-fn-ref]:font-semibold [&_.docs-fn-item]:text-[12px] [&_.docs-fn-item]:opacity-80 empty:before:content-[attr(data-placeholder)] empty:before:text-[var(--text-muted)]`}
+              style={{
+                fontSize: `${baseFontSize}px`,
+                lineHeight,
+                padding: expanded
+                  ? pageMargin === 'narrow'
+                    ? '24px 28px'
+                    : pageMargin === 'wide'
+                      ? '56px 76px'
+                      : '40px 56px'
+                  : '14px',
+              }}
+            />
+            {docFooterText.trim() && (
+              <div
+                className="text-[11px] opacity-65 border-t px-5 py-2"
+                style={{ borderColor: activePaper.border || 'var(--border-hairline)' }}
+              >
+                {docFooterText}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

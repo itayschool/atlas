@@ -103,14 +103,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           exit={{ opacity: 0, scale: rm ? 1 : 1.03 }}
           transition={{ duration: rm ? 0.14 : 0.44, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[120] w-full h-dvh flex flex-col items-center justify-center safe-px select-none cursor-pointer overflow-visible"
+          className="fixed inset-0 z-[120] w-full min-h-dvh min-h-[100lvh] flex flex-col items-center justify-center safe-px select-none cursor-pointer overflow-visible"
           style={{ backgroundColor: 'transparent' }}
         >
           {/* Opaque current wallpaper layer bleeding past display cutouts so blank bars never appear */}
           <div className="atlas-edge-bg" style={{ backgroundColor: 'var(--bg-canvas)' }} aria-hidden="true">
             {wallpaperUrl ? (
               <img
-                src={encodeURI(wallpaperUrl)}
+                src={
+                  wallpaperUrl.startsWith('data:') || wallpaperUrl.startsWith('blob:')
+                    ? wallpaperUrl
+                    : encodeURI(wallpaperUrl)
+                }
                 alt=""
                 loading="eager"
                 decoding="async"

@@ -34,16 +34,100 @@ export function computeDocStats(plainText: string): DocStats {
   return { words, chars, paragraphs: Math.max(1, paragraphs), readingMinutes };
 }
 
-export function buildTableHtml(rows: number, cols: number): string {
-  const r = Math.max(1, Math.min(8, Math.round(rows)));
-  const c = Math.max(1, Math.min(6, Math.round(cols)));
-  const headCells = Array.from({ length: c }, (_, i) => `<th>${i + 1}</th>`).join('');
+export interface BuildTableOptions {
+  includeHeader?: boolean;
+}
+
+export function buildTableHtml(
+  rows: number,
+  cols: number,
+  options: BuildTableOptions = {}
+): string {
+  const includeHeader = options.includeHeader !== false;
+  const r = Math.max(1, Math.min(12, Math.round(rows)));
+  const c = Math.max(1, Math.min(8, Math.round(cols)));
+  const headHtml = includeHeader
+    ? `<thead><tr>${Array.from({ length: c }, (_, i) => `<th>${i + 1}</th>`).join('')}</tr></thead>`
+    : '';
+  const bodyCount = includeHeader ? Math.max(0, r - 1) : r;
   const bodyRows = Array.from(
-    { length: Math.max(0, r - 1) },
+    { length: bodyCount },
     () => `<tr>${Array.from({ length: c }, () => '<td>&nbsp;</td>').join('')}</tr>`
   ).join('');
-  return `<div class="docs-table-wrap"><table><thead><tr>${headCells}</tr></thead><tbody>${bodyRows}</tbody></table></div><p><br></p>`;
+  return `<div class="docs-table-wrap"><table>${headHtml}<tbody>${bodyRows}</tbody></table></div><p><br></p>`;
 }
+
+export function buildCodeBlockHtml(code = ''): string {
+  const safe = code
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return `<pre><code>${safe || '// code...'}</code></pre><p><br></p>`;
+}
+
+export function buildPageBreakHtml(): string {
+  return `<div data-doc-pagebreak="1" class="docs-page-break" contenteditable="false"></div><p><br></p>`;
+}
+
+export function computeNextFootnoteNumber(html: string): number {
+  const matches = html.matchAll(/data-doc-footnote="(\d+)"/g);
+  let max = 0;
+  for (const m of matches) {
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max + 1;
+}
+
+export function buildFootnoteMarkerHtml(num: number): string {
+  const n = Math.max(1, Math.round(num));
+  return `<sup data-doc-footnote="${n}" class="docs-fn-ref">[${n}]</sup>&nbsp;`;
+}
+
+export function buildFootnoteNoteHtml(num: number, text: string): string {
+  const n = Math.max(1, Math.round(num));
+  const safe = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return `<p class="docs-fn-item" data-doc-footnote-note="${n}"><strong>[${n}]</strong> ${safe}</p>`;
+}
+
+export type TextCaseMode = 'upper' | 'lower' | 'title';
+
+export function transformTextCase(text: string, mode: TextCaseMode): string {
+  if (mode === 'upper') return text.toUpperCase();
+  if (mode === 'lower') return text.toLowerCase();
+  return text.replace(/\S+/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+}
+
+export type DocPaperTone = 'default' | 'white' | 'cream' | 'sepia' | 'night';
+
+export interface DocPaperStyle {
+  id: DocPaperTone;
+  labelHe: string;
+  labelEn: string;
+  bg?: string;
+  fg?: string;
+  border?: string;
+  swatch: string;
+}
+
+export const DOC_PAPER_STYLES: DocPaperStyle[] = [
+  { id: 'default', labelHe: 'ערכת נושא', labelEn: 'Theme', swatch: 'var(--bg-surface)' },
+  { id: 'white', labelHe: 'לבן', labelEn: 'White', bg: '#FFFFFF', fg: '#0F172A', border: '#CBD5E1', swatch: '#FFFFFF' },
+  { id: 'cream', labelHe: 'שמנת', labelEn: 'Cream', bg: '#FBF7EE', fg: '#1F2937', border: '#E5DAC3', swatch: '#FBF7EE' },
+  { id: 'sepia', labelHe: 'ספיה', labelEn: 'Sepia', bg: '#F4E8D1', fg: '#3E2E1D', border: '#D8C39E', swatch: '#F4E8D1' },
+  { id: 'night', labelHe: 'לילה', labelEn: 'Night', bg: '#0F172A', fg: '#F1F5F9', border: '#334155', swatch: '#0F172A' },
+];
+
+export const DOC_SPECIAL_SYMBOLS: string[] = [
+  '±', '≠', '≤', '≥', '×', '÷',
+  '√', 'π', 'α', 'β', 'θ', 'λ',
+  'Δ', 'Σ', '∞', '→', '↔', '⇒',
+  '∈', '∉', '∪', '∩', '°', '₪',
+  '$', '€', '©', '™', '—', '…',
+];
 
 export function buildCalloutHtml(
   kind: 'info' | 'tip' | 'warning',
@@ -156,18 +240,38 @@ export const DOC_TEMPLATES: DocTemplate[] = [
   },
 ];
 
-export function buildExportHtmlDocument(title: string, bodyHtml: string, dir: 'rtl' | 'ltr'): string {
+export interface ExportHtmlOptions {
+  headerText?: string;
+  footerText?: string;
+  lineHeight?: number;
+}
+
+export function buildExportHtmlDocument(
+  title: string,
+  bodyHtml: string,
+  dir: 'rtl' | 'ltr',
+  options: ExportHtmlOptions = {}
+): string {
   const safeTitle = title
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const headerHtml = options.headerText?.trim()
+    ? `<header class="docs-export-header">${esc(options.headerText.trim())}</header>`
+    : '';
+  const footerHtml = options.footerText?.trim()
+    ? `<footer class="docs-export-footer">${esc(options.footerText.trim())}</footer>`
+    : '';
+  const lh = options.lineHeight && Number.isFinite(options.lineHeight) ? options.lineHeight : 1.65;
   return `<!doctype html>
 <html lang="${dir === 'rtl' ? 'he' : 'en'}" dir="${dir}">
 <head>
 <meta charset="utf-8" />
 <title>${safeTitle}</title>
 <style>
-  body { font-family: Arial, 'Heebo', system-ui, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 24px; line-height: 1.65; color: #111827; }
+  body { font-family: Arial, 'Heebo', system-ui, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 24px; line-height: ${lh}; color: #111827; }
   h1 { font-size: 2rem; margin-bottom: .5rem; }
   h2 { font-size: 1.4rem; margin-top: 1.5rem; }
   h3 { font-size: 1.15rem; margin-top: 1.2rem; }
@@ -180,8 +284,15 @@ export function buildExportHtmlDocument(title: string, bodyHtml: string, dir: 'r
   .docs-callout-tip { border-color: #059669; background: #ecfdf5; }
   .docs-callout-warning { border-color: #d97706; background: #fffbeb; }
   .docs-check-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .docs-page-break { border-top: 1px dashed #94a3b8; margin: 24px 0; page-break-after: always; break-after: page; }
+  .docs-fn-ref { color: #2563eb; font-weight: 600; }
+  .docs-fn-item { font-size: 0.85em; color: #475569; margin: 4px 0; }
+  .docs-export-header, .docs-export-footer { font-size: 0.82rem; color: #64748b; padding: 6px 0; }
+  .docs-export-header { border-bottom: 1px solid #e2e8f0; margin-bottom: 20px; }
+  .docs-export-footer { border-top: 1px solid #e2e8f0; margin-top: 28px; }
+  @media print { .docs-page-break { border: none; margin: 0; } }
 </style>
 </head>
-<body>${bodyHtml}</body>
+<body>${headerHtml}${bodyHtml}${footerHtml}</body>
 </html>`;
 }

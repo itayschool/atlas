@@ -32,6 +32,7 @@ export function initPWAInstallCapture(): void {
 
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
     (window.navigator as unknown as { standalone?: boolean }).standalone === true;
   state.isInstalled = isStandalone;
 

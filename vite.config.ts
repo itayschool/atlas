@@ -26,7 +26,7 @@ export default defineConfig({
         description: 'מרחב לימוד וקריאת PDF ו-Word בעיצוב Liquid Glass עם חיפוש, הדגשות, הערות שוליים, מחשבון מדעי והתאמה אישית מלאה.',
         theme_color: '#040814',
         background_color: '#040814',
-        display: 'standalone',
+        display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'any',
         start_url: './',

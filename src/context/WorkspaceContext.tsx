@@ -723,19 +723,31 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Mirror the active wallpaper onto html (:root) so the CSS root canvas background
   // extends cleanly into safe-area gutters and overscroll regions without solid seams.
+  // Resolve relative URLs against document.baseURI so CSS rules inside dist/assets/*.css
+  // never mis-resolve ./wallpapers/... to ./assets/wallpapers/... (404) in production.
   useEffect(() => {
     const html = document.documentElement;
     const hasWallpaper = Boolean(resolvedWallpaperUrl && !preferences.simpleMode);
     html.classList.toggle('has-wallpaper', hasWallpaper);
     if (hasWallpaper && resolvedWallpaperUrl) {
-      const normalized =
-        resolvedWallpaperUrl.startsWith('data:') || resolvedWallpaperUrl.startsWith('blob:')
-          ? resolvedWallpaperUrl
-          : encodeURI(resolvedWallpaperUrl);
-      const safeUrl = normalized.replace(/"/g, '%22');
-      html.style.setProperty('--atlas-bg-image', `url("${safeUrl}")`);
+      let resolvedHref = resolvedWallpaperUrl;
+      if (
+        !resolvedWallpaperUrl.startsWith('data:') &&
+        !resolvedWallpaperUrl.startsWith('blob:')
+      ) {
+        try {
+          resolvedHref = new URL(resolvedWallpaperUrl, document.baseURI).href;
+        } catch {
+          resolvedHref = encodeURI(resolvedWallpaperUrl);
+        }
+      }
+      const safeUrl = resolvedHref.replace(/"/g, '%22');
+      const cssBg = `url("${safeUrl}")`;
+      html.style.setProperty('--atlas-bg-image', cssBg);
+      html.style.backgroundImage = cssBg;
     } else {
       html.style.removeProperty('--atlas-bg-image');
+      html.style.backgroundImage = '';
     }
   }, [resolvedWallpaperUrl, preferences.simpleMode]);
 
