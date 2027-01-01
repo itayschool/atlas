@@ -519,15 +519,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               A brand new library experience
             </motion.p>
           </div>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.78 }}
-            transition={{ delay: rm ? 0 : 0.35, duration: 0.35 }}
-            className="z-10 absolute bottom-8 inset-x-0 text-center text-[11px] font-medium tracking-[0.2em] uppercase text-white/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
-          >
-            now in beta
-          </motion.p>
         </motion.div>
       )}
     </AnimatePresence>

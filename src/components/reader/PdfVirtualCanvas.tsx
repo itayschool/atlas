@@ -377,6 +377,86 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     return () => scroller.removeEventListener('wheel', onWheel);
   }, [effectiveScale, onPinchZoom]);
 
+  // Native non-passive 2-finger pinch zoom (prevents browser double-zoom cleanly on mobile)
+  const effectiveScaleRef = useRef(effectiveScale);
+  effectiveScaleRef.current = effectiveScale;
+  const onPinchZoomRef = useRef(onPinchZoom);
+  onPinchZoomRef.current = onPinchZoom;
+
+  useEffect(() => {
+    const scroller = scrollContainerRef.current;
+    if (!scroller) return;
+
+    let pinchRaf: number | null = null;
+    let pendingScale: number | null = null;
+
+    const flushPinch = () => {
+      pinchRaf = null;
+      if (pendingScale !== null && onPinchZoomRef.current) {
+        onPinchZoomRef.current(pendingScale);
+        pendingScale = null;
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartDistRef.current = Math.hypot(dx, dy);
+        pinchStartScaleRef.current = effectiveScaleRef.current;
+        const rect = scroller.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          focalRatioRef.current = {
+            x: Math.max(0, Math.min(1, (midX - rect.left) / rect.width)),
+            y: Math.max(0, Math.min(1, (midY - rect.top) / rect.height)),
+          };
+        }
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        if (pinchStartDistRef.current && onPinchZoomRef.current) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0) {
+            const ratio = dist / pinchStartDistRef.current;
+            pendingScale = Math.min(
+              MAX_PDF_SCALE,
+              Math.max(MIN_PDF_SCALE, pinchStartScaleRef.current * ratio)
+            );
+            if (pinchRaf === null) {
+              pinchRaf = window.requestAnimationFrame(flushPinch);
+            }
+          }
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchStartDistRef.current = null;
+      }
+    };
+
+    scroller.addEventListener('touchstart', onTouchStart, { passive: false });
+    scroller.addEventListener('touchmove', onTouchMove, { passive: false });
+    scroller.addEventListener('touchend', onTouchEnd, { passive: true });
+    scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('touchmove', onTouchMove);
+      scroller.removeEventListener('touchend', onTouchEnd);
+      scroller.removeEventListener('touchcancel', onTouchEnd);
+      if (pinchRaf !== null) window.cancelAnimationFrame(pinchRaf);
+    };
+  }, []);
+
   const getPageDimensions = useCallback(
     (index: number) => {
       const pageNum = index + 1;
@@ -522,38 +602,11 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     <div
       ref={scrollContainerRef}
       dir="ltr"
-      onTouchStart={(e) => {
-        if (e.touches.length === 2) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          pinchStartDistRef.current = Math.hypot(dx, dy);
-          pinchStartScaleRef.current = effectiveScale;
-          const rect = scrollContainerRef.current?.getBoundingClientRect();
-          if (rect && rect.width > 0 && rect.height > 0) {
-            const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-            const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-            focalRatioRef.current = {
-              x: Math.max(0, Math.min(1, (midX - rect.left) / rect.width)),
-              y: Math.max(0, Math.min(1, (midY - rect.top) / rect.height)),
-            };
-          }
-        }
-      }}
-      onTouchMove={(e) => {
-        if (e.touches.length === 2 && pinchStartDistRef.current && onPinchZoom) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
-          const ratio = dist / pinchStartDistRef.current;
-          const next = Math.min(MAX_PDF_SCALE, Math.max(MIN_PDF_SCALE, pinchStartScaleRef.current * ratio));
-          onPinchZoom(next);
-        }
-      }}
-      onTouchEnd={() => {
-        pinchStartDistRef.current = null;
-      }}
       className={`relative flex-1 h-full overflow-y-auto overflow-x-auto overscroll-y-contain px-2 sm:px-6 py-4 sm:py-5 ${filterClass}`}
-      style={{ backgroundColor: transparentBackdrop ? 'transparent' : 'var(--bg-canvas)' }}
+      style={{
+        backgroundColor: transparentBackdrop ? 'transparent' : 'var(--bg-canvas)',
+        touchAction: 'pan-x pan-y',
+      }}
     >
       {showZoomBadge && (
         <div

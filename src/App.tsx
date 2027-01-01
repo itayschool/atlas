@@ -10,6 +10,7 @@ import { ShortcutsModal } from './components/common/ShortcutsModal';
 import { SplashScreen } from './components/common/SplashScreen';
 import { ToastHost } from './components/common/ToastHost';
 import { installPullToRefreshGuard } from './services/pullToRefreshGuard';
+import { installPinchZoomGuard } from './services/pinchZoomGuard';
 import { getLiquidCapsuleDataUrl } from './services/liquidGlassMaps';
 import { NavigationRail } from './components/layout/NavigationRail';
 import { TopBar } from './components/layout/TopBar';
@@ -56,6 +57,7 @@ const AppShell: React.FC = () => {
   const isReader = route.view === 'reader';
 
   useEffect(() => installPullToRefreshGuard(), []);
+  useEffect(() => installPinchZoomGuard(), []);
 
   useEffect(() => {
     if (autoOpenedRef.current || isLoadingLibrary || !preferences.autoOpenLastBook) return;

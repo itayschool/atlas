@@ -246,7 +246,7 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
     stylusBarrelTracker.isBarrelActive() ||
     ((isDrawToolActive || isEraserActive) && allowFingerDraw)
       ? 'none'
-      : 'pan-x pan-y pinch-zoom';
+      : 'pan-x pan-y';
 
   const lockContainerTouch = (locked: boolean) => {
     const el = containerRef.current;

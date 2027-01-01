@@ -125,6 +125,7 @@ body,
   margin: 0;
   padding: 0;
   overscroll-behavior-y: none;
+  touch-action: pan-x pan-y;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -207,8 +208,8 @@ body {
   position: relative;
   overflow: hidden;
   background-color: var(--glass-surface-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -219,8 +220,8 @@ body {
 .lg-optical-pill {
   position: relative;
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 0.5px var(--lg-highlight),
@@ -235,8 +236,8 @@ body {
   justify-content: center;
   border-radius: 9999px;
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.06);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.06);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.06);
   border: 1px solid var(--lg-rim);
   color: var(--text-primary);
   box-shadow:
@@ -276,8 +277,8 @@ body {
   gap: 0.75rem;
   border-radius: 9999px;
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -297,8 +298,8 @@ body {
 /* Higher-scrim optical glass exclusively for floating popovers, dropdown menus, dialogs & command palette */
 .lg-popover {
   background-color: var(--glass-popover-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -324,8 +325,8 @@ html.dark .hero-copy-halo {
   position: relative;
   border-radius: 29px;
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -371,8 +372,8 @@ html.dark .hero-copy-halo {
 /* ── Shared Surface Classes (Used across Settings, Reader, Calculator, Modals) ── */
 .lg-capsule {
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -382,8 +383,8 @@ html.dark .hero-copy-halo {
 
 .glass-surface {
   background-color: var(--glass-surface-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   border: 1px solid var(--lg-rim-subtle);
   box-shadow:
     inset 0 1px 0 var(--lg-highlight),
@@ -392,8 +393,8 @@ html.dark .hero-copy-halo {
 
 .glass-bar {
   background-color: var(--bar-tint-bg);
-  backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate)) brightness(1.03);
   -webkit-backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate)) brightness(1.03);
+  backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate)) brightness(1.03);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -403,14 +404,14 @@ html.dark .hero-copy-halo {
 
 .lg-bar-tint {
   background-color: var(--bar-tint-bg);
-  backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--bar-blur)) saturate(var(--glass-saturate));
 }
 
 .glass-sheet {
   background: var(--lg-fill-sheet);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -421,8 +422,8 @@ html.dark .hero-copy-halo {
   position: relative;
   border-radius: var(--radius-card);
   background-color: var(--glass-surface-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -447,8 +448,8 @@ html.dark .hero-copy-halo {
 .lg-empty-state {
   border-radius: var(--radius-panel);
   background-color: var(--glass-surface-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -462,8 +463,8 @@ html.dark .hero-copy-halo {
 .lg-grouped-list {
   border-radius: var(--radius-card);
   background-color: var(--glass-surface-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.04);
   border: 1px solid var(--lg-rim);
   box-shadow:
     inset 0 1px 1px var(--lg-highlight),
@@ -545,8 +546,8 @@ html.dim-buttons-dark .lg-glass-orb > svg {
   position: relative;
   border-radius: var(--radius-tile);
   background-color: var(--btn-dim-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--lg-rim-subtle);
   color: var(--text-primary);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
@@ -575,8 +576,8 @@ html.tile-style-soft .lg-capsule,
 html.tile-style-soft .glass-segmented,
 html.tile-style-soft .lg-slider-shell {
   background: color-mix(in srgb, var(--bg-surface) 82%, var(--accent-primary) 5%) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent) !important;
   box-shadow: 0 3px 12px -4px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
@@ -595,8 +596,8 @@ html.tile-style-outlined .lg-capsule,
 html.tile-style-outlined .glass-segmented,
 html.tile-style-outlined .lg-slider-shell {
   background: transparent !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border: 1.5px solid color-mix(in srgb, var(--text-primary) 34%, transparent) !important;
   box-shadow: none !important;
 }
@@ -643,14 +644,41 @@ html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
 html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
   background-color: var(--btn-dim-bg) !important;
   border-color: color-mix(in srgb, var(--text-primary) 26%, rgba(255, 255, 255, 0.42)) !important;
-  backdrop-filter: url(#liquid-glass-refraction) blur(1.2px) saturate(188%) contrast(1.04) brightness(1.06) !important;
   -webkit-backdrop-filter: blur(2.5px) saturate(190%) brightness(1.06) !important;
+  backdrop-filter: url(#liquid-glass-refraction) blur(1.2px) saturate(188%) contrast(1.04) brightness(1.06) !important;
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
     inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.20),
     inset 1.5px 0 1px rgba(255, 255, 255, 0.24),
     inset -1.5px 0 1px color-mix(in srgb, var(--accent-primary) 26%, rgba(160, 220, 255, 0.24)),
-    0 14px 34px -12px rgba(0, 0, 0, 0.36);
+    0 14px 34px -12px rgba(0, 0, 0, 0.26);
+}
+
+/* Keep small controls crisp with lighter shadows than floating panels */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-tile,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .lg-slider-shell,
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) .glass-segmented {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.60),
+    0 4px 12px -4px rgba(15, 36, 74, 0.16);
+}
+
+/* Prevent nested controls inside already-refractive glass containers from stacking a second
+   SVG backdrop-filter (which Chromium composites as dark muddy gray in light mode even when dim = 0%) */
+html.glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) :is(.glass-surface, .glass-card, .lg-optical-panel, .lg-optical-pill, .lg-bar-tint, .glass-bar, .lg-capsule, .lg-grouped-list, .glass-sheet, .lg-popover, .lg-drawer, .lg-empty-state) :is(.glass-tile, .lg-slider-shell, .glass-segmented, .lg-optical-pill, .lg-glass-orb, .lg-focus-pill, .lg-capsule, .glass-bar, .lg-bar-tint),
+html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) :is(.glass-surface, .glass-card, .lg-optical-panel, .lg-optical-pill, .lg-bar-tint, .glass-bar, .lg-capsule, .lg-grouped-list, .glass-sheet, .lg-popover, .lg-drawer, .lg-empty-state) :is(.glass-tile, .lg-slider-shell, .glass-segmented, .lg-optical-pill, .lg-glass-orb, .lg-focus-pill, .lg-capsule, .glass-bar, .lg-bar-tint) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--btn-dim-bg) !important;
+  box-shadow:
+    inset 0 1px 0 var(--lg-highlight),
+    0 1px 3px rgba(15, 36, 74, 0.08) !important;
+}
+
+/* Keep light-mode nested controls bright and airy when dimming is off (0%) */
+html:not(.dark):not(.dim-buttons-dark).glass-type-liquid:not(.no-liquid-glass):not(.simple-mode) :is(.glass-surface, .glass-card, .lg-optical-panel, .lg-optical-pill, .lg-bar-tint, .glass-bar, .lg-capsule, .lg-grouped-list, .glass-sheet, .lg-popover, .lg-drawer, .lg-empty-state) :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-slider-shell, .glass-segmented, .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active)),
+html:not(.dark):not(.dim-buttons-dark).glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) :is(.glass-surface, .glass-card, .lg-optical-panel, .lg-optical-pill, .lg-bar-tint, .glass-bar, .lg-capsule, .lg-grouped-list, .glass-sheet, .lg-popover, .lg-drawer, .lg-empty-state) :is(.glass-tile:not(.glass-tile-active):not(.glass-tile-primary), .lg-slider-shell, .glass-segmented, .lg-optical-pill:not(.bg-white), .lg-glass-orb:not(.lg-orb-active)) {
+  border-color: color-mix(in srgb, var(--text-primary) 13%, rgba(255, 255, 255, 0.72)) !important;
 }
 
 /* Keep floating popovers & side menu crisp and easy to read over busy content */
@@ -679,8 +707,8 @@ html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-popover,
 html.glass-type-frosted:not(.no-liquid-glass):not(.simple-mode) .lg-drawer {
   background-color: var(--btn-dim-bg) !important;
   border-color: var(--lg-rim) !important;
-  backdrop-filter: blur(var(--glass-blur)) saturate(158%) contrast(0.98) brightness(1.02) !important;
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(158%) contrast(0.98) brightness(1.02) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(158%) contrast(0.98) brightness(1.02) !important;
   box-shadow:
     inset 0 1px 0 var(--lg-highlight),
     var(--lg-pill-shadow);
@@ -937,8 +965,8 @@ html.corner-squircle [class*="rounded-2xl"] {
   background-color: var(--fill-tertiary);
   border: 1px solid var(--lg-rim-subtle);
   color: var(--text-primary);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -1041,8 +1069,8 @@ select option {
 .simple-mode .lg-popover,
 .simple-mode .lg-slider-shell,
 .simple-mode [class*="backdrop-blur"] {
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .no-liquid-glass .lg-optical-panel,
@@ -1065,8 +1093,8 @@ select option {
 .simple-mode .lg-slider-shell {
   background: var(--bg-surface) !important;
   border: 1px solid var(--border-hairline) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.22) !important;
 }
 
@@ -1075,8 +1103,8 @@ select option {
 .simple-mode .glass-bar,
 .simple-mode .lg-bar-tint {
   background: color-mix(in srgb, var(--bg-surface) 97%, var(--accent-primary) 3%) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border-color: var(--border-hairline) !important;
   box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.2) !important;
 }
@@ -1098,8 +1126,8 @@ select option {
 .simple-mode .glass-icon-well,
 .simple-mode .lg-solid-chip {
   background: color-mix(in srgb, var(--bg-surface) 90%, var(--accent-primary) 10%) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border: 1px solid color-mix(in srgb, var(--border-hairline) 78%, var(--accent-primary) 22%) !important;
   color: var(--text-primary);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
@@ -1141,8 +1169,8 @@ select option {
 .no-liquid-glass .glass-input,
 .simple-mode .glass-input {
   background-color: var(--bg-subtle) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border: 1px solid var(--border-hairline) !important;
   box-shadow: none !important;
 }
@@ -1178,8 +1206,8 @@ select option {
 .no-liquid-glass .lg-modal-scrim,
 .simple-mode .lg-modal-scrim {
   background-color: rgba(10, 15, 28, 0.72) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .simple-mode .has-wallpaper > div:first-child img {
