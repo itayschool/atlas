@@ -634,7 +634,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
     html.style.colorScheme = activeTheme.tokens.isDark ? 'dark' : 'light';
     html.style.backgroundColor = activeTheme.tokens.bgCanvas;
-    document.body.style.backgroundColor = activeTheme.tokens.bgCanvas;
+    document.body.style.backgroundColor = '';
 
     const t = activeTheme.tokens;
     const g = computeGlassVars(activeTheme, preferences);
@@ -690,6 +690,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (themeMeta) {
       themeMeta.setAttribute('content', t.bgCanvas);
     }
+    const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (colorSchemeMeta) {
+      colorSchemeMeta.setAttribute('content', t.isDark ? 'dark' : 'light');
+    }
   }, [
     preferences.language,
     preferences.reduceMotion,
@@ -716,6 +720,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.smoothPageScroll,
     activeTheme,
   ]);
+
+  // Mirror the active wallpaper onto html (:root) so the CSS root canvas background
+  // extends cleanly into safe-area gutters and overscroll regions without solid seams.
+  useEffect(() => {
+    const html = document.documentElement;
+    const hasWallpaper = Boolean(resolvedWallpaperUrl && !preferences.simpleMode);
+    html.classList.toggle('has-wallpaper', hasWallpaper);
+    if (hasWallpaper && resolvedWallpaperUrl) {
+      const normalized =
+        resolvedWallpaperUrl.startsWith('data:') || resolvedWallpaperUrl.startsWith('blob:')
+          ? resolvedWallpaperUrl
+          : encodeURI(resolvedWallpaperUrl);
+      const safeUrl = normalized.replace(/"/g, '%22');
+      html.style.setProperty('--atlas-bg-image', `url("${safeUrl}")`);
+    } else {
+      html.style.removeProperty('--atlas-bg-image');
+    }
+  }, [resolvedWallpaperUrl, preferences.simpleMode]);
 
   const refreshLibrary = useCallback(async () => {
     try {

@@ -27,6 +27,7 @@ export default defineConfig({
         theme_color: '#040814',
         background_color: '#040814',
         display: 'standalone',
+        display_override: ['fullscreen', 'standalone'],
         orientation: 'any',
         start_url: './',
         scope: './',
