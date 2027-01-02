@@ -37,7 +37,12 @@ import {
 } from '../services/glassTheme';
 import { DEFAULT_SPLASH_STYLE, resolveSplashStyleId } from '../services/splashStyles';
 import { detectDeviceProfile, getRecommendedDefaults } from '../services/deviceProfile';
-import { inspectPdfMetadata } from '../services/pdfService';
+import { inspectPdfMetadata, setPdfRenderPreferences } from '../services/pdfService';
+import {
+  isProbablyTouchDevice,
+  resolveEffectivePerformanceMode,
+  shouldEnableSvgRefraction,
+} from '../services/performanceConfig';
 import { isValidPaperFilter } from '../services/paperThemes';
 import { computeNextAssociatedIds, isSafeHttpUrl } from '../services/referenceIsolation';
 import {
@@ -82,6 +87,8 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   buttonDim: 0,
   liquidGlassEnabled: true,
   simpleMode: false,
+  performanceMode: isProbablyTouchDevice() ? 'balanced' : 'quality',
+  ambientEffectsEnabled: true,
   tintGlassWithTheme: true,
   showWallpaperInReader: true,
   uiFont: 'default',
@@ -109,7 +116,15 @@ const DEFAULT_PREFERENCES: WorkspacePreferences = {
   mobileDockShowLabels: true,
   mobileDockCompact: false,
   readerHeaderCompact: false,
+  readerHeaderShowTitle: true,
+  readerHeaderShowPagePill: true,
+  readerExtraTopPadding: false,
+  readerAutoHideHeader: false,
   paperFilter: 'original',
+  pdfSharpness: 'auto',
+  pdfPageGap: 'normal',
+  pdfPageShadow: 'soft',
+  pdfPageRadius: 'subtle',
   viewMode: 'grid',
   density: 'comfortable',
   sortBy: 'recent',
@@ -211,11 +226,33 @@ function loadPreferences(): WorkspacePreferences {
       liquidGlassEnabled:
         typeof parsed.liquidGlassEnabled === 'boolean' ? parsed.liquidGlassEnabled : true,
       simpleMode: typeof parsed.simpleMode === 'boolean' ? parsed.simpleMode : false,
+      performanceMode: resolveEffectivePerformanceMode(
+        parsed.performanceMode,
+        isProbablyTouchDevice()
+      ),
+      ambientEffectsEnabled:
+        typeof parsed.ambientEffectsEnabled === 'boolean' ? parsed.ambientEffectsEnabled : true,
       tintGlassWithTheme:
         typeof parsed.tintGlassWithTheme === 'boolean' ? parsed.tintGlassWithTheme : true,
       showWallpaperInReader:
         typeof parsed.showWallpaperInReader === 'boolean' ? parsed.showWallpaperInReader : true,
       paperFilter: isValidPaperFilter(parsed.paperFilter) ? parsed.paperFilter : 'original',
+      pdfSharpness:
+        parsed.pdfSharpness === 'sharp' || parsed.pdfSharpness === 'saver'
+          ? parsed.pdfSharpness
+          : 'auto',
+      pdfPageGap:
+        parsed.pdfPageGap === 'tight' || parsed.pdfPageGap === 'airy'
+          ? parsed.pdfPageGap
+          : 'normal',
+      pdfPageShadow:
+        parsed.pdfPageShadow === 'none' || parsed.pdfPageShadow === 'deep'
+          ? parsed.pdfPageShadow
+          : 'soft',
+      pdfPageRadius:
+        parsed.pdfPageRadius === 'sharp' || parsed.pdfPageRadius === 'rounded'
+          ? parsed.pdfPageRadius
+          : 'subtle',
       uiFont: resolveUiFontId(parsed.uiFont),
       calculatorColor:
         typeof parsed.calculatorColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(parsed.calculatorColor.trim())
@@ -264,6 +301,12 @@ function loadPreferences(): WorkspacePreferences {
       mobileDockShowLabels: typeof parsed.mobileDockShowLabels === 'boolean' ? parsed.mobileDockShowLabels : true,
       mobileDockCompact: Boolean(parsed.mobileDockCompact),
       readerHeaderCompact: Boolean(parsed.readerHeaderCompact),
+      readerHeaderShowTitle:
+        typeof parsed.readerHeaderShowTitle === 'boolean' ? parsed.readerHeaderShowTitle : true,
+      readerHeaderShowPagePill:
+        typeof parsed.readerHeaderShowPagePill === 'boolean' ? parsed.readerHeaderShowPagePill : true,
+      readerExtraTopPadding: Boolean(parsed.readerExtraTopPadding),
+      readerAutoHideHeader: Boolean(parsed.readerAutoHideHeader),
       pdfLayoutMode:
         parsed.pdfLayoutMode === 'single' ||
         parsed.pdfLayoutMode === 'spread' ||
@@ -610,6 +653,25 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ? 0
         : Math.round(4 + (offsetPct / 100) * 52);
     html.style.setProperty('--topbar-offset-px', `${offsetPx}px`);
+    const isTouch = isProbablyTouchDevice();
+    const effectivePerfMode = resolveEffectivePerformanceMode(preferences.performanceMode, isTouch);
+    const svgRefractionActive = shouldEnableSvgRefraction({
+      glassType: preferences.glassType,
+      liquidGlassEnabled: preferences.liquidGlassEnabled,
+      simpleMode: preferences.simpleMode,
+      performanceMode: effectivePerfMode,
+      isTouchDevice: isTouch,
+    });
+    html.classList.toggle('perf-quality', effectivePerfMode === 'quality');
+    html.classList.toggle('perf-balanced', effectivePerfMode === 'balanced');
+    html.classList.toggle('perf-battery', effectivePerfMode === 'battery');
+    html.classList.toggle('svg-refraction-active', svgRefractionActive);
+    html.classList.toggle('no-ambient-fx', !preferences.ambientEffectsEnabled || effectivePerfMode === 'battery');
+    setPdfRenderPreferences({
+      performanceMode: effectivePerfMode,
+      sharpness: preferences.pdfSharpness,
+    });
+
     html.classList.toggle('simple-mode', preferences.simpleMode);
     html.classList.toggle(
       'no-liquid-glass',
@@ -637,7 +699,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     document.body.style.backgroundColor = '';
 
     const t = activeTheme.tokens;
-    const g = computeGlassVars(activeTheme, preferences);
+    const g = computeGlassVars(activeTheme, {
+      ...preferences,
+      performanceMode: effectivePerfMode,
+      isTouchDevice: isTouch,
+    });
 
     html.style.setProperty('--bg-canvas', t.bgCanvas);
     html.style.setProperty('--bg-surface', t.bgSurface);
@@ -706,6 +772,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     preferences.buttonDim,
     preferences.liquidGlassEnabled,
     preferences.simpleMode,
+    preferences.performanceMode,
+    preferences.ambientEffectsEnabled,
+    preferences.pdfSharpness,
     preferences.tintGlassWithTheme,
     preferences.uiFont,
     preferences.cornerStyle,

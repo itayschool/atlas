@@ -45,6 +45,8 @@ interface PdfPageViewProps {
   renderScale: number;
   rotationOffset?: PdfRotation;
   priority: number;
+  pageShadowCss?: string;
+  pageRadiusPx?: number;
   annotations: AnnotationRecord[];
   annotationMode: PdfAnnotationMode;
   activeAreaColor: HighlightColor;
@@ -133,6 +135,8 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
   renderScale,
   rotationOffset = 0,
   priority,
+  pageShadowCss,
+  pageRadiusPx,
   annotations,
   annotationMode,
   activeAreaColor,
@@ -1138,7 +1142,9 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
           e.preventDefault();
         }
       }}
-      className={`relative mx-auto bg-white shadow-sm border select-none rounded-[4px] ${
+      className={`relative mx-auto bg-white border select-none ${
+        pageRadiusPx === undefined ? 'rounded-[4px]' : ''
+      } ${pageShadowCss === undefined ? 'shadow-sm' : ''} ${
         isEraserActive || barrelEraseUi
           ? eraserCursor
             ? 'cursor-none'
@@ -1151,12 +1157,18 @@ const PdfPageViewInner: React.FC<PdfPageViewProps> = ({
         width: `${width}px`,
         height: `${height}px`,
         borderColor: 'var(--border-hairline)',
+        ...(pageShadowCss !== undefined ? { boxShadow: pageShadowCss } : {}),
+        ...(pageRadiusPx !== undefined ? { borderRadius: `${pageRadiusPx}px` } : {}),
         touchAction: computeBaseTouchAction(),
         WebkitUserSelect: 'none',
         WebkitTouchCallout: 'none',
       }}
     >
-      <canvas ref={canvasRef} className="block w-full h-full rounded-[3px]" />
+      <canvas
+        ref={canvasRef}
+        className="block w-full h-full"
+        style={{ borderRadius: pageRadiusPx !== undefined ? `${Math.max(0, pageRadiusPx - 1)}px` : '3px' }}
+      />
 
       {!hasPaintedOnce && (
         <div

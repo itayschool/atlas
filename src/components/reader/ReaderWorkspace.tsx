@@ -232,6 +232,10 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     }
   );
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [headerAutoHidden, setHeaderAutoHidden] = useState(false);
+  const handleScrollDirectionChange = useCallback((hidden: boolean) => {
+    setHeaderAutoHidden(hidden);
+  }, []);
 
   // Annotations, Area Highlight & Freehand Drawing / Stylus modes
   const [annotations, setAnnotations] = useState<AnnotationRecord[]>([]);
@@ -1294,12 +1298,15 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     const showTextPill = btn.id === 'rdr_references' || btn.id === 'rdr_tiktek';
     const hiddenResponsiveClass =
       btn.id === 'rdr_download_page' ||
-      btn.id === 'rdr_fullscreen' ||
       btn.id === 'rdr_area_highlight' ||
       btn.id === 'rdr_tiktek'
+        ? 'hidden xl:inline-flex reader-landscape-compact-hide'
+        : btn.id === 'rdr_references' || btn.id === 'rdr_fullscreen'
+        ? 'hidden md:inline-flex reader-landscape-compact-hide'
+        : btn.id === 'rdr_calculator'
+        ? 'hidden sm:inline-flex reader-landscape-compact-hide'
+        : btn.id === 'rdr_bookmark'
         ? 'hidden sm:inline-flex'
-        : btn.id === 'rdr_references'
-        ? 'hidden md:inline-flex'
         : 'inline-flex';
 
     return (
@@ -1368,16 +1375,27 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
       )}
 
       {/* Frosted Liquid Glass Reader Top Toolbar — Balanced 3-Cluster Layout */}
-      {!focusMode && (
+      {!focusMode && (() => {
+        const collapseHeader =
+          preferences.readerAutoHideHeader &&
+          headerAutoHidden &&
+          !overflowOpen &&
+          !leftDrawerOpen &&
+          rightTool === 'none';
+        return (
       <header
-        className={`relative z-40 glass-bar lg-bar-tint shrink-0 border-x-0 border-t-0 safe-pt safe-px flex items-center justify-between gap-1.5 sm:gap-3 ${
-          preferences.readerHeaderCompact
+        className={`relative z-40 glass-bar lg-bar-tint shrink-0 border-x-0 border-t-0 safe-pt safe-px flex items-center justify-between gap-1.5 sm:gap-2.5 reader-header-bar reader-header-autohide ${
+          preferences.readerExtraTopPadding ? 'reader-extra-top-pad' : ''
+        } ${
+          collapseHeader
+            ? 'h-0 min-h-0 !py-0 !border-b-0 opacity-0 pointer-events-none overflow-hidden -translate-y-full'
+            : preferences.readerHeaderCompact
             ? 'min-h-[44px] sm:min-h-[48px] py-1'
             : 'min-h-[52px] sm:min-h-[58px] py-1.5 sm:py-2'
         }`}
       >
-        {/* START CLUSTER: Navigation, Contents, Search & Title */}
-        <div className="relative z-10 flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[44%] lg:max-w-[24%] xl:max-w-[26%] overflow-hidden">
+        {/* START CLUSTER: Navigation, Contents, Search & Flexible Truncating Title */}
+        <div className="relative z-10 flex items-center gap-1 sm:gap-2 min-w-0 flex-1 lg:max-w-[26%] xl:max-w-[28%] overflow-hidden">
           <button
             type="button"
             onClick={handleBackToLibrary}
@@ -1400,9 +1418,11 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
             .filter((b) => b.id === 'rdr_toc' || b.id === 'rdr_search')
             .map(renderBuiltinToolbarButton)}
 
-          <h1 className="hidden sm:block text-[13px] sm:text-sm font-semibold truncate min-w-0 flex-1 ps-0.5 sm:ps-1">
-            {bookMeta ? bookMeta.displayName || bookMeta.title : '...'}
-          </h1>
+          {preferences.readerHeaderShowTitle && (
+            <h1 className="hidden sm:block text-[13px] sm:text-sm font-semibold truncate min-w-0 flex-1 ps-0.5 sm:ps-1">
+              {bookMeta ? bookMeta.displayName || bookMeta.title : '...'}
+            </h1>
+          )}
         </div>
 
         {/* CENTER CLUSTER: Page Navigator, Zoom & Annotation Tools Capsule */}
@@ -1659,16 +1679,17 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           )}
         </div>
 
-        {/* END CLUSTER: Bookmark, Tools, Calc, Docs, References & Overflow */}
+        {/* END CLUSTER: Page pill, Bookmark, Tools, Calc, Docs, References & Overflow */}
         <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
-          {isPdf && pdf && (
+          {isPdf && pdf && preferences.readerHeaderShowPagePill && (
             <form
               dir="ltr"
+              data-testid="reader-mobile-page-pill"
               onSubmit={(e) => {
                 e.preventDefault();
                 jumpToPage(Number(pageInput) || currentPage);
               }}
-              className="flex lg:hidden items-center gap-1 text-[11px] font-mono-num shrink-0 bg-[var(--fill-tertiary)] border border-[var(--separator)] rounded-full px-1.5 py-0.5"
+              className="flex lg:hidden items-center gap-0.5 text-[11px] font-mono-num shrink-0 bg-[var(--fill-tertiary)] border border-[var(--separator)] rounded-full px-1.5 py-0.5"
             >
               <input
                 type="text"
@@ -1677,9 +1698,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 onChange={(e) => setPageInput(e.target.value)}
                 onBlur={() => jumpToPage(Number(pageInput) || currentPage)}
                 aria-label="Page number"
-                className="w-8 bg-transparent text-center py-0.5 text-[11px] font-bold focus:outline-none"
+                className="w-7 bg-transparent text-center py-0.5 text-[11px] font-bold focus:outline-none"
               />
-              <span className="pe-1 opacity-70" style={{ color: 'var(--text-muted)' }}>
+              <span className="pe-0.5 opacity-70" style={{ color: 'var(--text-muted)' }}>
                 /{totalPages}
               </span>
             </form>
@@ -1748,7 +1769,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 title={docsBtn?.shortcut ? `${lbl} (${docsBtn.shortcut})` : lbl}
                 aria-pressed={rightTool === 'docs'}
                 data-testid="reader-docs-toggle"
-                className={`glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex items-center justify-center cursor-pointer ${
+                className={`glass-tile rounded-full min-w-[36px] min-h-[36px] hidden sm:inline-flex reader-landscape-compact-hide items-center justify-center cursor-pointer ${
                   rightTool === 'docs' ? 'glass-tile-active' : ''
                 }`}
                 style={{
@@ -1771,7 +1792,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           )}
 
           {customToolbarButtons.map((btn) => (
-            <div key={btn.id} className="hidden sm:inline-flex">
+            <div key={btn.id} className="hidden xl:inline-flex reader-landscape-compact-hide">
               <CustomButtonView
                 label={preferences.language === 'he' ? btn.labelHe : btn.labelEn}
                 icon={btn.icon}
@@ -1788,7 +1809,7 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           ))}
 
           {/* Overflow Menu */}
-          <div className="relative" ref={overflowRef}>
+          <div className="relative shrink-0" ref={overflowRef}>
             <button
               type="button"
               onClick={() => setOverflowOpen((v) => !v)}
@@ -2100,11 +2121,306 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                   </span>
                 </button>
 
+                {/* Reader Display & Performance Customizations */}
+                <div
+                  className="px-2 py-2 border-t space-y-2.5"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    {isHe ? 'התאמות תצוגה וביצועים' : 'Display & Performance'}
+                  </div>
+
+                  {isPdf && (
+                    <div className="space-y-2">
+                      {/* Page Gap */}
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {isHe ? 'רווח בין עמודים' : 'Page Gap'}
+                        </span>
+                        <div className="inline-flex rounded-lg border p-0.5 gap-0.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                          {(
+                            [
+                              { id: 'tight' as const, label: isHe ? 'צמוד' : 'Tight' },
+                              { id: 'normal' as const, label: isHe ? 'רגיל' : 'Normal' },
+                              { id: 'airy' as const, label: isHe ? 'מרווח' : 'Airy' },
+                            ]
+                          ).map((opt) => {
+                            const active = preferences.pdfPageGap === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => updatePreferences({ pdfPageGap: opt.id })}
+                                aria-pressed={active}
+                                className="px-2 py-0.5 rounded-md cursor-pointer font-medium"
+                                style={{
+                                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Page Shadow */}
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {isHe ? 'צל עמוד' : 'Page Shadow'}
+                        </span>
+                        <div className="inline-flex rounded-lg border p-0.5 gap-0.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                          {(
+                            [
+                              { id: 'none' as const, label: isHe ? 'ללא' : 'None' },
+                              { id: 'soft' as const, label: isHe ? 'רך' : 'Soft' },
+                              { id: 'deep' as const, label: isHe ? 'עמוק' : 'Deep' },
+                            ]
+                          ).map((opt) => {
+                            const active = preferences.pdfPageShadow === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => updatePreferences({ pdfPageShadow: opt.id })}
+                                aria-pressed={active}
+                                className="px-2 py-0.5 rounded-md cursor-pointer font-medium"
+                                style={{
+                                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Page Corners */}
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {isHe ? 'פינות עמוד' : 'Page Corners'}
+                        </span>
+                        <div className="inline-flex rounded-lg border p-0.5 gap-0.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                          {(
+                            [
+                              { id: 'sharp' as const, label: isHe ? 'חד' : 'Sharp' },
+                              { id: 'subtle' as const, label: isHe ? 'עדין' : 'Subtle' },
+                              { id: 'rounded' as const, label: isHe ? 'עגול' : 'Round' },
+                            ]
+                          ).map((opt) => {
+                            const active = preferences.pdfPageRadius === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => updatePreferences({ pdfPageRadius: opt.id })}
+                                aria-pressed={active}
+                                className="px-2 py-0.5 rounded-md cursor-pointer font-medium"
+                                style={{
+                                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* PDF Sharpness */}
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {isHe ? 'חדות רינדור' : 'Sharpness'}
+                        </span>
+                        <div className="inline-flex rounded-lg border p-0.5 gap-0.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                          {(
+                            [
+                              { id: 'saver' as const, label: isHe ? 'חיסכון' : 'Saver' },
+                              { id: 'auto' as const, label: isHe ? 'אוטו' : 'Auto' },
+                              { id: 'sharp' as const, label: isHe ? 'חד' : 'Sharp' },
+                            ]
+                          ).map((opt) => {
+                            const active = preferences.pdfSharpness === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => updatePreferences({ pdfSharpness: opt.id })}
+                                aria-pressed={active}
+                                className="px-2 py-0.5 rounded-md cursor-pointer font-medium"
+                                style={{
+                                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Performance Mode */}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      {isHe ? 'מצב ביצועים' : 'Performance'}
+                    </span>
+                    <div className="inline-flex rounded-lg border p-0.5 gap-0.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                      {(
+                        [
+                          { id: 'quality' as const, label: isHe ? 'איכות' : 'Quality' },
+                          { id: 'balanced' as const, label: isHe ? 'מאוזן' : 'Balanced' },
+                          { id: 'battery' as const, label: isHe ? 'סוללה' : 'Battery' },
+                        ]
+                      ).map((opt) => {
+                        const active = preferences.performanceMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updatePreferences({ performanceMode: opt.id })}
+                            aria-pressed={active}
+                            className="px-2 py-0.5 rounded-md cursor-pointer font-medium"
+                            style={{
+                              backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                              color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Quick Reader Opacity & Dimming Sliders */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <label className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <span className="shrink-0 w-16">{isHe ? 'אטימות UI' : 'UI Opacity'}</span>
+                      <input
+                        type="range"
+                        min={1}
+                        max={100}
+                        value={preferences.readerUiOpacity}
+                        onChange={(e) => updatePreferences({ readerUiOpacity: Number(e.target.value) })}
+                        className="flex-1 accent-[var(--accent-primary)]"
+                      />
+                      <span className="w-7 text-end font-mono-num">{preferences.readerUiOpacity}%</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <span className="shrink-0 w-16">{isHe ? 'החשכת UI' : 'UI Dim'}</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={preferences.readerUiDim}
+                        onChange={(e) => updatePreferences({ readerUiDim: Number(e.target.value) })}
+                        className="flex-1 accent-[var(--accent-primary)]"
+                      />
+                      <span className="w-7 text-end font-mono-num">{preferences.readerUiDim}%</span>
+                    </label>
+                  </div>
+
+                  {/* Header Layout Toggles */}
+                  <div className="grid grid-cols-2 gap-1 text-[11px] pt-0.5">
+                    {(
+                      [
+                        {
+                          key: 'readerHeaderShowTitle' as const,
+                          label: isHe ? 'שם הספר בסרגל' : 'Header Title',
+                        },
+                        {
+                          key: 'readerHeaderShowPagePill' as const,
+                          label: isHe ? 'מספר עמוד בנייד' : 'Page Pill',
+                        },
+                        {
+                          key: 'readerExtraTopPadding' as const,
+                          label: isHe ? 'מרווח למצלמה' : 'Cutout Margin',
+                        },
+                        {
+                          key: 'readerAutoHideHeader' as const,
+                          label: isHe ? 'הסתרה בגלילה' : 'Auto-hide Bar',
+                        },
+                      ]
+                    ).map((toggle) => {
+                      const active = preferences[toggle.key];
+                      return (
+                        <button
+                          key={toggle.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updatePreferences({ [toggle.key]: !active })}
+                          className="rounded-lg border px-2 py-1.5 text-center font-medium cursor-pointer truncate"
+                          style={{
+                            backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                            color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {toggle.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div
                   className="my-1 border-t"
                   style={{ borderColor: 'var(--border-hairline)' }}
                 />
 
+                {/* Always-reachable quick actions (especially when hidden on compact mobile/landscape header) */}
+                <button
+                  type="button"
+                  data-testid="reader-overflow-bookmark-btn"
+                  onClick={() => {
+                    void handleToggleBookmark();
+                    setOverflowOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Bookmark
+                      className="w-4 h-4"
+                      fill={currentPageBookmark ? 'currentColor' : 'none'}
+                    />
+                    <span>
+                      {currentPageBookmark
+                        ? isHe ? 'הסרת סימנייה' : 'Remove Bookmark'
+                        : isHe ? 'שמירת סימנייה' : 'Bookmark Page'}
+                    </span>
+                  </span>
+                </button>
+                {isPdf && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnnotationMode((m) => (m === 'area' ? 'select' : 'area'));
+                      setOverflowOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
+                  >
+                    <Scan className="w-4 h-4" />
+                    <span>{isHe ? 'סימון אזור' : 'Area Highlight'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRightTool((t) => (t === 'docs' ? 'none' : 'docs'));
+                    setOverflowOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>{isHe ? 'עורך מסמכים' : 'Docs Studio'}</span>
+                </button>
                 <button
                   type="button"
                   data-testid="reader-overflow-comments-btn"
@@ -2151,6 +2467,17 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
                 >
                   <Calculator className="w-4 h-4" />
                   <span>{copy.calculator}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleToggleFullscreen();
+                    setOverflowOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-start min-h-[38px] rounded-xl hover:opacity-80 cursor-pointer"
+                >
+                  <Minimize2 className="w-4 h-4" />
+                  <span>{isFullscreen ? (isHe ? 'יציאה ממסך מלא' : 'Exit Fullscreen') : (isHe ? 'מסך מלא' : 'Fullscreen')}</span>
                 </button>
 
                 {customMenuButtons.length > 0 && (
@@ -2201,6 +2528,17 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
           </div>
         </div>
       </header>
+        );
+      })()}
+
+      {/* Tap-to-reveal slim top edge zone when Reader Header is auto-hidden */}
+      {!focusMode && preferences.readerAutoHideHeader && headerAutoHidden && (
+        <button
+          type="button"
+          onClick={() => setHeaderAutoHidden(false)}
+          aria-label={isHe ? 'הצגת סרגל הקורא' : 'Show reader header'}
+          className="fixed inset-x-0 top-0 h-5 z-40 cursor-pointer bg-transparent"
+        />
       )}
 
       {/* Slim Readwise-style Reading Progress Hairline */}
@@ -2725,6 +3063,9 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
               transparentBackdrop={showReaderWallpaper}
               onCurrentPageChange={setCurrentPage}
               onScaleComputed={setEffectiveScale}
+              onScrollDirectionChange={
+                preferences.readerAutoHideHeader ? handleScrollDirectionChange : undefined
+              }
               onTextSelection={(sel) => {
                 setPendingSelection(sel);
                 setPendingNoteMode(false);

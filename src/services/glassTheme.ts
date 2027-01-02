@@ -6,6 +6,10 @@ import type {
   UiFontId,
   WorkspacePreferences,
 } from '../types/library';
+import {
+  computeEffectiveBlurPx,
+  resolveEffectivePerformanceMode,
+} from './performanceConfig';
 
 export const GLASS_TYPE_BLUR_PX: Record<GlassType, number> = {
   liquid: 2,
@@ -670,6 +674,8 @@ export function computeGlassVars(
     buttonDim?: number;
     tintGlassWithTheme?: boolean;
     simpleMode?: boolean;
+    performanceMode?: 'quality' | 'balanced' | 'battery';
+    isTouchDevice?: boolean;
   }
 ): ComputedGlassVars {
   const t = theme.tokens;
@@ -701,11 +707,14 @@ export function computeGlassVars(
   const tileOpacity = prefs.tileStyle === 'outlined' ? Math.max(4, opacity - 36) : Math.max(4, opacity - 8);
 
   const radii = CORNER_RADII[prefs.cornerStyle] ?? CORNER_RADII.squircle;
+  const isTouch = Boolean(prefs.isTouchDevice);
+  const effectivePerfMode = resolveEffectivePerformanceMode(prefs.performanceMode, isTouch);
   const fallbackBlur = GLASS_TYPE_BLUR_PX[glassType];
-  const blur =
+  const rawBlur =
     typeof prefs.buttonBlur === 'number' && Number.isFinite(prefs.buttonBlur)
       ? clampNumber(prefs.buttonBlur, 0, 40, fallbackBlur)
       : fallbackBlur;
+  const blur = computeEffectiveBlurPx(rawBlur, effectivePerfMode, isTouch);
   const dim = clampNumber(prefs.buttonDim, 0, 100, 0);
   const dimRatio = Math.max(0, Math.min(1, dim / 100));
   const readerDimRatio = Math.max(0, Math.min(1, readerUiDim / 100));
@@ -770,7 +779,11 @@ export function computeGlassVars(
     Math.min(1.0, rdrOpacityFrac * 1.06 + rdrDimAlphaBoost * 0.35)
   );
   // Scale blur smoothly with opacity so low opacity looks genuinely crystal-clear transparent
-  const rdrBlurPx = Math.round(Math.max(0, Math.min(32, blur * (0.12 + rdrOpacityFrac * 0.88))));
+  const rdrBlurPx = computeEffectiveBlurPx(
+    Math.round(Math.max(0, Math.min(32, blur * (0.12 + rdrOpacityFrac * 0.88)))),
+    effectivePerfMode,
+    isTouch
+  );
   const readerChromeBlur = `${rdrBlurPx}px`;
 
   // In dark mode at low dimming, lift the base slightly into luminous frosted slate so 0% vs 100% dimming has vivid contrast

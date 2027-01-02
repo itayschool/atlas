@@ -16,6 +16,15 @@ import {
 } from '../../services/pdfZoom';
 import { MAX_PDF_SCALE, MIN_PDF_SCALE } from '../../services/referenceState';
 import type { EraserBehavior } from '../../services/inkEraser';
+import { detectDeviceProfile } from '../../services/deviceProfile';
+import {
+  PAGE_GAP_PX_MAP,
+  PAGE_RADIUS_PX_MAP,
+  PAGE_SHADOW_CSS_MAP,
+  computeEffectivePdfRenderLimits,
+  isProbablyTouchDevice,
+  resolveEffectivePerformanceMode,
+} from '../../services/performanceConfig';
 import type {
   AnnotationRecord,
   HighlightColor,
@@ -26,6 +35,8 @@ import type {
   StrokePoint,
 } from '../../types/library';
 import { PdfPageView, type PdfAnnotationMode } from './PdfPageView';
+
+const EMPTY_ANNOTATIONS: AnnotationRecord[] = [];
 
 export type ZoomMode = 'fit-width' | 'fit-page' | 'custom';
 
@@ -88,6 +99,7 @@ interface PdfVirtualCanvasProps {
     anchorClientY: number;
   }) => void;
   onPinchZoom?: (nextScale: number) => void;
+  onScrollDirectionChange?: (hidden: boolean) => void;
 }
 
 interface PageBaseSize {
@@ -127,6 +139,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   onPlaceCommentPin,
   onOpenCommentPin,
   onPinchZoom,
+  onScrollDirectionChange,
 }) => {
   const { preferences, copy } = useWorkspace();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -151,7 +164,34 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
   const animFrameRef = useRef<number | null>(null);
   const [showZoomBadge, setShowZoomBadge] = useState(false);
   const zoomBadgeTimerRef = useRef<number | null>(null);
-  const PAGE_GAP_PX = 16;
+  const PAGE_GAP_PX = PAGE_GAP_PX_MAP[preferences.pdfPageGap] ?? 16;
+  const pageRadiusPx = PAGE_RADIUS_PX_MAP[preferences.pdfPageRadius] ?? 4;
+  const pageShadowCss = PAGE_SHADOW_CSS_MAP[preferences.pdfPageShadow] ?? PAGE_SHADOW_CSS_MAP.soft;
+
+  const pdfOverscan = useMemo(() => {
+    const isTouch = isProbablyTouchDevice();
+    const perfMode = resolveEffectivePerformanceMode(preferences.performanceMode, isTouch);
+    return computeEffectivePdfRenderLimits({
+      tier: detectDeviceProfile().tier,
+      performanceMode: perfMode,
+      sharpness: preferences.pdfSharpness,
+      isTouchDevice: isTouch,
+    }).overscan;
+  }, [preferences.performanceMode, preferences.pdfSharpness]);
+
+  // Pre-group annotations by page so adding/drawing on page N keeps React.memo intact on all other pages
+  const annotationsByPage = useMemo(() => {
+    const map = new Map<number, AnnotationRecord[]>();
+    for (const ann of annotations) {
+      let bucket = map.get(ann.page);
+      if (!bucket) {
+        bucket = [];
+        map.set(ann.page, bucket);
+      }
+      bucket.push(ann);
+    }
+    return map;
+  }, [annotations]);
 
   const effectiveLayoutMode = useMemo(
     () => resolveEffectiveLayoutMode(layoutMode, containerSize.width),
@@ -602,7 +642,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     count: isPaginated ? 0 : pdf.numPages,
     getScrollElement: () => scrollContainerRef.current,
     estimateSize: (index) => getPageDimensions(index).height + PAGE_GAP_PX,
-    overscan: 2,
+    overscan: pdfOverscan,
   });
 
   // Synchronously re-measure virtualizer AND restore exact page anchor (or committed pinch scroll) before paint
@@ -652,7 +692,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
     const focalX = focalRatioRef.current?.x ?? 0.5;
     const anchorX = scroller.clientWidth * focalX;
     scroller.scrollLeft = Math.max(0, (scroller.scrollLeft + anchorX) * ratio - anchorX);
-  }, [visualScale, isPaginated, rowVirtualizer, pdf.numPages, getPageHeightAtScale]);
+  }, [visualScale, isPaginated, rowVirtualizer, pdf.numPages, getPageHeightAtScale, PAGE_GAP_PX]);
 
   // Jump to initial saved reading page once page 1 size resolves (continuous mode)
   useEffect(() => {
@@ -691,17 +731,39 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
 
   const virtualItems = rowVirtualizer.getVirtualItems();
 
-  // Compute current centered page cleanly from virtual items (continuous mode)
+  // Compute current centered page cleanly from virtual items with rAF throttling (continuous mode)
   useEffect(() => {
     if (isPaginated) return;
     const scroller = scrollContainerRef.current;
     if (!scroller) return;
 
-    const handleScroll = () => {
+    let rafId: number | null = null;
+    let lastReportedPage = -1;
+    let lastScrollTop = scroller.scrollTop;
+    let lastHidden = false;
+
+    const processScroll = () => {
+      rafId = null;
       if (isZoomAnimatingRef.current || pendingInitialJumpRef.current) return;
+
+      const curTop = scroller.scrollTop;
+      const deltaY = curTop - lastScrollTop;
+      if (onScrollDirectionChange && Math.abs(deltaY) > 10) {
+        const shouldHide = curTop > 72 && deltaY > 0;
+        if (shouldHide !== lastHidden) {
+          lastHidden = shouldHide;
+          onScrollDirectionChange(shouldHide);
+        }
+        lastScrollTop = curTop;
+      } else if (curTop <= 24 && lastHidden && onScrollDirectionChange) {
+        lastHidden = false;
+        onScrollDirectionChange(false);
+        lastScrollTop = curTop;
+      }
+
       const items = rowVirtualizer.getVirtualItems();
       if (items.length === 0) return;
-      const center = scroller.scrollTop + scroller.clientHeight * 0.35;
+      const center = curTop + scroller.clientHeight * 0.35;
       let best = items[0];
       let bestDist = Infinity;
       for (const item of items) {
@@ -712,12 +774,24 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
           best = item;
         }
       }
-      onCurrentPageChange(best.index + 1);
+      const nextPage = best.index + 1;
+      if (nextPage !== lastReportedPage) {
+        lastReportedPage = nextPage;
+        onCurrentPageChange(nextPage);
+      }
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(processScroll);
     };
 
     scroller.addEventListener('scroll', handleScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', handleScroll);
-  }, [isPaginated, rowVirtualizer, onCurrentPageChange]);
+    return () => {
+      scroller.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [isPaginated, rowVirtualizer, onCurrentPageChange, onScrollDirectionChange]);
 
   const goToSpreadStep = useCallback(
     (delta: -1 | 1) => {
@@ -790,7 +864,9 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                     renderScale={settledRenderScale}
                     rotationOffset={rotationOffset}
                     priority={0}
-                    annotations={annotations}
+                    pageShadowCss={pageShadowCss}
+                    pageRadiusPx={pageRadiusPx}
+                    annotations={annotationsByPage.get(pageNum) ?? EMPTY_ANNOTATIONS}
                     annotationMode={annotationMode}
                     activeAreaColor={activeAreaColor}
                     drawColor={drawColor}
@@ -881,7 +957,7 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                   left: 0,
                   width: '100%',
                   transform: `translateY(${virtualRow.start}px)`,
-                  paddingBottom: '16px',
+                  paddingBottom: `${PAGE_GAP_PX}px`,
                 }}
               >
                 <PdfPageView
@@ -892,7 +968,9 @@ export const PdfVirtualCanvas: React.FC<PdfVirtualCanvasProps> = ({
                   renderScale={settledRenderScale}
                   rotationOffset={rotationOffset}
                   priority={priority}
-                  annotations={annotations}
+                  pageShadowCss={pageShadowCss}
+                  pageRadiusPx={pageRadiusPx}
+                  annotations={annotationsByPage.get(pageNum) ?? EMPTY_ANNOTATIONS}
                   annotationMode={annotationMode}
                   activeAreaColor={activeAreaColor}
                   drawColor={drawColor}

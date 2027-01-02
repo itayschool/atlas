@@ -492,6 +492,16 @@ export const SettingsView: React.FC<{
       mobileDockShowLabels: true,
       mobileDockCompact: false,
       readerHeaderCompact: false,
+      readerHeaderShowTitle: true,
+      readerHeaderShowPagePill: true,
+      readerExtraTopPadding: false,
+      readerAutoHideHeader: false,
+      performanceMode: 'balanced',
+      ambientEffectsEnabled: true,
+      pdfSharpness: 'auto',
+      pdfPageGap: 'normal',
+      pdfPageShadow: 'soft',
+      pdfPageRadius: 'subtle',
       libraryCardSize: 'standard',
       showHomeWallpaperStrip: true,
       showBookMetaBadges: true,
@@ -1524,6 +1534,64 @@ export const SettingsView: React.FC<{
                     onToggle={() => updatePreferences({ readerHeaderCompact: !preferences.readerHeaderCompact })}
                   />
                 </div>
+
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'הצגת שם הספר בסרגל הקורא' : 'Show Book Title in Reader Header'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.readerHeaderShowTitle}
+                    label={isHe ? 'הצגת שם הספר בסרגל הקורא' : 'Show Book Title in Reader Header'}
+                    onToggle={() => updatePreferences({ readerHeaderShowTitle: !preferences.readerHeaderShowTitle })}
+                  />
+                </div>
+
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'הצגת מספר עמוד בסרגל הנייד' : 'Show Page Pill on Mobile Header'}
+                  </span>
+                  <NativeSwitch
+                    checked={preferences.readerHeaderShowPagePill}
+                    label={isHe ? 'הצגת מספר עמוד בסרגל הנייד' : 'Show Page Pill on Mobile Header'}
+                    onToggle={() => updatePreferences({ readerHeaderShowPagePill: !preferences.readerHeaderShowPagePill })}
+                  />
+                </div>
+
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'מרווח עליון נוסף למצלמה' : 'Extra Top Cutout Clearance'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'מוריד מעט את סרגל הקורא כדי להתרחק ממצלמת הפאנץ׳-הול'
+                        : 'Adds extra top padding in the reader header below camera cutouts'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.readerExtraTopPadding}
+                    label={isHe ? 'מרווח עליון נוסף למצלמה' : 'Extra Top Cutout Clearance'}
+                    onToggle={() => updatePreferences({ readerExtraTopPadding: !preferences.readerExtraTopPadding })}
+                  />
+                </div>
+
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'הסתרת סרגל הקורא בגלילה' : 'Auto-hide Reader Header on Scroll'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'מסתיר את הסרגל העליון בגלילה מטה וחושף אותו מיד בגלילה מעלה'
+                        : 'Slides the reader header away while scrolling down for extra room'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.readerAutoHideHeader}
+                    label={isHe ? 'הסתרת סרגל הקורא בגלילה' : 'Auto-hide Reader Header on Scroll'}
+                    onToggle={() => updatePreferences({ readerAutoHideHeader: !preferences.readerAutoHideHeader })}
+                  />
+                </div>
               </div>
             </SettingsAccordion>
 
@@ -1676,6 +1744,200 @@ export const SettingsView: React.FC<{
                       max={100}
                       onChange={(v) => updatePreferences({ readerUiDim: Math.round(v) })}
                     />
+                  </div>
+                </div>
+
+                {/* Performance Mode & Ambient FX (Thermals / 120Hz Mobile Optimization) */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'מצב ביצועים וטמפרטורה' : 'Performance & Thermal Mode'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? '״מאוזן״ שומר על אפקט הזכוכית הנוזלית ומייעל גלילה ורינדור PDF; ״סוללה״ מכבה השתקפות לחיסכון מקסימלי'
+                        : 'Balanced keeps Liquid Glass refraction while optimizing scroll & PDF rendering; Battery disables refraction for max cooling'}
+                    </span>
+                  </div>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                    {(
+                      [
+                        { id: 'quality' as const, label: isHe ? 'איכות' : 'Quality' },
+                        { id: 'balanced' as const, label: isHe ? 'מאוזן' : 'Balanced' },
+                        { id: 'battery' as const, label: isHe ? 'סוללה' : 'Battery' },
+                      ]
+                    ).map((opt) => {
+                      const active = preferences.performanceMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ performanceMode: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'אפקטי רקע והברקות זכוכית' : 'Ambient Effects & Glare'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'כיבוי מפחית עומס GPU ומאריך חיי סוללה בזמן קריאה ממושכת'
+                        : 'Disabling cuts GPU load and glare during long reading sessions'}
+                    </span>
+                  </div>
+                  <NativeSwitch
+                    checked={preferences.ambientEffectsEnabled}
+                    label={isHe ? 'אפקטי רקע והברקות זכוכית' : 'Ambient Effects & Glare'}
+                    onToggle={() =>
+                      updatePreferences({ ambientEffectsEnabled: !preferences.ambientEffectsEnabled })
+                    }
+                  />
+                </div>
+
+                {/* PDF Sharpness */}
+                <div className="lg-grouped-row">
+                  <div className="min-w-0">
+                    <span className="text-[14.5px] font-medium block">
+                      {isHe ? 'חדות רינדור PDF' : 'PDF Render Sharpness'}
+                    </span>
+                    <span className="text-xs block" style={{ color: 'var(--text-muted)' }}>
+                      {isHe
+                        ? 'איזון בין חדות טקסט לבין צריכת זיכרון וסוללה'
+                        : 'Balance text crispness against memory and battery usage'}
+                    </span>
+                  </div>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                    {(
+                      [
+                        { id: 'saver' as const, label: isHe ? 'חיסכון' : 'Saver' },
+                        { id: 'auto' as const, label: isHe ? 'אוטומטי' : 'Auto' },
+                        { id: 'sharp' as const, label: isHe ? 'חד' : 'Sharp' },
+                      ]
+                    ).map((opt) => {
+                      const active = preferences.pdfSharpness === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ pdfSharpness: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PDF Page Gap */}
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'רווח בין עמודי PDF' : 'PDF Page Gap'}
+                  </span>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                    {(
+                      [
+                        { id: 'tight' as const, label: isHe ? 'צמוד' : 'Tight' },
+                        { id: 'normal' as const, label: isHe ? 'רגיל' : 'Normal' },
+                        { id: 'airy' as const, label: isHe ? 'מרווח' : 'Airy' },
+                      ]
+                    ).map((opt) => {
+                      const active = preferences.pdfPageGap === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ pdfPageGap: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PDF Page Shadow */}
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'צל סביב עמודי PDF' : 'PDF Page Shadow'}
+                  </span>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                    {(
+                      [
+                        { id: 'none' as const, label: isHe ? 'ללא' : 'None' },
+                        { id: 'soft' as const, label: isHe ? 'רך' : 'Soft' },
+                        { id: 'deep' as const, label: isHe ? 'עמוק' : 'Deep' },
+                      ]
+                    ).map((opt) => {
+                      const active = preferences.pdfPageShadow === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ pdfPageShadow: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PDF Page Corners */}
+                <div className="lg-grouped-row">
+                  <span className="text-[14.5px] font-medium">
+                    {isHe ? 'פינות עמודי PDF' : 'PDF Page Corners'}
+                  </span>
+                  <div className="glass-segmented rounded-full inline-flex gap-0.5 text-xs shrink-0">
+                    {(
+                      [
+                        { id: 'sharp' as const, label: isHe ? 'חדות' : 'Sharp' },
+                        { id: 'subtle' as const, label: isHe ? 'עדינות' : 'Subtle' },
+                        { id: 'rounded' as const, label: isHe ? 'עגולות' : 'Rounded' },
+                      ]
+                    ).map((opt) => {
+                      const active = preferences.pdfPageRadius === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePreferences({ pdfPageRadius: opt.id })}
+                          aria-pressed={active}
+                          className={`rounded-full px-3 h-7 font-medium cursor-pointer transition-all whitespace-nowrap ${
+                            active ? 'lg-seg-active font-semibold' : ''
+                          }`}
+                          style={!active ? { color: 'var(--text-secondary)' } : undefined}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

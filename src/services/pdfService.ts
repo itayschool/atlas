@@ -9,7 +9,39 @@ import {
 } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { TocItem, TocSubItem } from '../types/library';
-import { getPdfPerformanceLimits } from './deviceProfile';
+import { detectDeviceProfile, getPdfPerformanceLimits } from './deviceProfile';
+import {
+  computeEffectivePdfRenderLimits,
+  isProbablyTouchDevice,
+  type EffectivePdfRenderLimits,
+} from './performanceConfig';
+import type { PdfSharpness, PerformanceMode } from '../types/library';
+
+let runtimePerfMode: PerformanceMode = 'quality';
+let runtimeSharpness: PdfSharpness = 'auto';
+
+export function setPdfRenderPreferences(prefs: {
+  performanceMode: PerformanceMode;
+  sharpness: PdfSharpness;
+}): void {
+  runtimePerfMode = prefs.performanceMode;
+  runtimeSharpness = prefs.sharpness;
+}
+
+function getEffectivePdfLimits(): EffectivePdfRenderLimits {
+  try {
+    const profile = detectDeviceProfile();
+    return computeEffectivePdfRenderLimits({
+      tier: profile.tier,
+      performanceMode: runtimePerfMode,
+      sharpness: runtimeSharpness,
+      isTouchDevice: isProbablyTouchDevice(),
+    });
+  } catch {
+    const fallback = getPdfPerformanceLimits();
+    return { ...fallback, overscan: 1 };
+  }
+}
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -171,7 +203,6 @@ interface QueuedTask {
 
 class BoundedRenderQueue {
   private activeCount = 0;
-  private readonly maxConcurrent = getPdfPerformanceLimits().concurrency;
   private queue: QueuedTask[] = [];
   private activeCancels = new Map<string, () => void>();
 
@@ -200,7 +231,8 @@ class BoundedRenderQueue {
   }
 
   private pump(): void {
-    while (this.activeCount < this.maxConcurrent && this.queue.length > 0) {
+    const maxConcurrent = getEffectivePdfLimits().concurrency;
+    while (this.activeCount < maxConcurrent && this.queue.length > 0) {
       const next = this.queue.shift();
       if (!next) break;
       this.activeCount += 1;
@@ -261,7 +293,7 @@ export function schedulePdfPageRender(params: {
     cancel,
     run: async () => {
       if (cancelled) return;
-      const perfLimits = getPdfPerformanceLimits();
+      const perfLimits = getEffectivePdfLimits();
       const rawDpr = Math.min(window.devicePixelRatio || 1, perfLimits.dprCap);
       const rotation = (params.page.rotate + (params.rotationOffset || 0) + 360) % 360;
       const viewport = params.page.getViewport({ scale: params.scale, rotation });

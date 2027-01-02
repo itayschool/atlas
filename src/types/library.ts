@@ -346,6 +346,16 @@ export type UiFontId =
   | 'serif'
   | 'mono';
 
+export type PerformanceMode = 'quality' | 'balanced' | 'battery';
+
+export type PdfSharpness = 'auto' | 'sharp' | 'saver';
+
+export type PdfPageGap = 'tight' | 'normal' | 'airy';
+
+export type PdfPageShadow = 'none' | 'soft' | 'deep';
+
+export type PdfPageRadius = 'sharp' | 'subtle' | 'rounded';
+
 export interface WorkspacePreferences {
   language: Language;
   themeId: string;
@@ -367,6 +377,8 @@ export interface WorkspacePreferences {
   buttonDim: number;
   liquidGlassEnabled: boolean;
   simpleMode: boolean;
+  performanceMode: PerformanceMode;
+  ambientEffectsEnabled: boolean;
   tintGlassWithTheme: boolean;
   showWallpaperInReader: boolean;
   uiFont: UiFontId;
@@ -394,7 +406,15 @@ export interface WorkspacePreferences {
   mobileDockShowLabels: boolean;
   mobileDockCompact: boolean;
   readerHeaderCompact: boolean;
+  readerHeaderShowTitle: boolean;
+  readerHeaderShowPagePill: boolean;
+  readerExtraTopPadding: boolean;
+  readerAutoHideHeader: boolean;
   paperFilter: ReaderPaperFilter;
+  pdfSharpness: PdfSharpness;
+  pdfPageGap: PdfPageGap;
+  pdfPageShadow: PdfPageShadow;
+  pdfPageRadius: PdfPageRadius;
   viewMode: ViewMode;
   density: DensityMode;
   sortBy: SortBy;

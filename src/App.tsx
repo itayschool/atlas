@@ -12,6 +12,11 @@ import { ToastHost } from './components/common/ToastHost';
 import { installPullToRefreshGuard } from './services/pullToRefreshGuard';
 import { installPinchZoomGuard } from './services/pinchZoomGuard';
 import { getLiquidCapsuleDataUrl } from './services/liquidGlassMaps';
+import {
+  isProbablyTouchDevice,
+  resolveEffectivePerformanceMode,
+  shouldEnableSvgRefraction,
+} from './services/performanceConfig';
 import { NavigationRail } from './components/layout/NavigationRail';
 import { TopBar } from './components/layout/TopBar';
 import { LibraryView } from './components/library/LibraryView';
@@ -100,8 +105,18 @@ const AppShell: React.FC = () => {
         color: 'var(--text-primary)',
       }}
     >
-      {/* Hidden SVG filter defs mounted after splash first paint so opening stays 60fps smooth */}
-      {deferredFxReady && preferences.liquidGlassEnabled && !preferences.simpleMode && preferences.glassType === 'liquid' && (
+      {/* Hidden SVG filter defs mounted after splash first paint & skipped on mobile balanced/battery modes */}
+      {deferredFxReady &&
+        shouldEnableSvgRefraction({
+          glassType: preferences.glassType,
+          liquidGlassEnabled: preferences.liquidGlassEnabled,
+          simpleMode: preferences.simpleMode,
+          performanceMode: resolveEffectivePerformanceMode(
+            preferences.performanceMode,
+            isProbablyTouchDevice()
+          ),
+          isTouchDevice: isProbablyTouchDevice(),
+        }) && (
       <svg
         width="0"
         height="0"
