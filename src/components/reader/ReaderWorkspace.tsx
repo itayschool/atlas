@@ -458,6 +458,18 @@ export const ReaderWorkspace: React.FC<ReaderWorkspaceProps> = ({
     [pdf, bookMeta]
   );
 
+  // Route Command Palette print action to the multi-page PDF modal when a PDF is open
+  useEffect(() => {
+    const onOpenPrintModal = (e: Event) => {
+      if (bookMeta?.contentType === 'pdf' && pdf) {
+        e.preventDefault();
+        setPrintModalOpen(true);
+      }
+    };
+    window.addEventListener('atlas:open-print-modal', onOpenPrintModal);
+    return () => window.removeEventListener('atlas:open-print-modal', onOpenPrintModal);
+  }, [bookMeta?.contentType, pdf]);
+
   // Context-aware reader shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

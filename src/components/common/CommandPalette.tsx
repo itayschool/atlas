@@ -209,7 +209,11 @@ export const CommandPalette: React.FC = () => {
         label: preferences.language === 'he' ? 'הדפסת עמוד / מסמך' : 'Print Document',
         sublabel: 'Ctrl+P',
         icon: <Printer className="w-4 h-4 shrink-0" />,
-        run: () => window.print(),
+        run: () => {
+          const ev = new CustomEvent('atlas:open-print-modal', { cancelable: true });
+          const notHandled = window.dispatchEvent(ev);
+          if (notHandled) window.print();
+        },
       },
       {
         id: 'action-settings',
