@@ -71,29 +71,33 @@ export const PrintBookModal: React.FC<PrintBookModalProps> = ({
       for (let i = 0; i < parsedRange.pages.length; i++) {
         const pageNum = parsedRange.pages[i];
         const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.75 });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-          chunks.push(
-            `<div class="atlas-print-page"><img src="${dataUrl}" alt="${escapeAttr(`${bookTitle} - p.${pageNum}`)}" /></div>`
-          );
+        try {
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            chunks.push(
+              `<div class="atlas-print-page"><img src="${dataUrl}" alt="${escapeAttr(`${bookTitle} - p.${pageNum}`)}" /></div>`
+            );
+          }
+          canvas.width = 0;
+          canvas.height = 0;
+        } finally {
+          page.cleanup();
         }
-        canvas.width = 0;
-        canvas.height = 0;
         setProgress({ done: i + 1, total: parsedRange.pages.length });
       }
 
       onClose();
       printHtmlInRoot(chunks.join('\n'), {
         title: `${bookTitle} (${formatPageRangeSummary(parsedRange.pages)})`,
-        dir: isHe ? 'rtl' : 'ltr',
+        dir: 'ltr',
       });
     } catch {
       setErrorMsg(isHe ? 'אירעה שגיאה בהכנת העמודים להדפסה.' : 'Failed to prepare pages for printing.');
